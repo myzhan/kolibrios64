@@ -19,6 +19,14 @@ The interpreter and compiler share the original Lua VM, parser and standard libr
 
 ## Regeneration
 
-From the repository root run `python3 -B user/lua/generate.py --source ../kolibrios` to regenerate `core.inc` using Clang and the original `contrib/other/lua-5.2.0` tree. The generator reuses the KTCC streams, formatting and time code and the TinyPy allocator and math support. Regular builds assemble `lua.asm` and `luac.asm` with fasm2 from the checked-in include.
+From the repository root, use LLVM 18 and the original `../kolibrios/contrib/other/lua-5.2.0` tree. Omit `--check` to regenerate `core.inc`.
+
+```
+python3.12 -B user/lua/generate.py --check --clang clang-18
+```
+
+The preinstalled pair embeds the unbuffered console streams and LP64 helpers of the original K64 port (commit `696ad84f`). The local `runtime.h`, `runtime.c` and `streams.c` keep the file layout, Lua input hooks and TinyPy heap conventions together. The generator uses Clang's freestanding headers for variadic calls and imports the original KTCC formatting, character table and time routines. The guest SDK builds in `lua.rsp` and `luac.rsp` use the SDK runtime separately.
+
+Regular builds assemble `lua.asm` and `luac.asm` with fasm2 from the checked-in include.
 
 After building, run `python3 -B tests/stage2-desktop/check-lua.py --bin-dir build/fasm2`.

@@ -4,11 +4,7 @@
 #include <stdarg.h>
 #include <limits.h>
 #include <float.h>
-#include <ctype.h>
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-#include <errno.h>
+#include "runtime.h"
 
 #define LUA_LIB
 typedef long intmax_t;
@@ -36,7 +32,7 @@ static int finish(int status);
 static _Noreturn void exit(int status) {call(0,finish(status),0,0,0);__builtin_unreachable();}
 _Noreturn void abort(void) { exit(1); }
 #include "ui.c"
-#include "runtime.inc"
+#include "runtime.c"
 #include "port.c"
 
 #include "modules.inc"

@@ -161,7 +161,7 @@ console_io:
         push r12
         push rbx
         push rax
-        mov rcx, rdx
+        mov r14, rdx
         mov rbx, rsi
         cmp dword[attached], 0
         je lua64_LBB9_2
@@ -169,6 +169,7 @@ console_io:
         push 14
         pop rdi
         mov rdx, rbx
+        mov rcx, r14
         xor r8d, r8d
         add rsp, 8
         pop rbx
@@ -180,60 +181,59 @@ console_io:
         jmp k64_call
 lua64_LBB9_2:
         test edi, edi
-        je lua64_LBB9_26
-        mov r14d, dword[col]
-        mov eax, dword[row]
+        je lua64_LBB9_25
         xor r13d, r13d
-        test rcx, rcx
+        test r14, r14
         mov r12d, 0
-        mov qword[rbp - 48], rcx
-        cmovg r12, rcx
+        cmovg r12, r14
         lea r15, [text]
 lua64_LBB9_4:
         cmp r13, r12
-        je lua64_LBB9_25
-        movzx ecx, byte[rbx + r13]
-        cmp ecx, 8
-        je lua64_LBB9_13
-        cmp ecx, 9
-        je lua64_LBB9_10
-        cmp ecx, 10
-        je lua64_LBB9_11
-        cmp ecx, 13
+        je lua64_LBB9_30
+        movzx eax, byte[rbx + r13]
+        cmp eax, 13
+        je lua64_LBB9_14
+        cmp eax, 9
         je lua64_LBB9_12
-        movsxd rdx, eax
-        movsxd rsi, r14d
-        lea edi, [r14 + 1]
-        mov dword[col], edi
-        imul rdx, rdx, 80
-        add rdx, r15
-        mov byte[rsi + rdx], cl
-        mov r14d, edi
-        jmp lua64_LBB9_16
-lua64_LBB9_10:
-        and r14d, -8
-        add r14d, 8
-        jmp lua64_LBB9_15
-lua64_LBB9_11:
-        inc eax
-        mov dword[row], eax
+        cmp eax, 10
+        je lua64_LBB9_13
+        cmp eax, 8
+        jne lua64_LBB9_15
+        mov ecx, dword[col]
+        test ecx, ecx
+        je lua64_LBB9_18
+        dec ecx
+        jmp lua64_LBB9_11
 lua64_LBB9_12:
+        mov ecx, dword[col]
+        and ecx, -8
+        add ecx, 8
+lua64_LBB9_11:
+        mov dword[col], ecx
+        jmp lua64_LBB9_16
+lua64_LBB9_13:
+        inc dword[row]
+lua64_LBB9_14:
         and dword[col], 0
         jmp lua64_LBB9_18
-lua64_LBB9_13:
-        test r14d, r14d
-        je lua64_LBB9_18
-        dec r14d
 lua64_LBB9_15:
-        mov dword[col], r14d
+        movsxd rdx, dword[row]
+        movsxd rsi, dword[col]
+        lea ecx, [rsi + 1]
+        mov dword[col], ecx
+        imul rdx, rdx, 80
+        add rdx, r15
+        mov byte[rsi + rdx], al
 lua64_LBB9_16:
-        cmp r14d, 80
-        jl lua64_LBB9_19
+        cmp ecx, 80
+        jl lua64_LBB9_18
         and dword[col], 0
+        mov eax, dword[row]
         inc eax
         mov dword[row], eax
+        jmp lua64_LBB9_19
 lua64_LBB9_18:
-        xor r14d, r14d
+        mov eax, dword[row]
 lua64_LBB9_19:
         cmp eax, 25
         jne lua64_LBB9_24
@@ -251,31 +251,27 @@ lua64_LBB9_21:
         jmp lua64_LBB9_21
 lua64_LBB9_23:
         mov dword[row], 24
-        push 24
-        pop rax
 lua64_LBB9_24:
         inc r13
         jmp lua64_LBB9_4
 lua64_LBB9_25:
-        mov rax, qword[rbp - 48]
-        jmp lua64_LBB9_31
-lua64_LBB9_26:
         call key_in
         test eax, eax
-        js lua64_LBB9_29
+        js lua64_LBB9_28
         cmp eax, 27
-        je lua64_LBB9_29
+        je lua64_LBB9_28
         cmp eax, 4
-        jne lua64_LBB9_30
-lua64_LBB9_29:
+        jne lua64_LBB9_29
+lua64_LBB9_28:
         mov byte[closed], 1
-        xor eax, eax
-        jmp lua64_LBB9_31
-lua64_LBB9_30:
+        xor r14d, r14d
+        jmp lua64_LBB9_30
+lua64_LBB9_29:
         mov byte[rbx], al
         push 1
-        pop rax
-lua64_LBB9_31:
+        pop r14
+lua64_LBB9_30:
+        mov rax, r14
         add rsp, 8
         pop rbx
         pop r12
@@ -401,8 +397,8 @@ realloc:
         je lua64_LBB12_2
         mov r14, qword[rbx - 8]
         add r14, -16
-        cmp rsi, r14
-        jbe lua64_LBB12_7
+        cmp r14, rsi
+        jae lua64_LBB12_7
         mov rdi, rsi
         call malloc
         test rax, rax
@@ -1011,21 +1007,6 @@ strtol:
         pop rbp
         jmp parse_integer
 parse_integer:
-        test rsi, rsi
-        je lua64_LBB45_2
-        mov qword[rsi], rdi
-lua64_LBB45_2:
-        test edx, edx
-        setne al
-        lea r8d, [rdx - 37]
-        cmp r8d, -35
-        setb r8b
-        test al, r8b
-        je lua64_LBB45_3
-        mov dword[errno], 22
-        xor eax, eax
-        ret
-lua64_LBB45_3:
         push rbp
         mov rbp, rsp
         push r15
@@ -1033,127 +1014,139 @@ lua64_LBB45_3:
         push r13
         push r12
         push rbx
-        sub rsp, 24
-        mov qword[rbp - 64], rsi
-        lea r9, [__is]
-lua64_LBB45_4:
-        movzx r8d, byte[rdi]
-        test r8b, r8b
-        js lua64_LBB45_7
-        test byte[r9 + 2*r8 + 3], 1
-        je lua64_LBB45_7
-        inc rdi
-        jmp lua64_LBB45_4
-lua64_LBB45_7:
-        lea esi, [r8 - 43]
+        sub rsp, 32
+        mov r8d, edx
+        test rsi, rsi
+        je lua64_LBB45_2
+        mov qword[rsi], rdi
+lua64_LBB45_2:
+        test r8d, r8d
+        je lua64_LBB45_5
+        lea eax, [r8 - 37]
+        cmp eax, -35
+        jae lua64_LBB45_5
+        mov dword[errno], 22
         xor eax, eax
-        test sil, -3
+        jmp lua64_LBB45_35
+lua64_LBB45_6:
+        test byte[r10 + 2*r9 + 3], 1
+        je lua64_LBB45_8
+        inc rdi
+lua64_LBB45_5:
+        movzx r9d, byte[rdi]
+        lea r10, [__is]
+        test r9b, r9b
+        jns lua64_LBB45_6
+lua64_LBB45_8:
+        lea edx, [r9 - 43]
+        xor eax, eax
+        test dl, -3
         sete al
-        lea r10, [rdi + rax]
-        test dl, 47
-        jne lua64_LBB45_15
-        cmp byte[r10], 48
-        jne lua64_LBB45_9
-        movzx esi, byte[rdi + rax + 1]
-        push 8
-        pop r11
-        or esi, 32
-        cmp esi, 120
+        lea r11, [rdi + rax]
+        test r8d, -17
+        mov qword[rbp - 64], rsi
+        jne lua64_LBB45_16
+        cmp byte[r11], 48
         jne lua64_LBB45_10
-        movzx esi, byte[rdi + rax + 2]
-        test sil, sil
-        js lua64_LBB45_10
-        test byte[r9 + 2*rsi + 3], 4
-        je lua64_LBB45_10
-        lea r10, [rdi + rax]
-        add r10, 2
+        movzx edx, byte[rdi + rax + 1]
+        push 8
+        pop rsi
+        or edx, 32
+        cmp edx, 120
+        jne lua64_LBB45_11
+        movzx edx, byte[rdi + rax + 2]
+        test dl, dl
+        js lua64_LBB45_11
+        test byte[r10 + 2*rdx + 3], 4
+        je lua64_LBB45_11
+        lea r11, [rdi + rax]
+        add r11, 2
         push 16
-        pop rdx
-        jmp lua64_LBB45_15
-lua64_LBB45_9:
-        push 10
-        pop r11
+        pop r8
+        jmp lua64_LBB45_16
 lua64_LBB45_10:
-        test edx, edx
-        cmove edx, r11d
-lua64_LBB45_15:
+        push 10
+        pop rsi
+lua64_LBB45_11:
+        test r8d, r8d
+        cmove r8d, esi
+lua64_LBB45_16:
         mov rax, 9223372036854775807
-        lea rsi, [rax + 1]
-        cmp r8b, 45
-        cmovne rsi, rax
-        xor r11d, r11d
+        lea rdx, [rax + 1]
+        cmp r9b, 45
+        cmovne rdx, rax
+        xor ebx, ebx
         mov dword[rbp - 44], ecx
         mov eax, ecx
         neg eax
         mov eax, 0
         sbb rax, rax
-        or rax, rsi
-        mov ebx, edx
+        or rax, rdx
+        movsxd rcx, r8d
         mov qword[rbp - 56], rax
         xor edx, edx
-        div rbx
+        mov qword[rbp - 72], rcx
+        div rcx
         push 1
-        pop r12
-        xor r14d, r14d
-        xor esi, esi
-lua64_LBB45_16:
-        movzx ecx, byte[r10 + r11]
-        movzx r13d, word[r9 + 2*rcx + 2]
-        test r13b, 8
-        jne lua64_LBB45_17
-        push 36
-        pop r15
-        test r13b, 2
-        je lua64_LBB45_21
-        or ecx, 32
-        add ecx, -87
-        jmp lua64_LBB45_20
+        pop r13
+        xor r15d, r15d
+        xor ecx, ecx
 lua64_LBB45_17:
-        add ecx, -48
-lua64_LBB45_20:
-        mov r15d, ecx
+        movzx esi, byte[r11 + rbx]
+        movzx edi, word[r10 + 2*rsi + 2]
+        test dil, 8
+        jne lua64_LBB45_18
+        push 36
+        pop r12
+        test dil, 2
+        je lua64_LBB45_22
+        or esi, 32
+        add esi, -87
+        jmp lua64_LBB45_21
+lua64_LBB45_18:
+        add esi, -48
 lua64_LBB45_21:
-        cmp r15d, ebx
-        jge lua64_LBB45_28
-        cmp r14, rax
-        jbe lua64_LBB45_24
-        mov rcx, r14
-        mov r13d, r12d
-        jmp lua64_LBB45_27
-lua64_LBB45_24:
-        jne lua64_LBB45_26
-        mov edi, r15d
-        mov rcx, rax
-        mov r13d, r12d
-        cmp rdx, rdi
-        jb lua64_LBB45_27
-lua64_LBB45_26:
-        imul r14, rbx
-        movsxd rcx, r15d
-        add rcx, r14
-        mov r13d, esi
+        mov r12d, esi
+lua64_LBB45_22:
+        cmp r12d, r8d
+        jge lua64_LBB45_29
+        cmp r15, rax
+        jbe lua64_LBB45_25
+        mov rsi, r15
+        mov edi, r13d
+        jmp lua64_LBB45_28
+lua64_LBB45_25:
+        jne lua64_LBB45_27
+        mov r14d, r12d
+        mov rsi, rax
+        mov edi, r13d
+        cmp rdx, r14
+        jb lua64_LBB45_28
 lua64_LBB45_27:
-        inc r11
-        mov r14, rcx
-        mov esi, r13d
-        jmp lua64_LBB45_16
+        imul r15, qword[rbp - 72]
+        movsxd rsi, r12d
+        add rsi, r15
+        mov edi, ecx
 lua64_LBB45_28:
-        mov rdx, qword[rbp - 64]
-        test rdx, rdx
-        sete al
-        test r11, r11
-        sete cl
-        or cl, al
-        jne lua64_LBB45_30
-        add r10, r11
-        mov qword[rdx], r10
-lua64_LBB45_30:
-        test esi, esi
+        inc rbx
+        mov r15, rsi
+        mov ecx, edi
+        jmp lua64_LBB45_17
+lua64_LBB45_29:
+        mov rax, qword[rbp - 64]
+        test rax, rax
+        je lua64_LBB45_32
+        test rbx, rbx
+        je lua64_LBB45_32
+        add r11, rbx
+        mov qword[rax], r11
+lua64_LBB45_32:
+        test ecx, ecx
         je lua64_LBB45_34
         mov rax, qword[rbp - 56]
         mov rcx, rax
         neg rcx
-        cmp r8b, 45
+        cmp r9b, 45
         mov dword[errno], 34
         cmovne rcx, rax
         xor eax, eax
@@ -1162,12 +1155,12 @@ lua64_LBB45_30:
         or rax, rcx
         jmp lua64_LBB45_35
 lua64_LBB45_34:
-        mov rax, r14
+        mov rax, r15
         neg rax
-        cmp r8b, 45
-        cmovne rax, r14
+        cmp r9b, 45
+        cmovne rax, r15
 lua64_LBB45_35:
-        add rsp, 24
+        add rsp, 32
         pop rbx
         pop r12
         pop r13
@@ -1310,30 +1303,37 @@ lua64_LBB59_3:
         cqo
         idiv rcx
         mov rcx, rdx
-        mov rdi, rdx
-        sar rdi, 63
-        add rdi, rax
-        mov r8d, 146097
-        mov rax, rdi
+        sar rdx, 31
+        lea r8, [rdx + rax]
+        add rax, rdx
+        add rax, 3
+        push 7
+        pop rdi
         cqo
-        idiv r8
-        mov r10, rax
+        idiv rdi
+        mov rdi, rdx
+        mov r9d, 146097
+        mov rax, r8
+        cqo
+        idiv r9
+        mov r8, rax
         mov r9, rdx
         lea r11d, [rdx + 146097]
-        test rdx, rdx
+        test r9d, r9d
         cmovns r11d, r9d
+        sar r9, 31
         xor r14d, r14d
         mov ebx, 36524
         mov eax, r11d
         xor edx, edx
         div ebx
-        mov r8d, eax
+        mov r10d, eax
         lea eax, [r11 - 146096]
         cmp eax, ebx
         push 3
         pop r12
-        cmovb r8d, r12d
-        imul r15d, r8d, -36524
+        cmovb r10d, r12d
+        imul r15d, r10d, -36524
         lea ebx, [r15 + r11]
         mov r13d, 1461
         mov eax, ebx
@@ -1354,78 +1354,72 @@ lua64_LBB59_3:
         cdq
         idiv r13d
         cmp ebx, r13d
+        lea edx, [rdi + 7]
         cmovb eax, r12d
-        imul edx, eax, -365
-        add edx, r11d
-        lea rbx, [__secs_to_tm.days_in_month]
-        mov r11d, edx
-        mov r12d, edx
+        imul ebx, eax, -365
+        add ebx, r11d
+        test eax, eax
+        sete r11b
+        test r15d, r15d
+        setne r12b
+        test r10d, r10d
+        sete r13b
+        or r13b, r12b
+        and r13b, r11b
+        movzx r11d, r13b
+        add r11d, ebx
+        add r11d, 59
+        imul r10d, r10d, 100
+        lea r10d, [r10 + 4*r15]
+        add r10d, eax
+        lea r15, [__secs_to_tm.days_in_month]
+        mov eax, ebx
+        mov r12d, ebx
 lua64_LBB59_4:
         movsxd r13, r14d
-        movsx r13d, byte[r13 + rbx]
+        movsx r13d, byte[r13 + r15]
         sub r12d, r13d
         jl lua64_LBB59_6
         inc r14d
-        mov r11d, r12d
+        mov eax, r12d
         jmp lua64_LBB59_4
 lua64_LBB59_6:
-        sar r9, 63
-        add r9, r10
-        imul r10d, r8d, 100
-        lea r10d, [r10 + 4*r15]
-        add r10d, eax
-        movsxd r10, r10d
+        add r9, r8
         imul r9, r9, 400
-        add r9, r10
-        xor r10d, r10d
+        movsxd r8, r10d
+        add r8, r9
+        xor r9d, r9d
         cmp r14d, 10
-        setge r10b
-        lea rbx, [r10 + r9]
-        add rbx, -2147483548
-        mov r12, -4294967296
-        cmp rbx, r12
+        setge r9b
+        lea r10, [r9 + r8]
+        add r10, -2147483548
+        mov r15, -4294967296
+        cmp r10, r15
         jae lua64_LBB59_7
         mov dword[errno], 75
         xor esi, esi
         jmp lua64_LBB59_9
 lua64_LBB59_7:
-        add r9, r10
-        test eax, eax
-        sete al
-        test r8d, r8d
-        sete r8b
-        test r15d, r15d
-        setne r10b
-        or r10b, r8b
-        and r10b, al
-        lea eax, [rdx - 306]
-        cmp edx, 306
-        movzx r8d, r10b
-        lea r8d, [rdx + r8 + 59]
-        cmovge r8d, eax
-        add rdi, 3
-        push 7
-        pop r10
-        mov rax, rdi
-        cqo
-        idiv r10
-        lea eax, [rdx + 7]
-        test rdx, rdx
-        cmovns eax, edx
+        add r8, r9
+        lea r9d, [rbx - 306]
+        cmp ebx, 306
+        cmovl r9d, r11d
+        test edi, edi
+        cmovns edx, edi
         lea edi, [rcx + 86400]
-        test rcx, rcx
+        test ecx, ecx
         cmovns edi, ecx
         lea ecx, [r14 - 12]
         cmp r14d, 10
         cmovl ecx, r14d
-        add r9d, 100
-        mov dword[rsi + 20], r9d
+        add r8d, 100
+        mov dword[rsi + 20], r8d
         add ecx, 2
         mov dword[rsi + 16], ecx
-        inc r11d
-        mov dword[rsi + 12], r11d
-        mov dword[rsi + 24], eax
-        mov dword[rsi + 28], r8d
+        inc eax
+        mov dword[rsi + 12], eax
+        mov dword[rsi + 24], edx
+        mov dword[rsi + 28], r9d
         mov ecx, 3600
         mov eax, edi
         xor edx, edx
@@ -1466,16 +1460,15 @@ fopen:
         push r12
         push rbx
         sub rsp, 4120
+        xor ebx, ebx
         test rdi, rdi
-        je lua64_LBB61_1
+        je lua64_LBB61_39
+        test rsi, rsi
+        je lua64_LBB61_39
         mov r14, rdi
         mov r13b, byte[rdi]
         test r13b, r13b
-        sete al
-        test rsi, rsi
-        sete cl
-        or cl, al
-        jne lua64_LBB61_1
+        je lua64_LBB61_39
 lua64_LBB61_3:
         cmp r13b, 46
         jne lua64_LBB61_6
@@ -1489,10 +1482,10 @@ lua64_LBB61_6:
         xor ebx, ebx
         lea eax, [r8 - 97]
         cmp eax, 22
-        ja lua64_LBB61_38
+        ja lua64_LBB61_39
         mov ecx, 4325377
         bt ecx, eax
-        jae lua64_LBB61_38
+        jae lua64_LBB61_39
         xor ebx, ebx
         push 1
         pop rax
@@ -1520,13 +1513,13 @@ lua64_LBB61_14:
         test dil, cl
         jne lua64_LBB61_15
         cmp r8b, 119
-        jne lua64_LBB61_38
+        jne lua64_LBB61_39
         cmp dl, 120
-        jne lua64_LBB61_38
+        jne lua64_LBB61_39
         test r9d, r9d
         mov r9d, eax
         je lua64_LBB61_10
-        jmp lua64_LBB61_38
+        jmp lua64_LBB61_39
 lua64_LBB61_15:
         mov cl, 1
         jmp lua64_LBB61_9
@@ -1543,12 +1536,12 @@ lua64_LBB61_25:
         mov eax, 4096
         sub rax, r13
         cmp r12, rax
-        jae lua64_LBB61_1
+        jae lua64_LBB61_35
         lea rdi, [r12 + r13]
         add rdi, 41
         call malloc
         test rax, rax
-        je lua64_LBB61_1
+        je lua64_LBB61_35
         mov rbx, rax
         lea rdi, [rax + 40]
         lea rsi, [rbp - 4160]
@@ -1590,7 +1583,7 @@ lua64_LBB61_25:
         call file_call
         test rax, rax
         jne lua64_LBB61_32
-        jmp lua64_LBB61_38
+        jmp lua64_LBB61_39
 lua64_LBB61_21:
         xor ebx, ebx
         push 10
@@ -1602,14 +1595,14 @@ lua64_LBB61_21:
         xor r8d, r8d
         call k64_call
         test rax, rax
-        js lua64_LBB61_38
+        js lua64_LBB61_39
         lea rbx, [rbp - 4160]
         mov rdi, rbx
         call strlen
         mov r13, rax
         add rax, -4096
         cmp rax, -4095
-        jb lua64_LBB61_1
+        jb lua64_LBB61_35
         cmp byte[r13 + rbx - 1], 47
         je lua64_LBB61_25
         mov byte[rbp + r13 - 4160], 47
@@ -1622,13 +1615,13 @@ lua64_LBB61_29:
         js lua64_LBB61_30
         mov r14, rax
         cmp r12b, 97
-        jne lua64_LBB61_38
-lua64_LBB61_36:
+        jne lua64_LBB61_39
+lua64_LBB61_37:
         or byte[rbx], 4
         test r15d, r15d
-        jne lua64_LBB61_38
+        jne lua64_LBB61_39
         mov qword[rbx + 24], r14
-        jmp lua64_LBB61_38
+        jmp lua64_LBB61_39
 lua64_LBB61_30:
         cmp r12b, 97
         jne lua64_LBB61_32
@@ -1640,7 +1633,7 @@ lua64_LBB61_30:
         xor ecx, ecx
         call file_call
         test rax, rax
-        je lua64_LBB61_36
+        je lua64_LBB61_37
 lua64_LBB61_32:
         cmp dword[rbx + 12], 0
         je lua64_LBB61_34
@@ -1649,9 +1642,9 @@ lua64_LBB61_32:
 lua64_LBB61_34:
         mov rdi, rbx
         call free
-lua64_LBB61_1:
+lua64_LBB61_35:
         xor ebx, ebx
-lua64_LBB61_38:
+lua64_LBB61_39:
         mov rax, rbx
         add rsp, 4120
         pop rbx
@@ -1828,11 +1821,11 @@ fseek:
         push -1
         pop rbx
         cmp edx, 2
-        ja lua64_LBB71_9
+        ja lua64_LBB71_11
         mov r14, rdi
         mov eax, dword[rdi]
         and eax, 8
-        jne lua64_LBB71_9
+        jne lua64_LBB71_11
         mov r15, rsi
         test edx, edx
         je lua64_LBB71_3
@@ -1848,24 +1841,21 @@ lua64_LBB71_6:
         call file_size
 lua64_LBB71_7:
         test rax, rax
-        sets cl
-        mov rdx, rax
-        neg rdx
-        cmp r15, rdx
-        setl dl
-        or dl, cl
+        js lua64_LBB71_11
+        mov rcx, rax
+        neg rcx
+        cmp rcx, r15
+        jg lua64_LBB71_11
         mov rcx, 9223372036854775807
         xor rcx, rax
-        cmp r15, rcx
-        setg cl
-        or cl, dl
-        jne lua64_LBB71_9
+        cmp rcx, r15
+        jl lua64_LBB71_11
         add rax, r15
         mov qword[r14 + 24], rax
         and dword[r14 + 4], 0
         and dword[r14 + 16], 0
         xor ebx, ebx
-lua64_LBB71_9:
+lua64_LBB71_11:
         mov eax, ebx
         add rsp, 8
         pop rbx
@@ -1896,6 +1886,9 @@ fread:
         pop rbp
         jmp transfer
 transfer:
+        xor eax, eax
+        test rdx, rdx
+        je lua64_LBB74_8
         push rbp
         mov rbp, rsp
         push r15
@@ -1904,13 +1897,9 @@ transfer:
         push r12
         push rbx
         sub rsp, 24
-        mov rbx, rcx
-        test rdx, rdx
-        sete al
+        mov r13, rcx
         test rcx, rcx
-        sete cl
-        or cl, al
-        jne lua64_LBB74_5
+        je lua64_LBB74_7
         mov r15d, r8d
         mov r14, rdi
         cmp r8d, 1
@@ -1918,18 +1907,18 @@ transfer:
         pop rax
         sbb eax, -1
         test rsi, rsi
-        je lua64_LBB74_4
+        je lua64_LBB74_5
         and eax, dword[r14]
-        je lua64_LBB74_4
-        mov r8, rdx
+        je lua64_LBB74_5
+        mov rcx, rdx
         mov rax, rdx
-        mul rbx
-        jno lua64_LBB74_7
-lua64_LBB74_4:
-        mov dword[r14 + 8], 1
+        mul r13
+        jno lua64_LBB74_9
 lua64_LBB74_5:
-        xor eax, eax
+        mov dword[r14 + 8], 1
 lua64_LBB74_6:
+        xor eax, eax
+lua64_LBB74_7:
         add rsp, 24
         pop rbx
         pop r12
@@ -1937,51 +1926,50 @@ lua64_LBB74_6:
         pop r14
         pop r15
         pop rbp
+lua64_LBB74_8:
         ret
-lua64_LBB74_7:
-        test r15d, r15d
-        je lua64_LBB74_28
-        push 18
 lua64_LBB74_9:
+        test r15d, r15d
+        je lua64_LBB74_31
+        push 18
+lua64_LBB74_11:
         pop rax
         mov qword[rbp - 64], rax
-        mov qword[rbp - 48], r8
-        imul rbx, r8
-        xor r13d, r13d
+        mov qword[rbp - 48], rcx
+        imul r13, rcx
+        xor ebx, ebx
         mov qword[rbp - 56], rsi
-lua64_LBB74_11:
-        mov r12, rbx
-        sub r12, r13
-        jbe lua64_LBB74_26
-        lea rdx, [rsi + r13]
+lua64_LBB74_13:
+        mov r12, r13
+        sub r12, rbx
+        jbe lua64_LBB74_29
+        lea rdx, [rsi + rbx]
         mov eax, dword[r14]
         test al, 8
-        jne lua64_LBB74_17
+        jne lua64_LBB74_20
+        mov ecx, 65536
+        cmp r12, rcx
+        cmovae r12, rcx
         test r15d, r15d
-        sete cl
-        mov esi, 65536
-        cmp r12, rsi
-        cmovae r12, rsi
-        test al, 4
-        sete al
-        or al, cl
-        jne lua64_LBB74_19
+        je lua64_LBB74_22
+        and eax, 4
+        je lua64_LBB74_22
         mov rdi, r14
         push 14
         pop rsi
         mov rcx, r12
         call file_call
         test rax, rax
-        jne lua64_LBB74_25
-        add r13, r12
+        jne lua64_LBB74_28
+        add rbx, r12
         mov rdi, r14
         call file_size
         test rax, rax
-        js lua64_LBB74_25
+        js lua64_LBB74_28
         mov qword[r14 + 24], rax
         mov rsi, qword[rbp - 56]
-        jmp lua64_LBB74_11
-lua64_LBB74_17:
+        jmp lua64_LBB74_13
+lua64_LBB74_20:
         mov eax, 512
         cmp r12, rax
         cmovae r12, rax
@@ -1990,62 +1978,62 @@ lua64_LBB74_17:
         mov rdx, r12
         call console_io
         test rax, rax
-        jle lua64_LBB74_30
-        add r13, rax
+        jle lua64_LBB74_33
+        add rbx, rax
         mov rsi, qword[rbp - 56]
-        jmp lua64_LBB74_11
-lua64_LBB74_19:
+        jmp lua64_LBB74_13
+lua64_LBB74_22:
         mov rax, qword[r14 + 24]
         mov rcx, 9223372036854775807
         xor rax, rcx
         cmp r12, rax
-        ja lua64_LBB74_25
+        ja lua64_LBB74_28
         mov rdi, r14
         mov rsi, qword[rbp - 64]
         mov rcx, r12
         call file_call
         cmp rdx, r12
-        ja lua64_LBB74_25
-        add r13, rdx
+        ja lua64_LBB74_28
+        add rbx, rdx
         add qword[r14 + 24], rdx
         test r15d, r15d
         mov rsi, qword[rbp - 56]
-        jne lua64_LBB74_23
+        jne lua64_LBB74_26
         cmp rax, 1
-        je lua64_LBB74_34
-lua64_LBB74_23:
-        test rax, rax
-        jne lua64_LBB74_25
-        test rdx, rdx
-        jne lua64_LBB74_11
-lua64_LBB74_25:
-        mov dword[r14 + 8], 1
+        je lua64_LBB74_37
 lua64_LBB74_26:
+        test rax, rax
+        jne lua64_LBB74_28
+        test rdx, rdx
+        jne lua64_LBB74_13
+lua64_LBB74_28:
+        mov dword[r14 + 8], 1
+lua64_LBB74_29:
         mov rcx, qword[rbp - 48]
-lua64_LBB74_27:
-        mov rax, r13
+lua64_LBB74_30:
+        mov rax, rbx
         xor edx, edx
         div rcx
-        jmp lua64_LBB74_6
-lua64_LBB74_28:
+        jmp lua64_LBB74_7
+lua64_LBB74_31:
         cmp dword[r14 + 4], 0
-        jne lua64_LBB74_5
+        jne lua64_LBB74_6
         push 31
-        jmp lua64_LBB74_9
-lua64_LBB74_30:
+        jmp lua64_LBB74_11
+lua64_LBB74_33:
         test r15d, r15d
         mov rcx, qword[rbp - 48]
-        jne lua64_LBB74_33
+        jne lua64_LBB74_36
         test rax, rax
-        jne lua64_LBB74_33
+        jne lua64_LBB74_36
         mov dword[r14 + 4], 1
-        jmp lua64_LBB74_27
-lua64_LBB74_33:
+        jmp lua64_LBB74_30
+lua64_LBB74_36:
         mov dword[r14 + 8], 1
-        jmp lua64_LBB74_27
-lua64_LBB74_34:
+        jmp lua64_LBB74_30
+lua64_LBB74_37:
         mov dword[r14 + 4], 1
-        jmp lua64_LBB74_26
+        jmp lua64_LBB74_29
 fwrite:
         push rbp
         mov rbp, rsp
@@ -2156,7 +2144,7 @@ lua64_LBB81_9:
         mov byte[rbx + rax], 0
         jmp lua64_LBB81_10
 lua64_LBB81_5:
-        test r12, r12
+        test r12d, r12d
         je lua64_LBB81_1
         cmp dword[r15 + 8], 0
         je lua64_LBB81_8
@@ -2247,28 +2235,29 @@ scaled:
         fucomi st1
         fstp st1
         jne lua64_LBB85_1
-        jnp lua64_LBB85_5
+        jnp lua64_LBB85_6
 lua64_LBB85_1:
         test edi, edi
         jns lua64_LBB85_3
         fld1
         fdivrp st2, st0
         neg edi
-        jmp lua64_LBB85_3
-lua64_LBB85_4:
-        test dil, 1
-        fld st0
-        fmul st0, st2
-        fcmove st0, st1
-        fstp st1
-        shr edi, 1
-        fxch st1
-        fmul st0, st0
-        fxch st1
 lua64_LBB85_3:
+        fld1
+lua64_LBB85_4:
         test edi, edi
-        jg lua64_LBB85_4
+        jle lua64_LBB85_5
+        test dil, 1
+        fld st2
+        fmul st0, st3
+        fxch st3
+        fcmove st0, st1
+        fmulp st2, st0
+        shr edi, 1
+        jmp lua64_LBB85_4
 lua64_LBB85_5:
+        fstp st2
+lua64_LBB85_6:
         fstp st1
         pop rbp
         ret
@@ -2301,9 +2290,9 @@ lua64_LBB86_4:
         movsx edx, byte[rdi]
         test edx, edx
         je lua64_LBB86_12
-        test ecx, ecx
-        jne lua64_LBB86_8
         cmp dl, 46
+        jne lua64_LBB86_8
+        test ecx, ecx
         jne lua64_LBB86_8
         inc rdi
         mov ecx, eax
@@ -2404,20 +2393,20 @@ _vsnprintf:
         push r12
         push rbx
         sub rsp, 72
-        mov r15, r8
-        mov rbx, rcx
+        mov r12, r8
+        mov r14, rcx
         mov r13, rdx
-        lea rax, [rbp - 80]
+        lea rax, [rbp - 48]
         mov qword[rax], rcx
-        mov qword[rbp - 56], rsi
+        mov qword[rbp - 64], rsi
         test rsi, rsi
         lea rax, [_out_null]
         cmovne rax, rdi
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 56], rax
         push 1
-        pop r14
+        pop r15
         push 8
-        pop rsi
+        pop rbx
         push 16
         pop rdi
         push 4
@@ -2425,83 +2414,108 @@ _vsnprintf:
         push 2
         pop r9
         xor r11d, r11d
-        mov qword[rbp - 96], r15
+        mov qword[rbp - 112], r12
         mov qword[rbp - 104], rdx
 lua64_LBB91_1:
-        movzx eax, byte[rbx]
+        movzx eax, byte[r14]
         cmp eax, 37
-        je lua64_LBB91_4
+        je lua64_LBB91_5
         test eax, eax
-        je lua64_LBB91_181
-        lea r12, [r11 + 1]
+        je lua64_LBB91_186
+        lea rbx, [r11 + 1]
         movsx edi, al
-        mov rsi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
-        call qword[rbp - 48]
-        jmp lua64_LBB91_180
+        call qword[rbp - 56]
+        push 2
+        pop r9
+        push 4
+        pop r8
+        push 16
+        pop rdi
 lua64_LBB91_4:
-        inc rbx
-        mov qword[rbp - 80], rbx
-        mov rax, rbx
-        xor ebx, ebx
+        inc r14
+        mov qword[rbp - 48], r14
+        mov r11, rbx
+        push 8
+        pop rbx
+        jmp lua64_LBB91_1
 lua64_LBB91_5:
+        inc r14
+        mov qword[rbp - 48], r14
+        mov rax, r14
+        xor r14d, r14d
+lua64_LBB91_6:
         movzx ecx, byte[rax]
         cmp ecx, 32
-        je lua64_LBB91_13
-        cmp ecx, 35
-        je lua64_LBB91_11
-        cmp ecx, 43
-        je lua64_LBB91_12
-        mov edx, r14d
-        cmp ecx, 48
         je lua64_LBB91_14
+        cmp ecx, 35
+        je lua64_LBB91_12
+        cmp ecx, 43
+        je lua64_LBB91_13
+        mov edx, r15d
+        cmp ecx, 48
+        je lua64_LBB91_15
         cmp ecx, 45
-        jne lua64_LBB91_15
+        jne lua64_LBB91_16
         mov edx, r9d
-        jmp lua64_LBB91_14
-lua64_LBB91_11:
-        mov edx, edi
-        jmp lua64_LBB91_14
+        jmp lua64_LBB91_15
 lua64_LBB91_12:
-        mov edx, r8d
-        jmp lua64_LBB91_14
+        mov edx, edi
+        jmp lua64_LBB91_15
 lua64_LBB91_13:
-        mov edx, esi
+        mov edx, r8d
+        jmp lua64_LBB91_15
 lua64_LBB91_14:
-        or ebx, edx
-        inc rax
-        jmp lua64_LBB91_5
+        mov edx, ebx
 lua64_LBB91_15:
-        mov qword[rbp - 80], rax
+        or r14d, edx
+        inc rax
+        jmp lua64_LBB91_6
+lua64_LBB91_16:
+        mov qword[rbp - 48], rax
         mov cl, byte[rax]
         lea edx, [rcx - 48]
         cmp dl, 9
-        ja lua64_LBB91_17
-        lea rdi, [rbp - 80]
+        ja lua64_LBB91_18
+        lea rdi, [rbp - 48]
+        mov r15, r13
+        mov r13, r12
         mov r12, r11
         call _atoi
         mov r11, r12
+        mov r12, r13
+        mov r13, r15
+        push 1
+        pop r15
+        push 2
+        pop r9
+        push 4
+        pop r8
+        push 16
+        pop rdi
         mov qword[rbp - 72], rax
-        mov rax, qword[rbp - 80]
-        jmp lua64_LBB91_22
-lua64_LBB91_17:
-        mov qword[rbp - 72], 0
+        mov rax, qword[rbp - 48]
+        jmp lua64_LBB91_23
+lua64_LBB91_18:
+        xor edx, edx
+        mov qword[rbp - 72], rdx
         cmp cl, 42
-        jne lua64_LBB91_23
-        mov edx, dword[r15]
+        jne lua64_LBB91_24
+        mov edx, dword[r12]
         cmp rdx, 40
-        ja lua64_LBB91_20
+        ja lua64_LBB91_21
         mov rcx, rdx
-        add rcx, qword[r15 + 16]
+        add rcx, qword[r12 + 16]
         add edx, 8
-        mov dword[r15], edx
-        jmp lua64_LBB91_21
-lua64_LBB91_20:
-        mov rcx, qword[r15 + 8]
-        lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
+        mov dword[r12], edx
+        jmp lua64_LBB91_22
 lua64_LBB91_21:
+        mov rcx, qword[r12 + 8]
+        lea rdx, [rcx + 8]
+        mov qword[r12 + 8], rdx
+lua64_LBB91_22:
         mov ecx, dword[rcx]
         mov edx, ecx
         neg edx
@@ -2509,689 +2523,738 @@ lua64_LBB91_21:
         mov qword[rbp - 72], rdx
         shr ecx, 30
         and ecx, -2
-        or ebx, ecx
+        or r14d, ecx
         inc rax
-        mov qword[rbp - 80], rax
-lua64_LBB91_22:
-        mov cl, byte[rax]
+        mov qword[rbp - 48], rax
 lua64_LBB91_23:
-        xor r12d, r12d
+        mov cl, byte[rax]
+lua64_LBB91_24:
+        xor r10d, r10d
         cmp cl, 46
-        jne lua64_LBB91_32
-        or ebx, 1024
+        jne lua64_LBB91_33
+        or r14d, 1024
         lea rcx, [rax + 1]
-        mov qword[rbp - 80], rcx
+        mov qword[rbp - 48], rcx
         mov dl, byte[rax + 1]
         lea esi, [rdx - 48]
         cmp sil, 9
-        ja lua64_LBB91_26
-        lea rdi, [rbp - 80]
+        ja lua64_LBB91_27
+        lea rdi, [rbp - 48]
+        mov r15, r13
+        mov r13, r12
         mov r12, r11
         call _atoi
         mov r11, r12
-        mov r12d, eax
-        mov rax, qword[rbp - 80]
-        jmp lua64_LBB91_32
-lua64_LBB91_26:
+        mov r12, r13
+        mov r13, r15
+        push 1
+        pop r15
+        push 2
+        pop r9
+        push 4
+        pop r8
+        push 16
+        pop rdi
+        mov r10d, eax
+        mov rax, qword[rbp - 48]
+        jmp lua64_LBB91_33
+lua64_LBB91_27:
         cmp dl, 42
-        jne lua64_LBB91_29
-        mov edx, dword[r15]
+        jne lua64_LBB91_30
+        mov edx, dword[r12]
         cmp rdx, 40
-        ja lua64_LBB91_30
+        ja lua64_LBB91_31
         mov rcx, rdx
-        add rcx, qword[r15 + 16]
+        add rcx, qword[r12 + 16]
         add edx, 8
-        mov dword[r15], edx
-        jmp lua64_LBB91_31
-lua64_LBB91_29:
-        mov rax, rcx
+        mov dword[r12], edx
         jmp lua64_LBB91_32
 lua64_LBB91_30:
-        mov rcx, qword[r15 + 8]
-        lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
+        mov rax, rcx
+        jmp lua64_LBB91_33
 lua64_LBB91_31:
-        mov r12d, dword[rcx]
-        test r12d, r12d
-        mov ecx, 0
-        cmovle r12d, ecx
-        add rax, 2
-        mov qword[rbp - 80], rax
+        mov rcx, qword[r12 + 8]
+        lea rdx, [rcx + 8]
+        mov qword[r12 + 8], rdx
 lua64_LBB91_32:
+        mov r10d, dword[rcx]
+        test r10d, r10d
+        mov ecx, 0
+        cmovle r10d, ecx
+        add rax, 2
+        mov qword[rbp - 48], rax
+lua64_LBB91_33:
         movsx ecx, byte[rax]
-        mov esi, ecx
-        add esi, -104
-        je lua64_LBB91_60
-        ror esi, 1
-        mov edx, 256
-        cmp esi, 1
-        je lua64_LBB91_39
-        cmp esi, 9
-        je lua64_LBB91_39
-        push 1
-        pop rdi
-        cmp esi, 6
+        mov edx, ecx
+        add edx, -104
+        je lua64_LBB91_42
+        ror edx, 1
+        cmp edx, 1
         je lua64_LBB91_40
-        cmp esi, 2
-        jne lua64_LBB91_59
+        cmp edx, 9
+        je lua64_LBB91_40
+        cmp edx, 6
+        je lua64_LBB91_40
+        cmp edx, 2
+        jne lua64_LBB91_41
         lea rcx, [rax + 1]
-        mov qword[rbp - 64], rcx
         mov qword[rbp - 80], rcx
+        mov qword[rbp - 48], rcx
         mov cl, byte[rax + 1]
-        mov edx, 768
-        push 2
-        pop rdi
         cmp cl, 108
-        je lua64_LBB91_40
-        or ebx, 256
-        jmp lua64_LBB91_41
-lua64_LBB91_39:
-        push 1
-        pop rdi
+        jne lua64_LBB91_79
+        or r14d, 768
+        jmp lua64_LBB91_44
 lua64_LBB91_40:
-        or ebx, edx
-        lea rcx, [rax + rdi]
-        mov qword[rbp - 64], rcx
-        mov qword[rbp - 80], rcx
-        mov cl, byte[rax + rdi]
+        or r14d, 256
+        inc rax
+        jmp lua64_LBB91_45
 lua64_LBB91_41:
+        mov qword[rbp - 80], rax
+        jmp lua64_LBB91_46
+lua64_LBB91_42:
+        lea rcx, [rax + 1]
+        mov qword[rbp - 80], rcx
+        mov qword[rbp - 48], rcx
+        mov cl, byte[rax + 1]
+        cmp cl, 104
+        jne lua64_LBB91_80
+        or r14d, 192
+lua64_LBB91_44:
+        add rax, 2
+lua64_LBB91_45:
+        mov qword[rbp - 48], rax
+        mov qword[rbp - 80], rax
+        mov cl, byte[rax]
+lua64_LBB91_46:
         cmp cl, 37
-        je lua64_LBB91_88
+        je lua64_LBB91_91
         movzx edx, cl
         cmp edx, 69
-        je lua64_LBB91_64
+        je lua64_LBB91_66
         cmp edx, 70
-        je lua64_LBB91_76
+        je lua64_LBB91_77
         cmp edx, 71
-        je lua64_LBB91_63
+        je lua64_LBB91_65
         cmp edx, 88
-        je lua64_LBB91_72
+        je lua64_LBB91_73
         cmp edx, 120
-        je lua64_LBB91_72
+        je lua64_LBB91_73
         cmp edx, 99
-        je lua64_LBB91_78
-        cmp edx, 100
-        je lua64_LBB91_62
-        cmp edx, 101
-        je lua64_LBB91_64
-        cmp edx, 102
-        je lua64_LBB91_76
-        cmp edx, 103
-        je lua64_LBB91_63
-        cmp edx, 105
-        je lua64_LBB91_62
-        cmp edx, 111
-        je lua64_LBB91_90
-        cmp edx, 112
         je lua64_LBB91_81
+        cmp edx, 100
+        je lua64_LBB91_64
+        cmp edx, 101
+        je lua64_LBB91_66
+        cmp edx, 102
+        je lua64_LBB91_77
+        cmp edx, 103
+        je lua64_LBB91_65
+        cmp edx, 105
+        je lua64_LBB91_64
+        cmp edx, 111
+        je lua64_LBB91_93
+        cmp edx, 112
+        je lua64_LBB91_84
         cmp edx, 115
-        je lua64_LBB91_83
+        je lua64_LBB91_86
         cmp edx, 117
-        je lua64_LBB91_62
+        je lua64_LBB91_64
         cmp edx, 98
-        jne lua64_LBB91_85
+        jne lua64_LBB91_88
+        mov qword[rbp - 88], r10
         push 2
-        jmp lua64_LBB91_91
-lua64_LBB91_59:
-        mov qword[rbp - 64], rax
-        jmp lua64_LBB91_41
-lua64_LBB91_60:
-        lea rcx, [rax + 1]
-        mov qword[rbp - 64], rcx
-        mov qword[rbp - 80], rcx
-        mov cl, byte[rax + 1]
-        mov edx, 192
-        push 2
-        pop rdi
-        cmp cl, 104
-        je lua64_LBB91_40
-        or ebx, 128
-        jmp lua64_LBB91_41
-lua64_LBB91_62:
-        and ebx, -17
-        push 10
-        jmp lua64_LBB91_73
-lua64_LBB91_63:
-        or ebx, 2048
+        jmp lua64_LBB91_94
 lua64_LBB91_64:
+        and r14d, -17
+        push 10
+        jmp lua64_LBB91_74
+lua64_LBB91_65:
+        or r14d, 2048
+lua64_LBB91_66:
         or edx, 2
         cmp edx, 71
-        jne lua64_LBB91_66
-        or ebx, 32
-lua64_LBB91_66:
-        mov ecx, dword[r15 + 4]
-        cmp rcx, 160
-        ja lua64_LBB91_68
-        mov rax, rcx
-        add rax, qword[r15 + 16]
-        add ecx, 16
-        mov dword[r15 + 4], ecx
-        jmp lua64_LBB91_69
+        jne lua64_LBB91_68
+        or r14d, 32
 lua64_LBB91_68:
-        mov rax, qword[r15 + 8]
+        mov ecx, dword[r12 + 4]
+        cmp rcx, 160
+        ja lua64_LBB91_70
+        mov rax, rcx
+        add rax, qword[r12 + 16]
+        add ecx, 16
+        mov dword[r12 + 4], ecx
+        jmp lua64_LBB91_71
+lua64_LBB91_70:
+        mov rax, qword[r12 + 8]
         lea rcx, [rax + 8]
-        mov qword[r15 + 8], rcx
-lua64_LBB91_69:
+        mov qword[r12 + 8], rcx
+lua64_LBB91_71:
         movsd xmm0, qword[rax]
         sub rsp, 8
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
-        mov r8d, r12d
+        mov r8d, r10d
         mov r9, qword[rbp - 72]
-        push rbx
+        push r14
         call _etoa
         pop rcx
         pop rdx
-lua64_LBB91_70:
-        mov r12, rax
-        jmp lua64_LBB91_71
 lua64_LBB91_72:
-        push 16
+        mov r11, rax
+        mov r14, qword[rbp - 80]
+        jmp lua64_LBB91_184
 lua64_LBB91_73:
+        push 16
+lua64_LBB91_74:
         pop rax
-        mov esi, ebx
-        or ebx, 32
+        mov qword[rbp - 88], r10
+        mov esi, r14d
+        or r14d, 32
         cmp cl, 88
-        cmovne ebx, esi
+        cmovne r14d, esi
         cmp cl, 100
-        je lua64_LBB91_93
+        je lua64_LBB91_96
         cmp edx, 105
-        jne lua64_LBB91_92
-        jmp lua64_LBB91_93
-lua64_LBB91_76:
-        mov eax, ebx
+        je lua64_LBB91_96
+        jmp lua64_LBB91_95
+lua64_LBB91_77:
+        mov eax, r14d
         or eax, 32
         cmp cl, 70
-        cmovne eax, ebx
-        mov edx, dword[r15 + 4]
+        cmovne eax, r14d
+        mov edx, dword[r12 + 4]
         cmp rdx, 160
-        ja lua64_LBB91_86
+        ja lua64_LBB91_89
         mov rcx, rdx
-        add rcx, qword[r15 + 16]
+        add rcx, qword[r12 + 16]
         add edx, 16
-        mov dword[r15 + 4], edx
-        jmp lua64_LBB91_87
-lua64_LBB91_78:
-        mov r15d, r14d
-        test bl, 2
-        jne lua64_LBB91_125
+        mov dword[r12 + 4], edx
+        jmp lua64_LBB91_90
 lua64_LBB91_79:
-        cmp r15d, dword[rbp - 72]
-        jae lua64_LBB91_124
-        lea r12, [r11 + 1]
+        or r14d, 256
+        jmp lua64_LBB91_46
+lua64_LBB91_80:
+        or r14d, 128
+        jmp lua64_LBB91_46
+lua64_LBB91_81:
+        mov r12d, r15d
+        test r14b, 2
+        jne lua64_LBB91_128
+lua64_LBB91_82:
+        cmp r12d, dword[rbp - 72]
+        jae lua64_LBB91_127
+        lea rbx, [r11 + 1]
         push 32
         pop rdi
-        mov rsi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
-        call qword[rbp - 48]
-        inc r15d
-        mov r11, r12
-        jmp lua64_LBB91_79
-lua64_LBB91_81:
-        mov ecx, dword[r15]
+        call qword[rbp - 56]
+        inc r12d
+        mov r11, rbx
+        jmp lua64_LBB91_82
+lua64_LBB91_84:
+        mov ecx, dword[r12]
         cmp rcx, 40
-        ja lua64_LBB91_132
+        ja lua64_LBB91_135
         mov rax, rcx
-        add rax, qword[r15 + 16]
+        add rax, qword[r12 + 16]
         add ecx, 8
-        mov dword[r15], ecx
-        jmp lua64_LBB91_133
-lua64_LBB91_83:
-        mov ecx, dword[r15]
-        cmp rcx, 40
-        ja lua64_LBB91_134
-        mov rax, rcx
-        add rax, qword[r15 + 16]
-        add ecx, 8
-        mov dword[r15], ecx
-        jmp lua64_LBB91_135
-lua64_LBB91_85:
-        lea r12, [r11 + 1]
-        movsx edi, cl
-        jmp lua64_LBB91_89
+        mov dword[r12], ecx
+        jmp lua64_LBB91_136
 lua64_LBB91_86:
-        mov rcx, qword[r15 + 8]
+        mov ecx, dword[r12]
+        cmp rcx, 40
+        ja lua64_LBB91_137
+        mov rax, rcx
+        add rax, qword[r12 + 16]
+        add ecx, 8
+        mov dword[r12], ecx
+        jmp lua64_LBB91_138
+lua64_LBB91_88:
+        lea rbx, [r11 + 1]
+        movsx edi, cl
+        jmp lua64_LBB91_92
+lua64_LBB91_89:
+        mov rcx, qword[r12 + 8]
         lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
-lua64_LBB91_87:
-        mov rbx, qword[rbp - 64]
+        mov qword[r12 + 8], rdx
+lua64_LBB91_90:
+        mov r14, qword[rbp - 80]
         movsd xmm0, qword[rcx]
         sub rsp, 8
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
-        mov r8d, r12d
+        mov r8d, r10d
         mov r9, qword[rbp - 72]
         push rax
         call _ftoa
         pop rcx
         pop rdx
-        jmp lua64_LBB91_179
-lua64_LBB91_88:
-        lea r12, [r11 + 1]
+        jmp lua64_LBB91_183
+lua64_LBB91_91:
+        lea rbx, [r11 + 1]
         push 37
         pop rdi
-lua64_LBB91_89:
-        mov rsi, qword[rbp - 56]
-        mov rdx, r11
-        mov rcx, r13
-        call qword[rbp - 48]
-        jmp lua64_LBB91_71
-lua64_LBB91_90:
-        push 8
-lua64_LBB91_91:
-        pop rax
 lua64_LBB91_92:
-        and ebx, -13
+        mov rsi, qword[rbp - 64]
+        mov rdx, r11
+        mov rcx, r13
+        call qword[rbp - 56]
+        push 2
+        pop r9
+        push 4
+        pop r8
+        push 16
+        pop rdi
+        mov r14, qword[rbp - 80]
+        jmp lua64_LBB91_4
 lua64_LBB91_93:
-        mov r10d, ebx
-        and r10d, -2
-        bt ebx, 10
-        cmovae r10d, ebx
-        cmp cl, 105
-        je lua64_LBB91_95
-        cmp edx, 100
-        jne lua64_LBB91_103
+        mov qword[rbp - 88], r10
+        push 8
+lua64_LBB91_94:
+        pop rax
 lua64_LBB91_95:
+        and r14d, -13
+lua64_LBB91_96:
+        mov r10d, r14d
+        and r10d, -2
+        bt r14d, 10
+        cmovae r10d, r14d
+        cmp cl, 105
+        je lua64_LBB91_98
+        cmp edx, 100
+        jne lua64_LBB91_106
+lua64_LBB91_98:
         bt r10d, 9
-        mov rbx, qword[rbp - 64]
-        jb lua64_LBB91_101
+        mov r14, qword[rbp - 80]
+        jb lua64_LBB91_104
         bt r10d, 8
-        jb lua64_LBB91_109
+        jb lua64_LBB91_112
         test r10b, 64
-        jne lua64_LBB91_115
-        mov ecx, dword[r15]
+        jne lua64_LBB91_118
+        mov ecx, dword[r12]
         test r10b, r10b
-        js lua64_LBB91_154
+        js lua64_LBB91_158
         cmp ecx, 40
-        ja lua64_LBB91_162
+        ja lua64_LBB91_166
         mov rdx, rcx
-        add rdx, qword[r15 + 16]
+        add rdx, qword[r12 + 16]
         add ecx, 8
-        mov dword[r15], ecx
-        jmp lua64_LBB91_163
-lua64_LBB91_101:
-        mov edx, dword[r15]
+        mov dword[r12], ecx
+        jmp lua64_LBB91_167
+lua64_LBB91_104:
+        mov edx, dword[r12]
         cmp rdx, 40
-        ja lua64_LBB91_111
+        ja lua64_LBB91_114
         mov rcx, rdx
-        add rcx, qword[r15 + 16]
+        add rcx, qword[r12 + 16]
         add edx, 8
-        mov dword[r15], edx
-        jmp lua64_LBB91_112
-lua64_LBB91_103:
+        mov dword[r12], edx
+        jmp lua64_LBB91_115
+lua64_LBB91_106:
         bt r10d, 9
-        mov rbx, qword[rbp - 64]
-        jb lua64_LBB91_113
+        mov r14, qword[rbp - 80]
+        jb lua64_LBB91_116
         bt r10d, 8
-        jb lua64_LBB91_119
+        jb lua64_LBB91_122
         test r10b, 64
-        jne lua64_LBB91_158
-        mov ecx, dword[r15]
+        jne lua64_LBB91_162
+        mov ecx, dword[r12]
         test r10b, r10b
-        js lua64_LBB91_167
+        js lua64_LBB91_171
         cmp ecx, 40
-        ja lua64_LBB91_171
+        ja lua64_LBB91_175
         mov rdx, rcx
-        add rdx, qword[r15 + 16]
+        add rdx, qword[r12 + 16]
         add ecx, 8
-        mov dword[r15], ecx
-        jmp lua64_LBB91_172
-lua64_LBB91_109:
-        mov edx, dword[r15]
-        cmp rdx, 40
-        ja lua64_LBB91_117
-        mov rcx, rdx
-        add rcx, qword[r15 + 16]
-        add edx, 8
-        mov dword[r15], edx
-        jmp lua64_LBB91_118
-lua64_LBB91_111:
-        mov rcx, qword[r15 + 8]
-        lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
+        mov dword[r12], ecx
+        jmp lua64_LBB91_176
 lua64_LBB91_112:
-        mov r9, qword[rcx]
-        mov r8, r9
-        neg r8
-        cmovs r8, r9
-        shr r9, 63
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
-        mov rdx, r11
-        mov rcx, r13
-        jmp lua64_LBB91_123
-lua64_LBB91_113:
-        mov edx, dword[r15]
+        mov edx, dword[r12]
         cmp rdx, 40
-        ja lua64_LBB91_121
+        ja lua64_LBB91_120
         mov rcx, rdx
-        add rcx, qword[r15 + 16]
+        add rcx, qword[r12 + 16]
         add edx, 8
-        mov dword[r15], edx
-        jmp lua64_LBB91_122
-lua64_LBB91_115:
-        mov edx, dword[r15]
-        cmp rdx, 40
-        ja lua64_LBB91_156
-        mov rcx, rdx
-        add rcx, qword[r15 + 16]
-        add edx, 8
-        mov dword[r15], edx
-        jmp lua64_LBB91_157
-lua64_LBB91_117:
-        mov rcx, qword[r15 + 8]
+        mov dword[r12], edx
+        jmp lua64_LBB91_121
+lua64_LBB91_114:
+        mov rcx, qword[r12 + 8]
         lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
-lua64_LBB91_118:
+        mov qword[r12 + 8], rdx
+lua64_LBB91_115:
         mov r9, qword[rcx]
         mov r8, r9
         neg r8
         cmovs r8, r9
         shr r9, 63
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
-        jmp lua64_LBB91_177
-lua64_LBB91_119:
-        mov edx, dword[r15]
+        jmp lua64_LBB91_126
+lua64_LBB91_116:
+        mov edx, dword[r12]
+        cmp rdx, 40
+        ja lua64_LBB91_124
+        mov rcx, rdx
+        add rcx, qword[r12 + 16]
+        add edx, 8
+        mov dword[r12], edx
+        jmp lua64_LBB91_125
+lua64_LBB91_118:
+        mov edx, dword[r12]
         cmp rdx, 40
         ja lua64_LBB91_160
         mov rcx, rdx
-        add rcx, qword[r15 + 16]
+        add rcx, qword[r12 + 16]
         add edx, 8
-        mov dword[r15], edx
+        mov dword[r12], edx
         jmp lua64_LBB91_161
-lua64_LBB91_121:
-        mov rcx, qword[r15 + 8]
+lua64_LBB91_120:
+        mov rcx, qword[r12 + 8]
         lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
+        mov qword[r12 + 8], rdx
+lua64_LBB91_121:
+        mov r9, qword[rcx]
+        mov r8, r9
+        neg r8
+        cmovs r8, r9
+        shr r9, 63
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
+        mov rdx, r11
+        mov rcx, r13
+        jmp lua64_LBB91_181
 lua64_LBB91_122:
+        mov edx, dword[r12]
+        cmp rdx, 40
+        ja lua64_LBB91_164
+        mov rcx, rdx
+        add rcx, qword[r12 + 16]
+        add edx, 8
+        mov dword[r12], edx
+        jmp lua64_LBB91_165
+lua64_LBB91_124:
+        mov rcx, qword[r12 + 8]
+        lea rdx, [rcx + 8]
+        mov qword[r12 + 8], rdx
+lua64_LBB91_125:
         mov r8, qword[rcx]
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
         xor r9d, r9d
-lua64_LBB91_123:
+lua64_LBB91_126:
         push r10
         push qword[rbp - 72]
-        push r12
+        push qword[rbp - 88]
         push rax
         call _ntoa_long_long
-        jmp lua64_LBB91_178
-lua64_LBB91_124:
-        inc r15d
-lua64_LBB91_125:
-        mov rdx, qword[rbp - 96]
+        jmp lua64_LBB91_182
+lua64_LBB91_127:
+        inc r12d
+lua64_LBB91_128:
+        mov rdx, qword[rbp - 112]
         mov ecx, dword[rdx]
         cmp rcx, 40
-        ja lua64_LBB91_127
+        ja lua64_LBB91_130
         mov rax, rcx
         add rax, qword[rdx + 16]
         add ecx, 8
         mov dword[rdx], ecx
-        jmp lua64_LBB91_128
-lua64_LBB91_127:
+        jmp lua64_LBB91_131
+lua64_LBB91_130:
         mov rax, qword[rdx + 8]
         lea rcx, [rax + 8]
         mov qword[rdx + 8], rcx
-lua64_LBB91_128:
+lua64_LBB91_131:
         movsx edi, byte[rax]
-        lea r12, [r11 + 1]
-        mov rsi, qword[rbp - 56]
+        lea rbx, [r11 + 1]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
-        call qword[rbp - 48]
-        test bl, 2
-        jne lua64_LBB91_130
-lua64_LBB91_129:
-        mov r15, qword[rbp - 96]
-lua64_LBB91_71:
-        mov rbx, qword[rbp - 64]
-        jmp lua64_LBB91_180
-lua64_LBB91_130:
-        cmp r15d, dword[rbp - 72]
-        jae lua64_LBB91_129
-        inc r15d
-        lea rbx, [r12 + 1]
+        call qword[rbp - 56]
+        test r14b, 2
+        jne lua64_LBB91_133
+lua64_LBB91_132:
+        mov r14, qword[rbp - 80]
+        inc r14
+        mov qword[rbp - 48], r14
+        mov r11, rbx
+        mov r12, qword[rbp - 112]
+        push 8
+        pop rbx
+        jmp lua64_LBB91_185
+lua64_LBB91_133:
+        cmp r12d, dword[rbp - 72]
+        jae lua64_LBB91_132
+        inc r12d
+        lea r14, [rbx + 1]
         push 32
         pop rdi
-        mov rsi, qword[rbp - 56]
-        mov rdx, r12
+        mov rsi, qword[rbp - 64]
+        mov rdx, rbx
         mov rcx, r13
-        call qword[rbp - 48]
-        mov r12, rbx
-        jmp lua64_LBB91_130
-lua64_LBB91_132:
-        mov rax, qword[r15 + 8]
+        call qword[rbp - 56]
+        mov rbx, r14
+        jmp lua64_LBB91_133
+lua64_LBB91_135:
+        mov rax, qword[r12 + 8]
         lea rcx, [rax + 8]
-        mov qword[r15 + 8], rcx
-lua64_LBB91_133:
-        or ebx, 33
+        mov qword[r12 + 8], rcx
+lua64_LBB91_136:
+        or r14d, 33
         mov r8, qword[rax]
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
         xor r9d, r9d
-        push rbx
+        push r14
         push 16
-        push r12
+        push r10
         push 16
         call _ntoa_long_long
         add rsp, 32
-        jmp lua64_LBB91_70
-lua64_LBB91_134:
-        mov rax, qword[r15 + 8]
+        jmp lua64_LBB91_72
+lua64_LBB91_137:
+        mov rax, qword[r12 + 8]
         lea rcx, [rax + 8]
-        mov qword[r15 + 8], rcx
-lua64_LBB91_135:
-        mov r15, qword[rax]
-        mov eax, r12d
-        cmp r12d, 1
+        mov qword[r12 + 8], rcx
+lua64_LBB91_138:
+        mov rbx, qword[rax]
+        mov eax, r10d
+        cmp r10d, 1
         mov ecx, 0
         sbb rcx, rcx
         or rcx, rax
         xor eax, eax
-lua64_LBB91_136:
-        cmp byte[r15 + rax], 0
-        je lua64_LBB91_139
-        cmp rcx, rax
-        je lua64_LBB91_139
-        inc rax
-        jmp lua64_LBB91_136
 lua64_LBB91_139:
-        cmp eax, r12d
-        mov r14, r12
+        cmp byte[rbx + rax], 0
+        je lua64_LBB91_142
+        cmp rcx, rax
+        je lua64_LBB91_142
+        inc rax
+        jmp lua64_LBB91_139
+lua64_LBB91_142:
+        cmp eax, r10d
+        mov r12d, r10d
         cmovb r12d, eax
-        bt ebx, 10
+        bt r14d, 10
         cmovae r12d, eax
-        test bl, 2
-        mov dword[rbp - 84], r12d
-        jne lua64_LBB91_143
-lua64_LBB91_140:
+        test r14b, 2
+        jne lua64_LBB91_146
+        mov qword[rbp - 88], r10
+        mov rax, qword[rbp - 72]
+        cmp r12d, eax
+        cmova eax, r12d
+        mov dword[rbp - 92], eax
+lua64_LBB91_144:
         cmp r12d, dword[rbp - 72]
-        jae lua64_LBB91_142
+        jae lua64_LBB91_147
         inc r12d
         lea r13, [r11 + 1]
         push 32
         pop rdi
-        mov rsi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, qword[rbp - 104]
-        call qword[rbp - 48]
+        call qword[rbp - 56]
+        push 4
+        pop r8
+        push 16
+        pop rdi
         mov r11, r13
-        jmp lua64_LBB91_140
-lua64_LBB91_142:
-        mov rax, qword[rbp - 72]
-        mov ecx, dword[rbp - 84]
-        cmp ecx, eax
-        cmovbe ecx, eax
-        inc ecx
-        mov dword[rbp - 84], ecx
-lua64_LBB91_143:
-        mov r12, r11
-lua64_LBB91_144:
-        mov al, byte[r15]
-        test al, al
-        je lua64_LBB91_148
-        bt ebx, 10
-        jae lua64_LBB91_147
-        sub r14d, 1
-        jb lua64_LBB91_148
-lua64_LBB91_147:
-        inc r15
-        lea r13, [r12 + 1]
-        movsx edi, al
-        mov rsi, qword[rbp - 56]
-        mov rdx, r12
-        mov rcx, qword[rbp - 104]
-        call qword[rbp - 48]
-        mov r12, r13
         jmp lua64_LBB91_144
+lua64_LBB91_146:
+        mov dword[rbp - 92], r12d
+        jmp lua64_LBB91_148
+lua64_LBB91_147:
+        mov eax, dword[rbp - 92]
+        inc eax
+        mov dword[rbp - 92], eax
+        push 2
+        pop r9
+        mov r10, qword[rbp - 88]
 lua64_LBB91_148:
-        test bl, 2
-        jne lua64_LBB91_150
-        mov r13, qword[rbp - 104]
-        mov r15, qword[rbp - 96]
-        mov rbx, qword[rbp - 64]
-        push 1
-        pop r14
-        jmp lua64_LBB91_180
-lua64_LBB91_150:
-        mov r13, qword[rbp - 104]
-        push 1
-        pop r14
-        mov r15d, dword[rbp - 84]
+        mov al, byte[rbx]
+        test al, al
+        je lua64_LBB91_152
+        bt r14d, 10
+        jae lua64_LBB91_151
+        sub r10d, 1
+        jb lua64_LBB91_152
 lua64_LBB91_151:
-        cmp r15d, dword[rbp - 72]
-        jae lua64_LBB91_153
-        inc r15d
-        lea rbx, [r12 + 1]
+        inc rbx
+        lea r13, [r11 + 1]
+        movsx edi, al
+        mov rsi, qword[rbp - 64]
+        mov rdx, r11
+        mov rcx, qword[rbp - 104]
+        mov r12, rbx
+        mov rbx, r10
+        call qword[rbp - 56]
+        mov r10, rbx
+        mov rbx, r12
+        push 2
+        pop r9
+        push 4
+        pop r8
+        push 16
+        pop rdi
+        mov r11, r13
+        jmp lua64_LBB91_148
+lua64_LBB91_152:
+        test r14b, 2
+        mov r12d, dword[rbp - 92]
+        jne lua64_LBB91_155
+        mov r13, qword[rbp - 104]
+        push 8
+        pop rbx
+        mov r14, qword[rbp - 80]
+lua64_LBB91_154:
+        inc r14
+        mov qword[rbp - 48], r14
+        mov r12, qword[rbp - 112]
+        jmp lua64_LBB91_1
+lua64_LBB91_155:
+        mov r13, qword[rbp - 104]
+        push 8
+        pop rbx
+        mov r14, qword[rbp - 80]
+lua64_LBB91_156:
+        cmp r12d, dword[rbp - 72]
+        jae lua64_LBB91_154
+        inc r12d
+        lea rbx, [r11 + 1]
         push 32
         pop rdi
-        mov rsi, qword[rbp - 56]
-        mov rdx, r12
+        mov rsi, qword[rbp - 64]
+        mov rdx, r11
         mov rcx, r13
-        call qword[rbp - 48]
-        mov r12, rbx
-        jmp lua64_LBB91_151
-lua64_LBB91_153:
-        mov rbx, qword[rbp - 64]
-        mov r15, qword[rbp - 96]
-        jmp lua64_LBB91_180
-lua64_LBB91_154:
+        call qword[rbp - 56]
+        push 2
+        pop r9
+        push 4
+        pop r8
+        push 16
+        pop rdi
+        mov r11, rbx
+        push 8
+        pop rbx
+        jmp lua64_LBB91_156
+lua64_LBB91_158:
         cmp ecx, 40
-        ja lua64_LBB91_164
-        mov rdx, qword[r15 + 16]
+        ja lua64_LBB91_168
+        mov rdx, qword[r12 + 16]
         add rdx, rcx
         add ecx, 8
-        mov dword[r15], ecx
-        jmp lua64_LBB91_165
-lua64_LBB91_156:
-        mov rcx, qword[r15 + 8]
-        lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
-lua64_LBB91_157:
-        movsx r9d, byte[rcx]
-        jmp lua64_LBB91_166
-lua64_LBB91_158:
-        mov edx, dword[r15]
-        cmp rdx, 40
-        ja lua64_LBB91_169
-        mov rcx, rdx
-        add rcx, qword[r15 + 16]
-        add edx, 8
-        mov dword[r15], edx
-        jmp lua64_LBB91_170
+        mov dword[r12], ecx
+        jmp lua64_LBB91_169
 lua64_LBB91_160:
-        mov rcx, qword[r15 + 8]
+        mov rcx, qword[r12 + 8]
         lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
+        mov qword[r12 + 8], rdx
 lua64_LBB91_161:
-        mov r8, qword[rcx]
-        jmp lua64_LBB91_176
+        movsx r9d, byte[rcx]
+        jmp lua64_LBB91_170
 lua64_LBB91_162:
-        mov rdx, qword[r15 + 8]
-        lea rcx, [rdx + 8]
-        mov qword[r15 + 8], rcx
-lua64_LBB91_163:
-        mov r9d, dword[rdx]
-        jmp lua64_LBB91_166
+        mov edx, dword[r12]
+        cmp rdx, 40
+        ja lua64_LBB91_173
+        mov rcx, rdx
+        add rcx, qword[r12 + 16]
+        add edx, 8
+        mov dword[r12], edx
+        jmp lua64_LBB91_174
 lua64_LBB91_164:
-        mov rdx, qword[r15 + 8]
-        lea rcx, [rdx + 8]
-        mov qword[r15 + 8], rcx
+        mov rcx, qword[r12 + 8]
+        lea rdx, [rcx + 8]
+        mov qword[r12 + 8], rdx
 lua64_LBB91_165:
-        movsx r9d, word[rdx]
+        mov r8, qword[rcx]
+        jmp lua64_LBB91_180
 lua64_LBB91_166:
+        mov rdx, qword[r12 + 8]
+        lea rcx, [rdx + 8]
+        mov qword[r12 + 8], rcx
+lua64_LBB91_167:
+        mov r9d, dword[rdx]
+        jmp lua64_LBB91_170
+lua64_LBB91_168:
+        mov rdx, qword[r12 + 8]
+        lea rcx, [rdx + 8]
+        mov qword[r12 + 8], rcx
+lua64_LBB91_169:
+        movsx r9d, word[rdx]
+lua64_LBB91_170:
         mov r8d, r9d
         neg r8d
         cmovs r8d, r9d
         shr r9d, 31
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
-        jmp lua64_LBB91_177
-lua64_LBB91_167:
+        jmp lua64_LBB91_181
+lua64_LBB91_171:
         cmp ecx, 40
-        ja lua64_LBB91_173
-        mov rdx, qword[r15 + 16]
+        ja lua64_LBB91_177
+        mov rdx, qword[r12 + 16]
         add rdx, rcx
         add ecx, 8
-        mov dword[r15], ecx
-        jmp lua64_LBB91_174
-lua64_LBB91_169:
-        mov rcx, qword[r15 + 8]
-        lea rdx, [rcx + 8]
-        mov qword[r15 + 8], rdx
-lua64_LBB91_170:
-        movzx ecx, byte[rcx]
-        jmp lua64_LBB91_175
-lua64_LBB91_171:
-        mov rdx, qword[r15 + 8]
-        lea rcx, [rdx + 8]
-        mov qword[r15 + 8], rcx
-lua64_LBB91_172:
-        mov ecx, dword[rdx]
-        jmp lua64_LBB91_175
+        mov dword[r12], ecx
+        jmp lua64_LBB91_178
 lua64_LBB91_173:
-        mov rdx, qword[r15 + 8]
-        lea rcx, [rdx + 8]
-        mov qword[r15 + 8], rcx
+        mov rcx, qword[r12 + 8]
+        lea rdx, [rcx + 8]
+        mov qword[r12 + 8], rdx
 lua64_LBB91_174:
-        movzx ecx, word[rdx]
+        movzx ecx, byte[rcx]
+        jmp lua64_LBB91_179
 lua64_LBB91_175:
-        mov r8d, ecx
+        mov rdx, qword[r12 + 8]
+        lea rcx, [rdx + 8]
+        mov qword[r12 + 8], rcx
 lua64_LBB91_176:
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 56]
+        mov ecx, dword[rdx]
+        jmp lua64_LBB91_179
+lua64_LBB91_177:
+        mov rdx, qword[r12 + 8]
+        lea rcx, [rdx + 8]
+        mov qword[r12 + 8], rcx
+lua64_LBB91_178:
+        movzx ecx, word[rdx]
+lua64_LBB91_179:
+        mov r8d, ecx
+lua64_LBB91_180:
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rdx, r11
         mov rcx, r13
         xor r9d, r9d
-lua64_LBB91_177:
+lua64_LBB91_181:
         push r10
         push qword[rbp - 72]
-        push r12
+        push qword[rbp - 88]
         push rax
         call _ntoa_long
-lua64_LBB91_178:
+lua64_LBB91_182:
         add rsp, 32
-lua64_LBB91_179:
-        mov r12, rax
-lua64_LBB91_180:
-        inc rbx
-        mov qword[rbp - 80], rbx
-        mov r11, r12
-        push 8
-        pop rsi
+lua64_LBB91_183:
+        mov r11, rax
+lua64_LBB91_184:
+        inc r14
+        mov qword[rbp - 48], r14
+lua64_LBB91_185:
         push 16
         pop rdi
         push 4
@@ -3199,15 +3262,15 @@ lua64_LBB91_180:
         push 2
         pop r9
         jmp lua64_LBB91_1
-lua64_LBB91_181:
+lua64_LBB91_186:
         lea rdx, [r13 - 1]
         cmp r11, r13
         cmovb rdx, r11
         xor edi, edi
-        mov rsi, qword[rbp - 56]
+        mov rsi, qword[rbp - 64]
         mov rcx, r13
         mov rbx, r11
-        call qword[rbp - 48]
+        call qword[rbp - 56]
         mov eax, ebx
         add rsp, 72
         pop rbx
@@ -3247,58 +3310,57 @@ _ntoa_long_long:
         push r12
         push rbx
         sub rsp, 40
-        mov r15d, r9d
-        mov rbx, rdx
-        mov r14, qword[rbp + 16]
-        mov eax, dword[rbp + 40]
-        mov r13d, eax
-        and r13d, -17
-        test r8, r8
-        sete dl
-        cmovne r13d, eax
-        mov eax, r13d
-        shr eax, 10
-        and eax, 1
-        test dl, al
-        jne lua64_LBB93_1
+        mov r12d, r9d
         mov r10, r8
-        mov r8d, r13d
+        mov rbx, rdx
+        mov eax, dword[rbp + 40]
+        mov r14d, eax
+        and r14d, -17
+        mov r15, qword[rbp + 16]
+        test r8, r8
+        cmovne r14d, eax
+        jne lua64_LBB93_3
+        mov eax, r14d
+        and eax, 1024
+        je lua64_LBB93_3
+        xor r9d, r9d
+        jmp lua64_LBB93_6
+lua64_LBB93_3:
+        mov r8d, r14d
         and r8d, 32
         xor r8d, 97
         add r8d, 246
         xor r11d, r11d
-lua64_LBB93_3:
+lua64_LBB93_4:
         mov rax, r10
         xor edx, edx
-        div r14
+        div r15
         lea r9d, [r8 + rdx]
-        mov r12d, edx
-        or r12b, 48
-        cmp rdx, 10
-        movzx edx, r12b
+        mov r13d, edx
+        and r13d, 254
+        or dl, 48
+        cmp r13d, 10
+        movzx edx, dl
         cmovae edx, r9d
         lea r9, [r11 + 1]
         mov byte[rbp + r11 - 80], dl
-        cmp r14, r10
-        ja lua64_LBB93_5
+        cmp r10, r15
+        jb lua64_LBB93_6
         mov r10, rax
         cmp r11, 31
         mov r11, r9
-        jb lua64_LBB93_3
-        jmp lua64_LBB93_5
-lua64_LBB93_1:
-        xor r9d, r9d
-lua64_LBB93_5:
+        jb lua64_LBB93_4
+lua64_LBB93_6:
         sub rsp, 8
-        movzx eax, r15b
+        movzx eax, r12b
         lea r8, [rbp - 80]
         mov rdx, rbx
-        push r13
+        push r14
         mov r10d, dword[rbp + 32]
         push r10
         mov r10d, dword[rbp + 24]
         push r10
-        push r14
+        push r15
         push rax
         call _ntoa_format
         add rsp, 88
@@ -3318,58 +3380,57 @@ _ntoa_long:
         push r12
         push rbx
         sub rsp, 40
-        mov r15d, r9d
-        mov rbx, rdx
-        mov r14, qword[rbp + 16]
-        mov eax, dword[rbp + 40]
-        mov r13d, eax
-        and r13d, -17
-        test r8, r8
-        sete dl
-        cmovne r13d, eax
-        mov eax, r13d
-        shr eax, 10
-        and eax, 1
-        test dl, al
-        jne lua64_LBB94_1
+        mov r12d, r9d
         mov r10, r8
-        mov r8d, r13d
+        mov rbx, rdx
+        mov eax, dword[rbp + 40]
+        mov r14d, eax
+        and r14d, -17
+        mov r15, qword[rbp + 16]
+        test r8, r8
+        cmovne r14d, eax
+        jne lua64_LBB94_3
+        mov eax, r14d
+        and eax, 1024
+        je lua64_LBB94_3
+        xor r9d, r9d
+        jmp lua64_LBB94_6
+lua64_LBB94_3:
+        mov r8d, r14d
         and r8d, 32
         xor r8d, 97
         add r8d, 246
         xor r11d, r11d
-lua64_LBB94_3:
+lua64_LBB94_4:
         mov rax, r10
         xor edx, edx
-        div r14
+        div r15
         lea r9d, [r8 + rdx]
-        mov r12d, edx
-        or r12b, 48
-        cmp rdx, 10
-        movzx edx, r12b
+        mov r13d, edx
+        and r13d, 254
+        or dl, 48
+        cmp r13d, 10
+        movzx edx, dl
         cmovae edx, r9d
         lea r9, [r11 + 1]
         mov byte[rbp + r11 - 80], dl
-        cmp r14, r10
-        ja lua64_LBB94_5
+        cmp r10, r15
+        jb lua64_LBB94_6
         mov r10, rax
         cmp r11, 31
         mov r11, r9
-        jb lua64_LBB94_3
-        jmp lua64_LBB94_5
-lua64_LBB94_1:
-        xor r9d, r9d
-lua64_LBB94_5:
+        jb lua64_LBB94_4
+lua64_LBB94_6:
         sub rsp, 8
-        movzx eax, r15b
+        movzx eax, r12b
         lea r8, [rbp - 80]
         mov rdx, rbx
-        push r13
+        push r14
         mov r10d, dword[rbp + 32]
         push r10
         mov r10d, dword[rbp + 24]
         push r10
-        push r14
+        push r15
         push rax
         call _ntoa_format
         add rsp, 88
@@ -3385,16 +3446,15 @@ lua64_LCPI95_0:
         dq 0xffefffffffffffff
 lua64_LCPI95_1:
         dq 0x7fefffffffffffff
-lua64_LCPI95_3:
+lua64_LCPI95_2:
         dq 0x43abc16d674ec800
+lua64_LCPI95_3:
+        dq 0xc3abc16d674ec800
 lua64_LCPI95_4:
         dq 0x43e0000000000000
 lua64_LCPI95_7:
         dq 0x3fe0000000000000
         align 16
-lua64_LCPI95_2:
-        dq 0x7fffffffffffffff
-        dq 0x7fffffffffffffff
 lua64_LCPI95_5:
         dd 1127219200
         dd 1160773632
@@ -3408,48 +3468,42 @@ _ftoa:
         mov rbp, rsp
         push r15
         push r14
+        push r13
         push r12
         push rbx
-        sub rsp, 64
+        sub rsp, 72
         mov r10d, r9d
         mov rbx, rdx
         mov r15d, dword[rbp + 16]
         ucomisd xmm0, xmm0
-        jp lua64_LBB95_47
+        jp lua64_LBB95_48
         movsd xmm1, qword[lua64_LCPI95_0]
         ucomisd xmm1, xmm0
         jbe lua64_LBB95_3
-        lea r8, [lua64_L_str_204]
+        lea r8, [lua64_L_str_200]
         push 4
-lua64_LBB95_48:
+lua64_LBB95_49:
         pop r9
-        jmp lua64_LBB95_46
+        jmp lua64_LBB95_47
 lua64_LBB95_3:
         ucomisd xmm0, qword[lua64_LCPI95_1]
         jbe lua64_LBB95_5
         xor r9d, r9d
         test r15b, 4
-        lea rax, [lua64_L_str_206]
-        lea r8, [lua64_L_str_205]
+        lea rax, [lua64_L_str_202]
+        lea r8, [lua64_L_str_201]
         cmove r8, rax
         setne r9b
         add r9, 3
-        jmp lua64_LBB95_46
+        jmp lua64_LBB95_47
 lua64_LBB95_5:
-        movapd xmm1, dqword[lua64_LCPI95_2]
-        andpd xmm1, xmm0
-        ucomisd xmm1, qword[lua64_LCPI95_3]
-        jbe lua64_LBB95_7
-        mov rdx, rbx
-        mov r9d, r10d
-        add rsp, 64
-        pop rbx
-        pop r12
-        pop r14
-        pop r15
-        pop rbp
-        jmp _etoa
-lua64_LBB95_7:
+        ucomisd xmm0, qword[lua64_LCPI95_2]
+        ja lua64_LBB95_11
+        movsd xmm1, qword[lua64_LCPI95_3]
+        ucomisd xmm1, xmm0
+        ja lua64_LBB95_11
+        xorpd xmm2, xmm2
+        subsd xmm2, xmm0
         bt r15d, 10
         push 6
         pop rax
@@ -3460,19 +3514,29 @@ lua64_LBB95_7:
         mov eax, r8d
 lua64_LBB95_8:
         cmp r9, 63
-        ja lua64_LBB95_11
+        ja lua64_LBB95_12
         cmp eax, 10
-        jb lua64_LBB95_11
-        mov byte[rbp + r9 - 96], 48
+        jb lua64_LBB95_12
+        mov byte[rbp + r9 - 112], 48
         inc r9
         dec eax
         add rdx, -8
         jmp lua64_LBB95_8
 lua64_LBB95_11:
-        xorpd xmm2, xmm2
+        mov rdx, rbx
+        mov r9d, r10d
+        add rsp, 72
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp _etoa
+lua64_LBB95_12:
+        xorpd xmm3, xmm3
         movapd xmm1, xmm0
-        cmpltsd xmm1, xmm2
-        subsd xmm2, xmm0
+        cmpltsd xmm1, xmm3
         andpd xmm2, xmm1
         andnpd xmm1, xmm0
         orpd xmm1, xmm2
@@ -3486,7 +3550,7 @@ lua64_LBB95_11:
         and r11, r12
         or r11, r14
         movq xmm2, r11
-        movq xmm5, qword[lua64_LCPI95_5]
+        movdqa xmm5, dqword[lua64_LCPI95_5]
         punpckldq xmm2, xmm5
         movapd xmm6, dqword[lua64_LCPI95_6]
         subpd xmm2, xmm6
@@ -3513,7 +3577,7 @@ lua64_LBB95_11:
         addsd xmm5, xmm4
         subsd xmm3, xmm5
         ucomisd xmm3, qword[lua64_LCPI95_7]
-        jbe lua64_LBB95_14
+        jbe lua64_LBB95_15
         inc r14
         movq xmm3, r14
         punpckldq xmm3, dqword[lua64_LCPI95_5]
@@ -3522,14 +3586,14 @@ lua64_LBB95_11:
         unpckhpd xmm4, xmm3
         addsd xmm4, xmm3
         ucomisd xmm4, xmm2
-        jb lua64_LBB95_16
+        jb lua64_LBB95_17
         inc r11
         xor r14d, r14d
-        jmp lua64_LBB95_16
-lua64_LBB95_14:
+        jmp lua64_LBB95_17
+lua64_LBB95_15:
         movsd xmm2, qword[lua64_LCPI95_7]
         ucomisd xmm2, xmm3
-        ja lua64_LBB95_16
+        ja lua64_LBB95_17
         test r14, r14
         sete dl
         mov r12d, r14d
@@ -3537,30 +3601,31 @@ lua64_LBB95_14:
         movzx edx, r12b
         and edx, 1
         add r14, rdx
-lua64_LBB95_16:
+lua64_LBB95_17:
         push 10
         pop r12
         test eax, eax
-        je lua64_LBB95_21
+        je lua64_LBB95_22
         cmp r9, 63
-        ja lua64_LBB95_22
-lua64_LBB95_18:
+        ja lua64_LBB95_23
+lua64_LBB95_19:
         mov rax, r14
         xor edx, edx
         div r12
+        mov r13, r9
         or dl, 48
-        mov byte[rbp + r9 - 96], dl
-        cmp r9, 62
-        lea r9, [r9 + 1]
-        ja lua64_LBB95_20
+        mov byte[rbp + r9 - 112], dl
+        inc r9
+        cmp r13, 62
+        ja lua64_LBB95_21
         cmp r14, 9
         mov r14, rax
-        ja lua64_LBB95_18
-lua64_LBB95_20:
+        ja lua64_LBB95_19
+lua64_LBB95_21:
         sub r8d, r9d
         mov eax, r8d
-        jmp lua64_LBB95_25
-lua64_LBB95_21:
+        jmp lua64_LBB95_26
+lua64_LBB95_22:
         movq xmm2, r11
         punpckldq xmm2, dqword[lua64_LCPI95_5]
         subpd xmm2, dqword[lua64_LCPI95_6]
@@ -3574,52 +3639,53 @@ lua64_LBB95_21:
         and al, r11b
         movzx eax, al
         add r11, rax
-        jmp lua64_LBB95_28
-lua64_LBB95_22:
+        jmp lua64_LBB95_29
+lua64_LBB95_23:
         push 64
         pop r9
-        jmp lua64_LBB95_25
-lua64_LBB95_23:
+        jmp lua64_LBB95_26
+lua64_LBB95_24:
         test dl, dl
-        jne lua64_LBB95_26
-        mov byte[rbp + r9 - 96], 48
+        jne lua64_LBB95_27
+        mov byte[rbp + r9 - 112], 48
         inc r9
-lua64_LBB95_25:
+lua64_LBB95_26:
         sub eax, 1
         setb dl
         cmp r9, 63
-        jbe lua64_LBB95_23
-lua64_LBB95_26:
+        jbe lua64_LBB95_24
+lua64_LBB95_27:
         cmp r9, 63
-        ja lua64_LBB95_31
-        mov byte[rbp + r9 - 96], 46
+        ja lua64_LBB95_32
+        mov byte[rbp + r9 - 112], 46
         inc r9
-lua64_LBB95_28:
-        cmp r9, 63
-        ja lua64_LBB95_31
 lua64_LBB95_29:
+        cmp r9, 63
+        ja lua64_LBB95_32
+lua64_LBB95_30:
         mov rax, r11
         xor edx, edx
         div r12
+        mov r8, r9
         or dl, 48
-        mov byte[rbp + r9 - 96], dl
-        cmp r9, 62
-        lea r9, [r9 + 1]
-        ja lua64_LBB95_32
+        mov byte[rbp + r9 - 112], dl
+        inc r9
+        cmp r8, 62
+        ja lua64_LBB95_33
         cmp r11, 9
         mov r11, rax
-        ja lua64_LBB95_29
-        jmp lua64_LBB95_32
-lua64_LBB95_31:
+        ja lua64_LBB95_30
+        jmp lua64_LBB95_33
+lua64_LBB95_32:
         push 64
         pop r9
-lua64_LBB95_32:
+lua64_LBB95_33:
         mov eax, r15d
         and eax, 3
         cmp eax, 1
-        jne lua64_LBB95_39
+        jne lua64_LBB95_40
         test r10d, r10d
-        je lua64_LBB95_35
+        je lua64_LBB95_36
         xorpd xmm1, xmm1
         ucomisd xmm1, xmm0
         seta al
@@ -3628,68 +3694,64 @@ lua64_LBB95_32:
         or dl, al
         movzx eax, dl
         sub r10d, eax
-        jmp lua64_LBB95_36
-lua64_LBB95_35:
-        xor r10d, r10d
+        jmp lua64_LBB95_37
 lua64_LBB95_36:
+        xor r10d, r10d
+lua64_LBB95_37:
         cmp r10d, 64
         push 64
         pop rax
         cmovb eax, r10d
-lua64_LBB95_37:
+lua64_LBB95_38:
         cmp r9, rax
-        jae lua64_LBB95_39
-        mov byte[rbp + r9 - 96], 48
+        jae lua64_LBB95_40
+        mov byte[rbp + r9 - 112], 48
         inc r9
-        jmp lua64_LBB95_37
-lua64_LBB95_39:
+        jmp lua64_LBB95_38
+lua64_LBB95_40:
         cmp r9, 63
-        ja lua64_LBB95_44
+        ja lua64_LBB95_45
         mov al, 45
         xorpd xmm1, xmm1
         ucomisd xmm1, xmm0
-        ja lua64_LBB95_43
+        ja lua64_LBB95_44
         mov al, 43
         test r15b, 4
-        jne lua64_LBB95_43
+        jne lua64_LBB95_44
         mov al, 32
         test r15b, 8
-        je lua64_LBB95_45
-lua64_LBB95_43:
-        mov byte[rbp + r9 - 96], al
-        inc r9
-        jmp lua64_LBB95_45
+        je lua64_LBB95_46
 lua64_LBB95_44:
+        mov byte[rbp + r9 - 112], al
+        inc r9
+        jmp lua64_LBB95_46
+lua64_LBB95_45:
         push 64
         pop r9
-lua64_LBB95_45:
-        lea r8, [rbp - 96]
 lua64_LBB95_46:
+        lea r8, [rbp - 112]
+lua64_LBB95_47:
         mov rdx, rbx
         push r15
         push r10
         call _out_rev
         pop rcx
         pop rdx
-        add rsp, 64
+        add rsp, 72
         pop rbx
         pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
         ret
-lua64_LBB95_47:
-        lea r8, [lua64_L_str_203]
+lua64_LBB95_48:
+        lea r8, [lua64_L_str_199]
         push 3
-        jmp lua64_LBB95_48
-        align 16
-lua64_LCPI96_0:
-        dq 0x7fffffffffffffff
-        dq 0x7fffffffffffffff
-lua64_LCPI96_2:
-        dq 0x8000000000000000
-        dq 0x8000000000000000
+        jmp lua64_LBB95_49
         align 8
+lua64_LCPI96_0:
+        dq 0xffefffffffffffff
 lua64_LCPI96_1:
         dq 0x7fefffffffffffff
 lua64_LCPI96_3:
@@ -3722,6 +3784,10 @@ lua64_LCPI96_16:
         dq 0x3f1a36e2eb1c432d
 lua64_LCPI96_17:
         dq 0x412e848000000000
+        align 16
+lua64_LCPI96_2:
+        dq 0x8000000000000000
+        dq 0x8000000000000000
 _etoa:
         push rbp
         mov rbp, rsp
@@ -3734,12 +3800,13 @@ _etoa:
         mov r15d, r9d
         mov eax, r8d
         mov qword[rbp - 48], rdx
+        movsd xmm1, qword[lua64_LCPI96_0]
+        ucomisd xmm1, xmm0
+        ja lua64_LBB96_20
         ucomisd xmm0, xmm0
-        jp lua64_LBB96_19
-        movapd xmm1, dqword[lua64_LCPI96_0]
-        andpd xmm1, xmm0
-        ucomisd xmm1, qword[lua64_LCPI96_1]
-        ja lua64_LBB96_19
+        jp lua64_LBB96_20
+        ucomisd xmm0, qword[lua64_LCPI96_1]
+        ja lua64_LBB96_20
         mov r13d, dword[rbp + 16]
         movapd xmm1, dqword[lua64_LCPI96_2]
         xorpd xmm1, xmm0
@@ -3799,9 +3866,9 @@ _etoa:
         xor edx, edx
         ucomisd xmm2, xmm1
         seta r11b
-        jbe lua64_LBB96_4
+        jbe lua64_LBB96_5
         divsd xmm2, xmm4
-lua64_LBB96_4:
+lua64_LBB96_5:
         mov dl, r11b
         sub ebx, edx
         lea edx, [rbx + 99]
@@ -3810,12 +3877,12 @@ lua64_LBB96_4:
         pop r14
         sbb r14d, 0
         bt r13d, 11
-        jae lua64_LBB96_11
+        jae lua64_LBB96_12
         ucomisd xmm1, qword[lua64_LCPI96_16]
-        jb lua64_LBB96_8
+        jb lua64_LBB96_9
         movsd xmm3, qword[lua64_LCPI96_17]
         ucomisd xmm3, xmm1
-        jbe lua64_LBB96_8
+        jbe lua64_LBB96_9
         mov eax, ebx
         not eax
         add eax, r8d
@@ -3825,8 +3892,8 @@ lua64_LBB96_4:
         or r13d, 1024
         mov r8d, eax
         xor ebx, ebx
-        jmp lua64_LBB96_11
-lua64_LBB96_19:
+        jmp lua64_LBB96_12
+lua64_LBB96_20:
         mov rdx, qword[rbp - 48]
         mov r8d, eax
         mov r9d, r15d
@@ -3838,17 +3905,17 @@ lua64_LBB96_19:
         pop r15
         pop rbp
         jmp _ftoa
-lua64_LBB96_8:
+lua64_LBB96_9:
         test r8d, r8d
-        je lua64_LBB96_9
+        je lua64_LBB96_10
         dec eax
         bt r13d, 10
         cmovae eax, r9d
         mov r8d, eax
-        jmp lua64_LBB96_11
-lua64_LBB96_9:
+        jmp lua64_LBB96_12
+lua64_LBB96_10:
         xor r8d, r8d
-lua64_LBB96_11:
+lua64_LBB96_12:
         xor r9d, r9d
         mov eax, r15d
         sub eax, r14d
@@ -3860,9 +3927,9 @@ lua64_LBB96_11:
         test ebx, ebx
         mov dword[rbp - 56], r15d
         mov qword[rbp - 64], rbx
-        jne lua64_LBB96_13
+        jne lua64_LBB96_14
         movsd xmm2, qword[lua64_LCPI96_15]
-lua64_LBB96_13:
+lua64_LBB96_14:
         divsd xmm1, xmm2
         movapd xmm2, dqword[lua64_LCPI96_2]
         xorpd xmm2, xmm1
@@ -3882,7 +3949,7 @@ lua64_LBB96_13:
         call _ftoa
         mov rdx, rax
         test r14d, r14d
-        je lua64_LBB96_18
+        je lua64_LBB96_19
         mov dword[rbp - 52], r13d
         mov eax, r13d
         and al, 32
@@ -3911,15 +3978,15 @@ lua64_LBB96_13:
         call _ntoa_long
         mov rdx, rax
         test byte[rbp - 52], 2
-        je lua64_LBB96_18
+        je lua64_LBB96_19
         mov r13, rbx
         mov r14d, dword[rbp - 56]
         neg qword[rbp - 48]
-lua64_LBB96_16:
+lua64_LBB96_17:
         mov rax, qword[rbp - 48]
         add rax, rdx
         cmp rax, r14
-        jae lua64_LBB96_18
+        jae lua64_LBB96_19
         lea rbx, [rdx + 1]
         push 32
         pop rdi
@@ -3927,8 +3994,8 @@ lua64_LBB96_16:
         mov rcx, r15
         call r12
         mov rdx, rbx
-        jmp lua64_LBB96_16
-lua64_LBB96_18:
+        jmp lua64_LBB96_17
+lua64_LBB96_19:
         mov rax, rdx
         add rsp, 56
         pop rbx
@@ -3984,7 +4051,7 @@ print_to:
         mov r14, rdx
         mov r12, rsi
         mov r15, rdi
-        lea rsi, [lua64_L_str_184]
+        lea rsi, [lua64_L_str_183]
         mov rdi, r12
         call strcmp
         test eax, eax
@@ -4135,7 +4202,7 @@ putchar:
 strftime:
         xor eax, eax
         test rsi, rsi
-        je lua64_LBB102_121
+        je lua64_LBB102_123
         push rbp
         mov rbp, rsp
         push r15
@@ -4146,13 +4213,13 @@ strftime:
         sub rsp, 120
         mov r13, rdi
         test rdi, rdi
-        je lua64_LBB102_120
+        je lua64_LBB102_122
         mov r14, rdx
         test rdx, rdx
-        je lua64_LBB102_120
+        je lua64_LBB102_122
         mov r12, rcx
         test rcx, rcx
-        je lua64_LBB102_120
+        je lua64_LBB102_122
         mov r15, rsi
         push 37
         pop rsi
@@ -4164,7 +4231,7 @@ strftime:
         call strlen
         inc rax
         cmp rax, r15
-        ja lua64_LBB102_119
+        ja lua64_LBB102_121
 lua64_LBB102_6:
         add r15, r13
         cmp byte[strftime.first], 0
@@ -4175,12 +4242,12 @@ lua64_LBB102_8:
         dec r15
         mov qword[rbp - 152], r13
 lua64_LBB102_9:
-        mov al, byte[r14]
-        test al, al
-        je lua64_LBB102_117
+        cmp byte[r14], 0
+        je lua64_LBB102_119
         cmp r13, r15
-        jae lua64_LBB102_117
+        jae lua64_LBB102_119
         mov byte[rbp - 144], 0
+        mov al, byte[r14]
         cmp al, 37
         jne lua64_LBB102_51
 lua64_LBB102_12:
@@ -4191,133 +4258,132 @@ lua64_LBB102_12:
         cmp ebx, 79
         je lua64_LBB102_12
         test ebx, ebx
-        je lua64_LBB102_116
+        je lua64_LBB102_118
         cmp ebx, 37
-        je lua64_LBB102_59
+        je lua64_LBB102_60
         cmp ebx, 65
-        je lua64_LBB102_61
+        je lua64_LBB102_62
         cmp ebx, 66
-        je lua64_LBB102_64
+        je lua64_LBB102_65
         cmp ebx, 67
-        je lua64_LBB102_90
+        je lua64_LBB102_94
         cmp ebx, 68
         je lua64_LBB102_55
         cmp ebx, 70
-        je lua64_LBB102_88
+        je lua64_LBB102_92
         cmp ebx, 71
         je lua64_LBB102_56
         cmp ebx, 72
-        je lua64_LBB102_96
+        je lua64_LBB102_98
         cmp ebx, 73
-        je lua64_LBB102_60
+        je lua64_LBB102_61
         cmp ebx, 77
-        je lua64_LBB102_97
+        je lua64_LBB102_99
         cmp ebx, 82
-        je lua64_LBB102_68
-        cmp ebx, 83
         je lua64_LBB102_69
+        cmp ebx, 83
+        je lua64_LBB102_70
         cmp ebx, 84
-        je lua64_LBB102_58
+        je lua64_LBB102_59
         cmp ebx, 85
-        je lua64_LBB102_93
+        je lua64_LBB102_95
         cmp ebx, 86
-        je lua64_LBB102_81
+        je lua64_LBB102_82
         cmp ebx, 87
-        je lua64_LBB102_79
+        je lua64_LBB102_80
         cmp ebx, 88
-        je lua64_LBB102_58
+        je lua64_LBB102_59
         cmp ebx, 89
-        je lua64_LBB102_84
+        je lua64_LBB102_85
         cmp ebx, 97
-        je lua64_LBB102_76
+        je lua64_LBB102_77
         cmp ebx, 98
         je lua64_LBB102_53
         cmp ebx, 99
-        je lua64_LBB102_70
+        je lua64_LBB102_71
         cmp ebx, 100
-        je lua64_LBB102_63
+        je lua64_LBB102_64
         cmp ebx, 101
-        je lua64_LBB102_82
+        je lua64_LBB102_83
         cmp ebx, 103
         je lua64_LBB102_56
         cmp ebx, 104
         je lua64_LBB102_53
         cmp ebx, 106
-        je lua64_LBB102_85
-        cmp ebx, 109
-        je lua64_LBB102_67
-        cmp ebx, 110
         je lua64_LBB102_86
+        cmp ebx, 109
+        je lua64_LBB102_68
+        cmp ebx, 110
+        je lua64_LBB102_87
         cmp ebx, 112
-        je lua64_LBB102_73
+        je lua64_LBB102_74
         cmp ebx, 114
-        je lua64_LBB102_83
+        je lua64_LBB102_84
         cmp ebx, 116
-        je lua64_LBB102_80
+        je lua64_LBB102_81
         cmp ebx, 117
-        je lua64_LBB102_66
+        je lua64_LBB102_67
         cmp ebx, 119
-        je lua64_LBB102_71
+        je lua64_LBB102_72
         cmp ebx, 120
         je lua64_LBB102_55
         cmp ebx, 121
-        jne lua64_LBB102_75
+        jne lua64_LBB102_76
         mov eax, dword[r12 + 20]
         cdq
         push 100
         pop rcx
         idiv ecx
-        jmp lua64_LBB102_100
+        jmp lua64_LBB102_102
 lua64_LBB102_51:
         mov byte[r13], al
 lua64_LBB102_52:
         inc r13
-        jmp lua64_LBB102_114
+        jmp lua64_LBB102_116
 lua64_LBB102_53:
         mov eax, dword[r12 + 16]
         cmp rax, 12
-        jae lua64_LBB102_77
-        lea rcx, [months_a.data.rel]
-        jmp lua64_LBB102_104
+        jae lua64_LBB102_78
+        lea rcx, [reltable.strftime.751]
+        jmp lua64_LBB102_106
 lua64_LBB102_55:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         push 100
         pop rsi
         lea rdx, [lua64_L_str_6]
-        jmp lua64_LBB102_89
+        jmp lua64_LBB102_93
 lua64_LBB102_56:
         mov rdi, r12
         call iso8601wknum
-        mov ecx, dword[r12 + 16]
-        mov edx, ecx
-        xor edx, 11
-        mov esi, eax
-        xor esi, 1
-        or esi, edx
-        jne lua64_LBB102_91
+        mov ecx, eax
+        mov edx, dword[r12 + 16]
+        cmp edx, 11
+        jne lua64_LBB102_89
+        cmp ecx, 1
+        jne lua64_LBB102_89
         movsxd rax, dword[r12 + 20]
         add rax, 1901
-        jmp lua64_LBB102_106
-lua64_LBB102_58:
+        jmp lua64_LBB102_108
+lua64_LBB102_59:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         push 100
         pop rsi
         lea rdx, [lua64_L_str_13]
-        jmp lua64_LBB102_89
-lua64_LBB102_59:
+        jmp lua64_LBB102_93
+lua64_LBB102_60:
         mov byte[r13], 37
         jmp lua64_LBB102_52
-lua64_LBB102_60:
+lua64_LBB102_61:
         mov eax, dword[r12 + 8]
-        test eax, eax
-        mov ecx, 0
-        cmovg ecx, eax
-        cmp ecx, 23
+        cmp eax, 23
         push 23
-        pop rdx
-        cmovge ecx, edx
+        pop rcx
+        cmovl ecx, eax
+        test ecx, ecx
+        mov edx, 0
+        cmovle ecx, edx
         lea edx, [rcx - 12]
         cmp eax, 13
         cmovl edx, ecx
@@ -4325,166 +4391,174 @@ lua64_LBB102_60:
         push 12
         pop rax
         cmovle edx, eax
-        jmp lua64_LBB102_100
-lua64_LBB102_61:
+        jmp lua64_LBB102_102
+lua64_LBB102_62:
         mov eax, dword[r12 + 24]
         cmp rax, 7
-        jae lua64_LBB102_77
-        lea rcx, [days_l.data.rel]
-        jmp lua64_LBB102_104
-lua64_LBB102_63:
+        jae lua64_LBB102_78
+        lea rcx, [reltable.strftime.750]
+        jmp lua64_LBB102_106
+lua64_LBB102_64:
         mov edx, dword[r12 + 12]
+        cmp edx, 31
+        push 31
+        pop rax
+        cmovge edx, eax
         cmp edx, 2
         push 1
         pop rax
         cmovl edx, eax
-        cmp edx, 31
-        push 31
-        jmp lua64_LBB102_98
-lua64_LBB102_64:
+        jmp lua64_LBB102_102
+lua64_LBB102_65:
         mov eax, dword[r12 + 16]
         cmp rax, 12
-        jae lua64_LBB102_77
-        lea rcx, [months_l.data.rel]
-        jmp lua64_LBB102_104
-lua64_LBB102_66:
+        jae lua64_LBB102_78
+        lea rcx, [reltable.strftime.752]
+        jmp lua64_LBB102_106
+lua64_LBB102_67:
         mov edx, dword[r12 + 24]
         test edx, edx
         push 7
         pop rax
         cmove edx, eax
-        jmp lua64_LBB102_72
-lua64_LBB102_67:
+        jmp lua64_LBB102_73
+lua64_LBB102_68:
         mov edx, dword[r12 + 16]
-        test edx, edx
-        mov eax, 0
-        cmovle edx, eax
         cmp edx, 11
         push 11
         pop rax
         cmovge edx, eax
+        test edx, edx
+        mov eax, 0
+        cmovle edx, eax
         inc edx
-        jmp lua64_LBB102_100
-lua64_LBB102_68:
+        jmp lua64_LBB102_102
+lua64_LBB102_69:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         push 100
         pop rsi
         lea rdx, [lua64_L_str_12]
-        jmp lua64_LBB102_89
-lua64_LBB102_69:
+        jmp lua64_LBB102_93
+lua64_LBB102_70:
         mov edx, dword[r12]
-        test edx, edx
-        mov eax, 0
-        cmovle edx, eax
         cmp edx, 60
         push 60
-        jmp lua64_LBB102_98
-lua64_LBB102_70:
+        jmp lua64_LBB102_100
+lua64_LBB102_71:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         push 100
         pop rsi
         lea rdx, [lua64_L_str_3]
-        jmp lua64_LBB102_89
-lua64_LBB102_71:
+        jmp lua64_LBB102_93
+lua64_LBB102_72:
         mov edx, dword[r12 + 24]
-        test edx, edx
-        mov eax, 0
-        cmovle edx, eax
         cmp edx, 6
         push 6
         pop rax
         cmovge edx, eax
-lua64_LBB102_72:
+        test edx, edx
+        mov eax, 0
+        cmovle edx, eax
+lua64_LBB102_73:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_14]
-        jmp lua64_LBB102_101
-lua64_LBB102_73:
+        jmp lua64_LBB102_103
+lua64_LBB102_74:
         cmp dword[r12 + 8], 11
-        jg lua64_LBB102_102
+        jg lua64_LBB102_104
         lea rbx, [rbp - 144]
         mov rdi, rbx
-        lea rsi, [lua64_L_str_245]
-        jmp lua64_LBB102_78
-lua64_LBB102_75:
-        mov byte[rbp - 144], 37
-        mov byte[rbp - 143], bl
-        mov byte[rbp - 142], 0
-        jmp lua64_LBB102_87
+        lea rsi, [lua64_L_str_241]
+        jmp lua64_LBB102_79
 lua64_LBB102_76:
+        mov byte[rbp - 144], 37
+        mov al, byte[r14]
+        mov byte[rbp - 143], al
+        mov byte[rbp - 142], 0
+        jmp lua64_LBB102_88
+lua64_LBB102_77:
         mov eax, dword[r12 + 24]
         cmp rax, 7
-        jb lua64_LBB102_103
-lua64_LBB102_77:
+        jb lua64_LBB102_105
+lua64_LBB102_78:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_2]
-        jmp lua64_LBB102_78
-lua64_LBB102_79:
+        jmp lua64_LBB102_79
+lua64_LBB102_80:
         mov rdi, r12
         push 1
         pop rsi
-        jmp lua64_LBB102_94
-lua64_LBB102_80:
-        mov word[rbp - 144], 9
-        jmp lua64_LBB102_87
+        jmp lua64_LBB102_96
 lua64_LBB102_81:
+        mov word[rbp - 144], 9
+        jmp lua64_LBB102_88
+lua64_LBB102_82:
         mov rdi, r12
         call iso8601wknum
-        jmp lua64_LBB102_95
-lua64_LBB102_82:
+        jmp lua64_LBB102_97
+lua64_LBB102_83:
         mov edx, dword[r12 + 12]
-        cmp edx, 2
-        push 1
-        pop rax
-        cmovl edx, eax
         cmp edx, 31
         push 31
         pop rax
         cmovge edx, eax
+        cmp edx, 2
+        push 1
+        pop rax
+        cmovl edx, eax
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_7]
-        jmp lua64_LBB102_101
-lua64_LBB102_83:
+        jmp lua64_LBB102_103
+lua64_LBB102_84:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         push 100
         pop rsi
         lea rdx, [lua64_L_str_11]
-        jmp lua64_LBB102_89
-lua64_LBB102_84:
+        jmp lua64_LBB102_93
+lua64_LBB102_85:
         movsxd rdx, dword[r12 + 20]
         add rdx, 1900
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_9]
-        jmp lua64_LBB102_110
-lua64_LBB102_85:
+        jmp lua64_LBB102_112
+lua64_LBB102_86:
         mov edx, dword[r12 + 28]
         inc edx
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_10]
-        jmp lua64_LBB102_101
-lua64_LBB102_86:
-        mov word[rbp - 144], 10
+        jmp lua64_LBB102_103
 lua64_LBB102_87:
-        lea rbx, [rbp - 144]
-        jmp lua64_LBB102_111
+        mov word[rbp - 144], 10
 lua64_LBB102_88:
+        lea rbx, [rbp - 144]
+        jmp lua64_LBB102_113
+lua64_LBB102_89:
+        movsxd rax, dword[r12 + 20]
+        test edx, edx
+        jne lua64_LBB102_107
+        cmp ecx, 52
+        jl lua64_LBB102_107
+        add rax, 1899
+        jmp lua64_LBB102_108
+lua64_LBB102_92:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         push 100
         pop rsi
         lea rdx, [lua64_L_str_8]
-lua64_LBB102_89:
+lua64_LBB102_93:
         mov rcx, r12
         call strftime
-        jmp lua64_LBB102_111
-lua64_LBB102_90:
+        jmp lua64_LBB102_113
+lua64_LBB102_94:
         movsxd rax, dword[r12 + 20]
         add rax, 1900
         cqo
@@ -4494,82 +4568,68 @@ lua64_LBB102_90:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_4]
-        jmp lua64_LBB102_108
-lua64_LBB102_91:
-        test ecx, ecx
-        sete cl
-        cmp eax, 52
-        setae dl
-        and dl, cl
-        movsxd rax, dword[r12 + 20]
-        cmp dl, 1
-        jne lua64_LBB102_105
-        add rax, 1899
-        jmp lua64_LBB102_106
-lua64_LBB102_93:
+        jmp lua64_LBB102_110
+lua64_LBB102_95:
         mov rdi, r12
         xor esi, esi
-lua64_LBB102_94:
+lua64_LBB102_96:
         call weeknumber
-lua64_LBB102_95:
+lua64_LBB102_97:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_5]
         mov edx, eax
-        jmp lua64_LBB102_101
-lua64_LBB102_96:
+        jmp lua64_LBB102_103
+lua64_LBB102_98:
         mov edx, dword[r12 + 8]
-        test edx, edx
-        mov eax, 0
-        cmovle edx, eax
         cmp edx, 23
         push 23
-        jmp lua64_LBB102_98
-lua64_LBB102_97:
+        jmp lua64_LBB102_100
+lua64_LBB102_99:
         mov edx, dword[r12 + 4]
+        cmp edx, 59
+        push 59
+lua64_LBB102_100:
+        pop rax
+        cmovge edx, eax
         test edx, edx
         mov eax, 0
         cmovle edx, eax
-        cmp edx, 59
-        push 59
-lua64_LBB102_98:
-        pop rax
-        cmovge edx, eax
-lua64_LBB102_100:
-        lea rbx, [rbp - 144]
-        mov rdi, rbx
-        lea rsi, [lua64_L_str_5]
-lua64_LBB102_101:
-        xor eax, eax
-        call sprintf
-        jmp lua64_LBB102_111
 lua64_LBB102_102:
         lea rbx, [rbp - 144]
         mov rdi, rbx
-        lea rsi, [lua64_L_str_246]
-        jmp lua64_LBB102_78
+        lea rsi, [lua64_L_str_5]
 lua64_LBB102_103:
-        lea rcx, [days_a.data.rel]
+        xor eax, eax
+        call sprintf
+        jmp lua64_LBB102_113
 lua64_LBB102_104:
+        lea rbx, [rbp - 144]
+        mov rdi, rbx
+        lea rsi, [lua64_L_str_242]
+        jmp lua64_LBB102_79
+lua64_LBB102_105:
+        lea rcx, [reltable.strftime]
+lua64_LBB102_106:
         movsxd rsi, dword[rcx + 4*rax]
         add rsi, rcx
         lea rbx, [rbp - 144]
         mov rdi, rbx
-lua64_LBB102_78:
+lua64_LBB102_79:
         call strcpy
-        jmp lua64_LBB102_111
-lua64_LBB102_105:
+        jmp lua64_LBB102_113
+lua64_LBB102_107:
         add rax, 1900
-lua64_LBB102_106:
+lua64_LBB102_108:
         cmp bl, 71
-        jne lua64_LBB102_109
+        jne lua64_LBB102_111
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_9]
-lua64_LBB102_108:
+lua64_LBB102_110:
         mov rdx, rax
-        jmp lua64_LBB102_110
-lua64_LBB102_109:
+        jmp lua64_LBB102_112
+lua64_LBB102_111:
         cqo
         push 100
         pop rcx
@@ -4577,39 +4637,39 @@ lua64_LBB102_109:
         lea rbx, [rbp - 144]
         mov rdi, rbx
         lea rsi, [lua64_L_str_4]
-lua64_LBB102_110:
+lua64_LBB102_112:
         xor eax, eax
         call sprintf
-lua64_LBB102_111:
+lua64_LBB102_113:
         mov rdi, rbx
         call strlen
         test eax, eax
-        je lua64_LBB102_114
+        je lua64_LBB102_116
         movsxd rbx, eax
         add rbx, r13
         cmp rbx, r15
-        jae lua64_LBB102_119
+        jae lua64_LBB102_121
         mov rdi, r13
         lea rsi, [rbp - 144]
         call strcpy
-        jmp lua64_LBB102_115
-lua64_LBB102_114:
+        jmp lua64_LBB102_117
+lua64_LBB102_116:
         mov rbx, r13
-lua64_LBB102_115:
+lua64_LBB102_117:
         inc r14
         mov r13, rbx
         jmp lua64_LBB102_9
-lua64_LBB102_116:
+lua64_LBB102_118:
         mov byte[r13], 37
         inc r13
-lua64_LBB102_117:
-        cmp r13, qword[rbp - 160]
-        jae lua64_LBB102_119
-        cmp byte[r14], 0
-        je lua64_LBB102_122
 lua64_LBB102_119:
+        cmp r13, qword[rbp - 160]
+        jae lua64_LBB102_121
+        cmp byte[r14], 0
+        je lua64_LBB102_124
+lua64_LBB102_121:
         xor eax, eax
-lua64_LBB102_120:
+lua64_LBB102_122:
         add rsp, 120
         pop rbx
         pop r12
@@ -4617,13 +4677,13 @@ lua64_LBB102_120:
         pop r14
         pop r15
         pop rbp
-lua64_LBB102_121:
+lua64_LBB102_123:
         ret
-lua64_LBB102_122:
+lua64_LBB102_124:
         mov byte[r13], 0
         sub r13, qword[rbp - 152]
         mov rax, r13
-        jmp lua64_LBB102_120
+        jmp lua64_LBB102_122
 sprintf:
         push rbp
         mov rbp, rsp
@@ -4653,7 +4713,7 @@ lua64_LBB103_8:
         mov qword[rbp - 40], rax
         mov rax, 206158430224
         mov qword[rbp - 48], rax
-        lea rsi, [lua64_L_str_184]
+        lea rsi, [lua64_L_str_183]
         mov rdi, r14
         call strcmp
         test eax, eax
@@ -4719,7 +4779,7 @@ iso8601wknum:
         push 28
         pop rdx
         bt edx, eax
-        jb lua64_LBB104_14
+        jb lua64_LBB104_18
         push 97
         pop rdx
         bt edx, eax
@@ -4768,33 +4828,33 @@ lua64_LBB104_7:
         call iso8601wknum
         mov ecx, eax
         jmp lua64_LBB104_8
-lua64_LBB104_14:
+lua64_LBB104_18:
         inc ecx
 lua64_LBB104_8:
         cmp dword[r14 + 16], 11
-        jne lua64_LBB104_13
+        jne lua64_LBB104_17
         mov eax, dword[r14 + 12]
         cmp r15d, 1
-        sete dl
-        lea esi, [rax - 29]
-        cmp esi, 3
-        setb sil
-        test dl, sil
         jne lua64_LBB104_12
-        mov edx, r15d
-        xor edx, 2
-        mov esi, eax
-        and esi, -2
-        xor esi, 30
-        or esi, edx
-        je lua64_LBB104_12
-        xor r15d, 3
-        xor eax, 31
-        or eax, r15d
-        jne lua64_LBB104_13
+        cmp eax, 29
+        jl lua64_LBB104_12
+        cmp eax, 32
+        jl lua64_LBB104_16
 lua64_LBB104_12:
+        cmp r15d, 2
+        jne lua64_LBB104_14
+        mov edx, eax
+        and edx, -2
+        cmp edx, 30
+        je lua64_LBB104_16
+lua64_LBB104_14:
+        cmp r15d, 3
+        jne lua64_LBB104_17
+        cmp eax, 31
+        jne lua64_LBB104_17
+lua64_LBB104_16:
         mov ecx, ebx
-lua64_LBB104_13:
+lua64_LBB104_17:
         mov eax, ecx
         add rsp, 40
         pop rbx
@@ -4812,8 +4872,8 @@ weeknumber:
         pop rdx
         cmovae edx, eax
         mov eax, dword[rdi + 28]
-        test esi, esi
-        cmove edx, ecx
+        cmp esi, 1
+        cmovne edx, ecx
         sub eax, edx
         add eax, 7
         push 7
@@ -4993,7 +5053,8 @@ lua_absindex:
         mov rdx, qword[rdi + 32]
         sub rcx, qword[rdx]
         shr rcx, 4
-        add eax, ecx
+        add ecx, eax
+        mov eax, ecx
         pop rbp
 lua64_LBB112_2:
         ret
@@ -5167,28 +5228,26 @@ moveto:
         mov qword[rax], rcx
         mov ecx, dword[r14 + 8]
         mov dword[rax + 8], ecx
-        cmp r15d, -1001000
-        setge al
-        test cl, 64
-        sete cl
-        or cl, al
-        jne lua64_LBB119_3
+        cmp r15d, -1001001
+        jg lua64_LBB119_4
+        and ecx, 64
+        je lua64_LBB119_4
         mov rdx, qword[r14]
         test byte[rdx + 9], 3
-        je lua64_LBB119_3
+        je lua64_LBB119_4
         mov rax, qword[rbx + 32]
         mov rax, qword[rax]
         mov rsi, qword[rax]
         test byte[rsi + 9], 4
-        jne lua64_LBB119_4
-lua64_LBB119_3:
+        jne lua64_LBB119_5
+lua64_LBB119_4:
         add rsp, 8
         pop rbx
         pop r14
         pop r15
         pop rbp
         ret
-lua64_LBB119_4:
+lua64_LBB119_5:
         mov rdi, rbx
         add rsp, 8
         pop rbx
@@ -5361,15 +5420,12 @@ lua_rawequal:
         call index2addr
         lea rcx, [luaO_nilobject_]
         cmp rbx, rcx
-        setne dl
+        je lua64_LBB129_3
         cmp rax, rcx
-        setne cl
-        and cl, dl
-        cmp cl, 1
-        jne lua64_LBB129_2
+        je lua64_LBB129_3
         mov ecx, dword[rbx + 8]
         cmp ecx, dword[rax + 8]
-        jne lua64_LBB129_2
+        jne lua64_LBB129_3
         xor edi, edi
         mov rsi, rbx
         mov rdx, rax
@@ -5379,7 +5435,7 @@ lua_rawequal:
         pop r15
         pop rbp
         jmp luaV_equalobj_
-lua64_LBB129_2:
+lua64_LBB129_3:
         xor eax, eax
         add rsp, 8
         pop rbx
@@ -5444,12 +5500,14 @@ lua64_LBB130_10:
         je lua64_LBB130_27
         test r15, r15
         je lua64_LBB130_24
-        mov r12, qword[rcx + 16]
+        add rcx, 16
+        add rax, 16
+        mov r12, qword[rcx]
         test r12, r12
         je lua64_LBB130_24
         test byte[r12 + 10], 32
         jne lua64_LBB130_24
-        mov rax, qword[rax + 16]
+        mov rax, qword[rax]
         mov qword[rbp - 48], rax
         mov rax, qword[r15 + 24]
         mov rdx, qword[rax + 304]
@@ -5475,6 +5533,7 @@ lua64_LBB130_10:
         call luaT_gettm
         test rax, rax
         je lua64_LBB130_24
+        mov rcx, r12
         mov ecx, dword[r12 + 8]
         cmp ecx, dword[rax + 8]
         jne lua64_LBB130_24
@@ -5682,21 +5741,18 @@ lua_compare:
         call index2addr
         lea rcx, [luaO_nilobject_]
         cmp r14, rcx
-        setne dl
+        je lua64_LBB134_9
         cmp rax, rcx
-        setne cl
-        and cl, dl
-        cmp cl, 1
-        jne lua64_LBB134_8
+        je lua64_LBB134_9
         cmp r15d, 2
-        je lua64_LBB134_7
+        je lua64_LBB134_8
         cmp r15d, 1
-        je lua64_LBB134_6
+        je lua64_LBB134_7
         test r15d, r15d
-        jne lua64_LBB134_8
+        jne lua64_LBB134_9
         mov ecx, dword[r14 + 8]
         cmp ecx, dword[rax + 8]
-        jne lua64_LBB134_8
+        jne lua64_LBB134_9
         mov rdi, rbx
         mov rsi, r14
         mov rdx, rax
@@ -5706,7 +5762,7 @@ lua_compare:
         pop r15
         pop rbp
         jmp luaV_equalobj_
-lua64_LBB134_8:
+lua64_LBB134_9:
         xor eax, eax
         pop rbx
         pop r12
@@ -5714,7 +5770,7 @@ lua64_LBB134_8:
         pop r15
         pop rbp
         ret
-lua64_LBB134_6:
+lua64_LBB134_7:
         mov rdi, rbx
         mov rsi, r14
         mov rdx, rax
@@ -5724,7 +5780,7 @@ lua64_LBB134_6:
         pop r15
         pop rbp
         jmp luaV_lessthan
-lua64_LBB134_7:
+lua64_LBB134_8:
         mov rdi, rbx
         mov rsi, r14
         mov rdx, rax
@@ -6068,7 +6124,7 @@ luaV_tostring:
         mov rbx, rsi
         mov r14, rdi
         movsd xmm0, qword[rsi]
-        lea rsi, [lua64_L_str_184]
+        lea rsi, [lua64_L_str_183]
         lea r15, [rbp - 64]
         mov rdi, r15
         mov al, 1
@@ -6220,15 +6276,14 @@ lua_tocfunction:
         mov rbp, rsp
         call index2addr
         mov ecx, dword[rax + 8]
-        cmp ecx, 102
-        je lua64_LBB147_4
         cmp ecx, 22
+        je lua64_LBB147_4
+        cmp ecx, 102
         jne lua64_LBB147_2
         mov rax, qword[rax]
-        jmp lua64_LBB147_5
+        add rax, 24
 lua64_LBB147_4:
         mov rax, qword[rax]
-        mov rax, qword[rax + 24]
         jmp lua64_LBB147_5
 lua64_LBB147_2:
         xor eax, eax
@@ -6340,8 +6395,14 @@ lua_pushinteger:
 lua_pushunsigned:
         push rbp
         mov rbp, rsp
+        test esi, esi
+        js lua64_LBB154_1
+        cvtsi2sd xmm0, esi
+        jmp lua64_LBB154_3
+lua64_LBB154_1:
         mov eax, esi
         cvtsi2sd xmm0, rax
+lua64_LBB154_3:
         mov rax, qword[rdi + 16]
         movsd qword[rax], xmm0
         mov dword[rax + 8], 3
@@ -6409,17 +6470,17 @@ lua64_LBB156_1:
         add rdx, rcx
         jmp lua64_LBB156_1
 lua64_LBB156_3:
-        mov qword[rbp - 48], rdi
-        mov r13, qword[rdi + 24]
-        mov rdx, qword[r13 + 40]
-        mov eax, dword[r13 + 52]
-        mov qword[rbp - 64], rax
-        dec eax
+        mov qword[rbp - 56], rdi
+        mov rax, qword[rdi + 24]
+        mov rcx, qword[rax + 40]
+        mov qword[rbp - 48], rax
+        mov r13d, dword[rax + 52]
+        lea eax, [r13 - 1]
         and eax, r15d
         cdqe
-        mov qword[rbp - 72], rdx
-        mov qword[rbp - 56], rax
-        lea r12, [rdx + 8*rax]
+        mov qword[rbp - 72], rcx
+        mov qword[rbp - 64], rax
+        lea r12, [rcx + 8*rax]
 lua64_LBB156_4:
         mov r12, qword[r12]
         test r12, r12
@@ -6436,55 +6497,58 @@ lua64_LBB156_4:
         jne lua64_LBB156_4
         mov al, byte[r12 + 9]
         xor al, 3
-        mov cl, byte[r13 + 72]
+        mov rcx, qword[rbp - 48]
+        mov cl, byte[rcx + 72]
         xor cl, 3
         test cl, al
-        jne lua64_LBB156_14
+        jne lua64_LBB156_15
         mov byte[r12 + 9], al
-        jmp lua64_LBB156_14
+        jmp lua64_LBB156_15
 lua64_LBB156_10:
         lea rax, [rbx + 27]
         cmp rax, 25
-        jbe lua64_LBB156_15
-        mov rsi, qword[rbp - 64]
-        cmp dword[r13 + 48], esi
-        setb al
-        cmp esi, 1073741823
-        setge cl
-        or cl, al
-        mov r12, qword[rbp - 48]
-        mov rcx, qword[rbp - 72]
-        jne lua64_LBB156_13
-        add esi, esi
+        jbe lua64_LBB156_16
+        mov rax, qword[rbp - 48]
+        cmp dword[rax + 48], r13d
+        mov r12, qword[rbp - 56]
+        jb lua64_LBB156_14
+        cmp r13d, 1073741822
+        jg lua64_LBB156_14
+        add r13d, r13d
         mov rdi, r12
+        mov esi, r13d
         call luaS_resize
-        mov rcx, qword[r13 + 40]
-        mov eax, dword[r13 + 52]
+        mov rax, qword[rbp - 48]
+        mov rcx, qword[rax + 40]
+        mov qword[rbp - 72], rcx
+        mov eax, dword[rax + 52]
         dec eax
         and eax, r15d
         cdqe
-        mov qword[rbp - 56], rax
-lua64_LBB156_13:
+        mov qword[rbp - 64], rax
+lua64_LBB156_14:
         lea rdx, [rbx + 25]
-        mov rax, qword[rbp - 56]
-        lea rcx, [rcx + 8*rax]
+        mov rax, qword[rbp - 72]
+        mov rcx, qword[rbp - 64]
+        lea rcx, [rax + 8*rcx]
         push 4
         pop rsi
+        xor r13d, r13d
         mov rdi, r12
         xor r8d, r8d
         call luaC_newobj
         mov r12, rax
         mov qword[rax + 16], rbx
         mov dword[rax + 12], r15d
-        xor r15d, r15d
-        mov byte[rax + 10], r15b
+        mov byte[rax + 10], r13b
         lea rdi, [rax + 24]
         mov rsi, r14
         mov rdx, rbx
         call memcpy
-        mov byte[r12 + rbx + 24], r15b
-        inc dword[r13 + 48]
-lua64_LBB156_14:
+        mov byte[r12 + rbx + 24], r13b
+        mov rax, qword[rbp - 48]
+        inc dword[rax + 48]
+lua64_LBB156_15:
         mov rax, r12
         add rsp, 40
         pop rbx
@@ -6494,8 +6558,8 @@ lua64_LBB156_14:
         pop r15
         pop rbp
         ret
-lua64_LBB156_15:
-        mov rdi, qword[rbp - 48]
+lua64_LBB156_16:
+        mov rdi, qword[rbp - 56]
         call luaM_toobig
 lua_pushstring:
         push rbp
@@ -6678,7 +6742,7 @@ lua64_LBB160_18:
         jmp lua64_LBB160_31
 lua64_LBB160_20:
         mov rdi, rbx
-        lea rsi, [lua64_L_str_107]
+        lea rsi, [lua64_L_str_106]
         push 1
         pop rdx
         call pushstr
@@ -6692,7 +6756,7 @@ lua64_LBB160_22:
         mov rdx, qword[rax]
         lea r15, [rbp - 96]
         mov rdi, r15
-        lea rsi, [lua64_L_str_106]
+        lea rsi, [lua64_L_str_105]
         xor eax, eax
         call sprintf
         movsxd rdx, eax
@@ -6718,7 +6782,7 @@ lua64_LBB160_26:
 lua64_LBB160_27:
         mov r13, qword[rax]
         test r13, r13
-        lea rax, [lua64_L_str_105]
+        lea rax, [lua64_L_str_104]
         cmove r13, rax
         mov rdi, r13
         call strlen
@@ -6786,7 +6850,7 @@ lua64_LBB160_37:
         ret
 lua64_LBB160_38:
         movsx edx, al
-        lea rsi, [lua64_L_str_108]
+        lea rsi, [lua64_L_str_107]
         mov rdi, rbx
         xor eax, eax
         call luaG_runerror
@@ -6859,19 +6923,17 @@ lua64_LBB162_3:
         movsxd rcx, r14d
         shl rcx, 4
         sub qword[rbx + 16], rcx
-        mov rcx, rax
-        add rcx, 32
 lua64_LBB162_4:
         dec r14d
         cmp r14d, -1
         je lua64_LBB162_6
-        mov rdx, qword[rbx + 16]
-        movsxd rsi, r14d
-        shl rsi, 4
-        mov rdi, qword[rdx + rsi]
-        mov qword[rcx + rsi], rdi
-        mov edx, dword[rdx + rsi + 8]
-        mov dword[rcx + rsi + 8], edx
+        mov rcx, qword[rbx + 16]
+        movsxd rdx, r14d
+        shl rdx, 4
+        mov rsi, qword[rcx + rdx]
+        mov qword[rax + rdx + 32], rsi
+        mov ecx, dword[rcx + rdx + 8]
+        mov dword[rax + rdx + 40], ecx
         jmp lua64_LBB162_4
 lua64_LBB162_6:
         mov rcx, qword[rbx + 16]
@@ -7096,12 +7158,12 @@ lua64_LBB169_8:
         pop rbp
         ret
 lua64_LBB169_12:
-        lea rsi, [lua64_L_str_186]
+        lea rsi, [lua64_L_str_185]
         mov rdi, r14
         xor eax, eax
         call luaG_runerror
 lua64_LBB169_13:
-        lea rdx, [lua64_L_str_185]
+        lea rdx, [lua64_L_str_184]
         mov rdi, r14
         mov rsi, r12
         call luaG_typeerror
@@ -7305,11 +7367,16 @@ lua64_LBB176_2:
         mov dword[rcx + 8], 69
         add qword[r15 + 16], 16
         test r14d, r14d
-        setle cl
+        jg lua64_LBB176_5
         test ebx, ebx
-        setle dl
-        test cl, dl
-        jne lua64_LBB176_3
+        jg lua64_LBB176_5
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
+lua64_LBB176_5:
         mov rdi, r15
         mov rsi, rax
         mov edx, r14d
@@ -7320,13 +7387,6 @@ lua64_LBB176_2:
         pop r15
         pop rbp
         jmp luaH_resize
-lua64_LBB176_3:
-        add rsp, 8
-        pop rbx
-        pop r14
-        pop r15
-        pop rbp
-        ret
 luaH_new:
         push rbp
         mov rbp, rsp
@@ -7355,160 +7415,168 @@ luaH_resize:
         push r12
         push rbx
         sub rsp, 40
-        mov r13d, edx
+        mov r8d, edx
         mov r15, rsi
-        mov qword[rbp - 48], rdi
-        movsxd rbx, dword[rsi + 56]
+        mov rbx, rdi
+        movsxd r13, dword[rsi + 56]
         movzx eax, byte[rsi + 11]
-        mov qword[rbp - 80], rax
+        mov qword[rbp - 72], rax
         mov r14, qword[rsi + 32]
-        movsxd r12, edx
-        cmp edx, ebx
-        jle lua64_LBB178_6
-        mov dword[rbp - 56], ecx
-        mov eax, r13d
+        cmp r13d, edx
+        mov dword[rbp - 56], edx
+        jge lua64_LBB178_6
+        mov dword[rbp - 48], ecx
+        mov eax, r8d
         inc eax
-        js lua64_LBB178_27
+        js lua64_LBB178_29
         mov rsi, qword[r15 + 24]
-        mov rdx, rbx
+        mov rdx, r13
         shl rdx, 4
+        movsxd r12, r8d
         mov rcx, r12
         shl rcx, 4
-        mov rdi, qword[rbp - 48]
+        mov rdi, rbx
         call luaM_realloc_
         mov qword[r15 + 24], rax
         movsxd rax, dword[r15 + 56]
-        mov rcx, rax
-        shl rcx, 4
-        or rcx, 8
+        mov rsi, rax
+        shl rsi, 4
+        or rsi, 8
+        mov ecx, dword[rbp - 48]
 lua64_LBB178_3:
         cmp rax, r12
         jge lua64_LBB178_5
         mov rdx, qword[r15 + 24]
-        and dword[rdx + rcx], 0
+        and dword[rdx + rsi], 0
         inc rax
-        add rcx, 16
+        add rsi, 16
         jmp lua64_LBB178_3
 lua64_LBB178_5:
-        mov dword[r15 + 56], r13d
-        mov ecx, dword[rbp - 56]
+        mov r8d, dword[rbp - 56]
+        mov dword[r15 + 56], r8d
 lua64_LBB178_6:
         lea rax, [dummynode_]
         test ecx, ecx
-        mov qword[rbp - 64], r12
-        mov qword[rbp - 56], r13
-        mov qword[rbp - 72], rbx
         je lua64_LBB178_7
         mov edi, ecx
         call luaO_ceillog2
         cmp eax, 31
-        jge lua64_LBB178_28
+        jge lua64_LBB178_30
         mov ecx, eax
         push 1
-        pop r13
-        shl r13d, cl
+        pop rax
+        shl eax, cl
+        mov dword[rbp - 48], eax
+        inc eax
+        js lua64_LBB178_29
         push 40
         pop rax
-        mov r12, rcx
+        mov qword[rbp - 64], rcx
         shl rax, cl
-        xor ebx, ebx
-        mov rdi, qword[rbp - 48]
+        xor r12d, r12d
+        mov rdi, rbx
         xor esi, esi
         xor edx, edx
         mov rcx, rax
         call luaM_realloc_
         mov qword[r15 + 32], rax
-        imul rax, r13, 40
-lua64_LBB178_10:
-        cmp rax, rbx
-        je lua64_LBB178_12
+        mov eax, dword[rbp - 48]
+        imul rcx, rax, 40
+lua64_LBB178_11:
+        cmp rcx, r12
+        je lua64_LBB178_13
+        mov rdx, qword[r15 + 32]
+        and qword[rdx + r12 + 32], 0
+        and dword[rdx + r12 + 24], 0
+        and dword[rdx + r12 + 8], 0
+        add r12, 40
+        jmp lua64_LBB178_11
+lua64_LBB178_13:
         mov rcx, qword[r15 + 32]
-        and qword[rcx + rbx + 32], 0
-        and dword[rcx + rbx + 24], 0
-        and dword[rcx + rbx + 8], 0
-        add rbx, 40
-        jmp lua64_LBB178_10
-lua64_LBB178_12:
-        mov rax, qword[r15 + 32]
-        mov rbx, qword[rbp - 72]
-        jmp lua64_LBB178_13
+        mov r8d, dword[rbp - 56]
+        mov rdx, qword[rbp - 64]
+        jmp lua64_LBB178_14
 lua64_LBB178_7:
         mov qword[r15 + 32], rax
-        xor r12d, r12d
-        xor r13d, r13d
-lua64_LBB178_13:
-        mov byte[r15 + 11], r12b
-        imul rcx, r13, 40
-        add rcx, rax
-        mov qword[r15 + 40], rcx
-        mov rax, qword[rbp - 56]
-        cmp eax, ebx
-        jge lua64_LBB178_21
-        mov dword[r15 + 56], eax
-        mov r12, rbx
-        mov rbx, qword[rbp - 64]
-        sub r12, rbx
-        lea r13d, [rax + 1]
-        shl rbx, 4
-lua64_LBB178_15:
-        sub r12, 1
-        jb lua64_LBB178_19
+        xor edx, edx
+        mov rcx, rax
+        xor eax, eax
+lua64_LBB178_14:
+        mov byte[r15 + 11], dl
+        imul rax, rax, 40
+        add rax, rcx
+        mov qword[r15 + 40], rax
+        cmp r13d, r8d
+        jle lua64_LBB178_22
+        movsxd r12, r8d
+        mov dword[r15 + 56], r8d
+        mov qword[rbp - 48], r12
+lua64_LBB178_16:
+        cmp r12, r13
+        jge lua64_LBB178_20
         mov rcx, qword[r15 + 24]
-        cmp dword[rcx + rbx + 8], 0
-        je lua64_LBB178_17
-        add rcx, rbx
-        mov rdi, qword[rbp - 48]
+        mov rax, r12
+        shl rax, 4
+        cmp dword[rcx + rax + 8], 0
+        je lua64_LBB178_18
+        add rcx, rax
+        inc r12
+        mov rdi, rbx
         mov rsi, r15
-        mov edx, r13d
+        mov edx, r12d
         call luaH_setint
-lua64_LBB178_17:
-        inc r13d
-        add rbx, 16
-        jmp lua64_LBB178_15
-lua64_LBB178_19:
-        mov rax, qword[rbp - 56]
-        inc eax
-        js lua64_LBB178_27
+        jmp lua64_LBB178_16
+lua64_LBB178_18:
+        inc r12
+        jmp lua64_LBB178_16
+lua64_LBB178_20:
+        inc dword[rbp - 56]
+        js lua64_LBB178_29
         mov rsi, qword[r15 + 24]
-        mov rdx, qword[rbp - 72]
-        shl rdx, 4
-        mov rcx, qword[rbp - 64]
+        shl r13, 4
+        mov rcx, qword[rbp - 48]
         shl rcx, 4
-        mov rdi, qword[rbp - 48]
+        mov rdi, rbx
+        mov rdx, r13
         call luaM_realloc_
         mov qword[r15 + 24], rax
-lua64_LBB178_21:
-        push 1
-        pop r12
-        mov rcx, qword[rbp - 80]
-        shl r12, cl
-        mov rbx, r12
 lua64_LBB178_22:
-        dec rbx
-        test ebx, ebx
-        js lua64_LBB178_25
-        mov eax, ebx
+        push 1
+        pop r13
+        mov rcx, qword[rbp - 72]
+        shl r13, cl
+        mov rax, r13
+        mov qword[rbp - 56], r13
+        dec r13
+        lea rcx, [dummynode_]
+lua64_LBB178_23:
+        test r13d, r13d
+        js lua64_LBB178_27
+        mov eax, r13d
         and eax, 2147483647
-        imul r13, rax, 40
-        cmp dword[r14 + r13 + 8], 0
-        je lua64_LBB178_22
-        add r13, r14
-        lea rdx, [r13 + 16]
-        mov rdi, qword[rbp - 48]
+        imul rax, rax, 40
+        cmp dword[r14 + rax + 8], 0
+        je lua64_LBB178_26
+        lea r12, [r14 + rax]
+        lea rdx, [r14 + rax]
+        add rdx, 16
+        mov rdi, rbx
         mov rsi, r15
         call luaH_set
-        mov rcx, qword[r13]
+        mov rcx, qword[r12]
         mov qword[rax], rcx
-        mov ecx, dword[r13 + 8]
+        mov ecx, dword[r12 + 8]
         mov dword[rax + 8], ecx
-        jmp lua64_LBB178_22
-lua64_LBB178_25:
-        lea rax, [dummynode_]
-        cmp r14, rax
-        je lua64_LBB178_26
-        movsxd rax, r12d
+        lea rcx, [dummynode_]
+lua64_LBB178_26:
+        dec r13
+        jmp lua64_LBB178_23
+lua64_LBB178_27:
+        cmp r14, rcx
+        je lua64_LBB178_28
+        movsxd rax, dword[rbp - 56]
         imul rdx, rax, 40
-        mov rdi, qword[rbp - 48]
+        mov rdi, rbx
         mov rsi, r14
         xor ecx, ecx
         add rsp, 40
@@ -7519,7 +7587,7 @@ lua64_LBB178_25:
         pop r15
         pop rbp
         jmp luaM_realloc_
-lua64_LBB178_26:
+lua64_LBB178_28:
         add rsp, 40
         pop rbx
         pop r12
@@ -7528,12 +7596,12 @@ lua64_LBB178_26:
         pop r15
         pop rbp
         ret
-lua64_LBB178_27:
-        mov rdi, qword[rbp - 48]
+lua64_LBB178_29:
+        mov rdi, rbx
         call luaM_toobig
-lua64_LBB178_28:
-        lea rsi, [lua64_L_str_671]
-        mov rdi, qword[rbp - 48]
+lua64_LBB178_30:
+        lea rsi, [lua64_L_str_667]
+        mov rdi, rbx
         xor eax, eax
         call luaG_runerror
 lua_getmetatable:
@@ -7745,12 +7813,12 @@ lua64_LBB182_14:
         pop rbp
         ret
 lua64_LBB182_18:
-        lea rsi, [lua64_L_str_187]
+        lea rsi, [lua64_L_str_186]
         mov rdi, rbx
         xor eax, eax
         call luaG_runerror
 lua64_LBB182_19:
-        lea rdx, [lua64_L_str_185]
+        lea rdx, [lua64_L_str_184]
         mov rdi, rbx
         mov rsi, r12
         call luaG_typeerror
@@ -8963,7 +9031,7 @@ luaC_changemode:
         push rax
         mov rbx, qword[rdi + 24]
         movzx eax, byte[rbx + 74]
-        cmp esi, eax
+        cmp eax, esi
         je lua64_LBB211_3
         cmp esi, 2
         jne lua64_LBB211_4
@@ -9055,9 +9123,11 @@ lua_next:
         add rdx, -16
         mov rdi, rbx
         call luaH_next
-        mov rcx, qword[rbx + 16]
-        mov edx, eax
-        shl edx, 5
+        xor ecx, ecx
+        test eax, eax
+        setne cl
+        mov rdx, qword[rbx + 16]
+        shl ecx, 5
         add rcx, rdx
         add rcx, -16
         mov qword[rbx + 16], rcx
@@ -9116,7 +9186,7 @@ lua64_LBB215_17:
         mov r12, qword[r12 + 32]
         test r12, r12
         jne lua64_LBB215_10
-        lea rsi, [lua64_L_str_670]
+        lea rsi, [lua64_L_str_666]
         mov rdi, r15
         xor eax, eax
         call luaG_runerror
@@ -9157,7 +9227,9 @@ lua64_LBB215_6:
         cvtsi2sd xmm0, ecx
         movsd qword[rbx], xmm0
         mov dword[rbx + 8], 3
-        mov rdx, qword[r14 + 24]
+        mov rcx, qword[r14 + 24]
+        add rcx, rdi
+        add rcx, 8
         jmp lua64_LBB215_24
 lua64_LBB215_19:
         sub esi, edx
@@ -9167,7 +9239,7 @@ lua64_LBB215_19:
         movsxd rcx, esi
         movsxd rdx, edx
         imul rsi, rcx, 40
-        add rsi, -40
+        add rsi, 8
         dec rcx
 lua64_LBB215_20:
         inc rcx
@@ -9175,19 +9247,20 @@ lua64_LBB215_20:
         jge lua64_LBB215_21
         lea rdi, [rsi + 40]
         mov r8, qword[r14 + 32]
-        cmp dword[r8 + rsi + 48], 0
+        cmp dword[r8 + rsi], 0
         mov rsi, rdi
         je lua64_LBB215_20
-        mov rcx, qword[r8 + rdi + 16]
+        mov rcx, qword[r8 + rdi - 32]
         mov qword[rbx], rcx
-        mov ecx, dword[r8 + rdi + 24]
+        mov ecx, dword[r8 + rdi - 24]
         mov dword[rbx + 8], ecx
-        mov rdx, qword[r14 + 32]
+        mov rcx, qword[r14 + 32]
+        add rcx, rdi
+        add rcx, -40
 lua64_LBB215_24:
-        lea rcx, [rdx + rdi]
-        mov rdx, qword[rdx + rdi]
+        mov rdx, qword[rcx - 8]
         mov qword[rbx + 16], rdx
-        mov ecx, dword[rcx + 8]
+        mov ecx, dword[rcx]
         mov dword[rbx + 24], ecx
         jmp lua64_LBB215_25
 lua64_LBB215_21:
@@ -9250,7 +9323,7 @@ luaV_concat:
         mov r14d, esi
         mov r12, rdi
         mov r15, qword[rdi + 16]
-        push 1
+        push 2
         pop rbx
         mov qword[rbp - 72], rdi
 lua64_LBB217_1:
@@ -9282,12 +9355,13 @@ lua64_LBB217_5:
         cmp qword[rcx + 16], 0
         je lua64_LBB217_23
 lua64_LBB217_8:
-        mov eax, ebx
         movsxd rbx, r14d
         cmp ebx, 2
+        push 1
+        pop rax
         mov dword[rbp - 60], r14d
         cmovge eax, r14d
-        mov dword[rbp - 48], eax
+        mov dword[rbp - 44], eax
         push 1
         pop r14
 lua64_LBB217_9:
@@ -9334,7 +9408,7 @@ lua64_LBB217_15:
         call luaV_tostring
         jmp lua64_LBB217_24
 lua64_LBB217_17:
-        mov ebx, dword[rbp - 48]
+        mov ebx, dword[rbp - 44]
         jmp lua64_LBB217_19
 lua64_LBB217_18:
         mov ebx, r14d
@@ -9346,9 +9420,9 @@ lua64_LBB217_19:
         mov rdx, r15
         call luaZ_openspace
         mov r15, rax
+        mov dword[rbp - 44], ebx
         mov eax, ebx
         lea r14, [rax + 1]
-        mov qword[rbp - 48], rax
         shl rax, 4
         mov r12, qword[rbp - 56]
         mov qword[rbp - 80], rax
@@ -9376,11 +9450,10 @@ lua64_LBB217_20:
         call luaS_newlstr
         mov qword[rbx], rax
         mov dword[rbx + 8], 68
-        mov rdx, qword[rbp - 48]
-        dec edx
         mov r14d, dword[rbp - 60]
-        push 1
+        push 2
         pop rbx
+        mov edx, dword[rbp - 44]
         jmp lua64_LBB217_22
 lua64_LBB217_23:
         mov rcx, qword[rbp - 56]
@@ -9389,11 +9462,14 @@ lua64_LBB217_23:
 lua64_LBB217_24:
         mov edx, ebx
 lua64_LBB217_22:
-        sub r14d, edx
-        mov r15, qword[r12 + 16]
         movsxd rax, edx
+        sub r14d, eax
         shl rax, 4
-        sub r15, rax
+        inc r14d
+        mov rcx, qword[r12 + 16]
+        neg rax
+        lea r15, [rcx + rax]
+        add r15, 16
         mov qword[r12 + 16], r15
         cmp r14d, 1
         jg lua64_LBB217_1
@@ -9406,7 +9482,7 @@ lua64_LBB217_22:
         pop rbp
         ret
 lua64_LBB217_26:
-        lea rsi, [lua64_L_str_188]
+        lea rsi, [lua64_L_str_187]
         mov rdi, r12
         xor eax, eax
         call luaG_runerror
@@ -9515,7 +9591,7 @@ lua64_LBB219_7:
         pop rbp
         jmp callTM
 lua64_LBB219_10:
-        lea rdx, [lua64_L_str_189]
+        lea rdx, [lua64_L_str_188]
         mov rdi, r15
         mov rsi, r14
         call luaG_typeerror
@@ -9637,8 +9713,8 @@ aux_upvalue:
         jle lua64_LBB225_2
         mov rdi, qword[rdi]
         movzx eax, byte[rdi + 11]
-        cmp esi, eax
-        ja lua64_LBB225_2
+        cmp eax, esi
+        jb lua64_LBB225_2
         dec esi
         shl rsi, 4
         lea rax, [rdi + rsi]
@@ -9654,8 +9730,8 @@ lua64_LBB225_7:
         jle lua64_LBB225_2
         mov rdi, qword[rdi]
         mov rax, qword[rdi + 24]
-        cmp esi, dword[rax + 80]
-        jle lua64_LBB225_9
+        cmp dword[rax + 80], esi
+        jge lua64_LBB225_9
 lua64_LBB225_2:
         xor eax, eax
 lua64_LBB225_12:
@@ -9839,12 +9915,13 @@ luaL_traceback:
         sub rsp, 168
         mov r15d, ecx
         mov qword[rbp - 72], rdx
-        mov rax, qword[rdi + 16]
-        mov qword[rbp - 56], rax
+        mov rcx, qword[rdi + 16]
         mov qword[rbp - 48], rdi
         mov rax, qword[rdi + 32]
-        mov rax, qword[rax]
-        mov qword[rbp - 64], rax
+        sub rcx, qword[rax]
+        add rcx, -16
+        shr rcx, 4
+        mov qword[rbp - 64], rcx
         push 1
         pop rcx
         lea r12, [rbp - 200]
@@ -9883,11 +9960,6 @@ lua64_LBB230_3:
 lua64_LBB230_2:
         cmp r14d, r13d
         jl lua64_LBB230_3
-        mov rax, qword[rbp - 56]
-        sub rax, qword[rbp - 64]
-        add rax, -16
-        shr rax, 4
-        mov qword[rbp - 56], rax
         lea eax, [r13 - 1]
         xor ecx, ecx
         cmp eax, 23
@@ -9910,7 +9982,7 @@ lua64_LBB230_6:
         call lua_pushlstring
         add r13d, -11
         lea r14, [rbp - 200]
-        mov dword[rbp - 64], r12d
+        mov dword[rbp - 52], r12d
 lua64_LBB230_7:
         mov rdi, rbx
         mov esi, r15d
@@ -9958,7 +10030,7 @@ lua64_LBB230_12:
         je lua64_LBB230_14
         mov rdx, qword[rbp - 192]
         mov rdi, r14
-        lea rsi, [lua64_L_str_247]
+        lea rsi, [lua64_L_str_243]
         xor eax, eax
         call lua_pushfstring
 lua64_LBB230_21:
@@ -9976,11 +10048,11 @@ lua64_LBB230_23:
         sub rsi, qword[rax]
         add rsi, -16
         shr rsi, 4
-        sub esi, dword[rbp - 56]
+        sub esi, dword[rbp - 64]
         mov rdi, r14
         call lua_concat
         mov r14, r12
-        mov r12d, dword[rbp - 64]
+        mov r12d, dword[rbp - 52]
         jmp lua64_LBB230_7
 lua64_LBB230_14:
         mov rax, qword[rbp - 176]
@@ -9990,7 +10062,7 @@ lua64_LBB230_14:
         cmp eax, 109
         jne lua64_LBB230_20
         mov rdi, qword[rbp - 48]
-        lea rsi, [lua64_L_str_248]
+        lea rsi, [lua64_L_str_244]
         xor eax, eax
         call lua_pushfstring
         jmp lua64_LBB230_21
@@ -10007,7 +10079,7 @@ lua64_LBB230_17:
         xor edx, edx
         call lua_tolstring
         mov rdi, r14
-        lea rsi, [lua64_L_str_247]
+        lea rsi, [lua64_L_str_243]
         mov rdx, rax
         xor eax, eax
         call lua_pushfstring
@@ -10019,7 +10091,7 @@ lua64_LBB230_17:
 lua64_LBB230_20:
         mov ecx, dword[rbp - 156]
         mov rdi, qword[rbp - 48]
-        lea rsi, [lua64_L_str_249]
+        lea rsi, [lua64_L_str_245]
         lea rdx, [rbp - 144]
         xor eax, eax
         call lua_pushfstring
@@ -10038,7 +10110,7 @@ lua64_LBB230_24:
         sub rsi, qword[rax]
         add rsi, -16
         shr rsi, 4
-        sub esi, dword[rbp - 56]
+        sub esi, dword[rbp - 64]
         call lua_concat
         add rsp, 168
         pop rbx
@@ -10051,7 +10123,7 @@ lua64_LBB230_24:
 lua_getstack:
         xor eax, eax
         test esi, esi
-        js lua64_LBB231_8
+        js lua64_LBB231_9
         push rbp
         mov rbp, rsp
         lea rcx, [rdi + 32]
@@ -10067,19 +10139,16 @@ lua64_LBB231_2:
         mov esi, r8d
         jmp lua64_LBB231_2
 lua64_LBB231_5:
-        cmp rcx, rdi
-        setne dil
         test esi, esi
-        sete sil
-        and sil, dil
-        cmp sil, 1
-        jne lua64_LBB231_7
+        jne lua64_LBB231_8
+        cmp rcx, rdi
+        je lua64_LBB231_8
         mov qword[rdx + 120], rcx
         push 1
         pop rax
-lua64_LBB231_7:
-        pop rbp
 lua64_LBB231_8:
+        pop rbp
+lua64_LBB231_9:
         ret
 lua_getinfo:
         push rbp
@@ -10194,10 +10263,10 @@ lua64_LBB232_29:
         cmp byte[r14 + 10], 0
         je lua64_LBB232_36
 lua64_LBB232_31:
-        lea rsi, [lua64_L_str_412]
+        lea rsi, [lua64_L_str_408]
         mov qword[r12 + 32], rsi
         or qword[r12 + 44], -1
-        lea rax, [lua64_L_str_413]
+        lea rax, [lua64_L_str_409]
         jmp lua64_LBB232_37
 lua64_LBB232_32:
         xor eax, eax
@@ -10214,7 +10283,7 @@ lua64_LBB232_36:
         mov rcx, qword[rax + 72]
         lea rsi, [rcx + 24]
         test rcx, rcx
-        lea rcx, [lua64_L_str_414]
+        lea rcx, [lua64_L_str_410]
         cmove rsi, rcx
         mov qword[r12 + 32], rsi
         mov ecx, dword[rax + 104]
@@ -10222,8 +10291,8 @@ lua64_LBB232_36:
         mov eax, dword[rax + 108]
         mov dword[r12 + 48], eax
         test ecx, ecx
-        lea rax, [lua64_L_str_327]
-        lea rcx, [lua64_L_str_415]
+        lea rax, [lua64_L_str_323]
+        lea rcx, [lua64_L_str_411]
         cmove rax, rcx
 lua64_LBB232_37:
         mov qword[r12 + 24], rax
@@ -10254,7 +10323,7 @@ lua64_LBB232_39:
         cmp ecx, 8
         mov ebx, dword[rbp - 44]
         je lua64_LBB232_57
-        lea rdx, [lua64_L_str_416]
+        lea rdx, [lua64_L_str_412]
         mov rax, rdx
         cmp ecx, 34
         je lua64_LBB232_74
@@ -10304,8 +10373,8 @@ lua64_LBB232_59:
         mov qword[r12 + 16], rax
         test rax, rax
         mov ebx, dword[rbp - 44]
-        je lua64_LBB232_25
-        jmp lua64_LBB232_38
+        jne lua64_LBB232_38
+        jmp lua64_LBB232_25
 lua64_LBB232_60:
         push 8
         jmp lua64_LBB232_72
@@ -10348,7 +10417,7 @@ lua64_LBB232_73:
         mov rcx, qword[rcx + 24]
         mov rax, qword[rcx + 8*rax + 264]
         add rax, 24
-        lea rdx, [lua64_L_str_417]
+        lea rdx, [lua64_L_str_413]
 lua64_LBB232_74:
         mov qword[r12 + 8], rax
         mov qword[r12 + 16], rdx
@@ -10497,7 +10566,7 @@ lua64_LBB233_1:
 lua64_LBB233_3:
         mov rcx, qword[rbp - 152]
         test rcx, rcx
-        jne lua64_LBB233_7
+        jne lua64_LBB233_8
         lea rsi, [rbp - 160]
         mov rdi, r14
         call pushglobalfuncname
@@ -10513,6 +10582,8 @@ lua64_LBB233_6:
         call lua_tolstring
         mov rcx, rax
 lua64_LBB233_7:
+        mov qword[rbp - 152], rcx
+lua64_LBB233_8:
         lea rsi, [lua64_L_str_27]
         mov rdi, r14
         mov edx, r15d
@@ -10577,7 +10648,7 @@ pushglobalfuncname:
         sub r14, qword[rax]
         add r14, -16
         shr r14, 4
-        lea rsi, [lua64_L_str_250]
+        lea rsi, [lua64_L_str_246]
         call lua_getinfo
         push 2
         pop r12
@@ -10637,20 +10708,18 @@ luaL_where:
         mov rdi, rbx
         xor eax, eax
         call lua_pushfstring
+        jmp lua64_LBB236_4
+lua64_LBB236_3:
+        lea rsi, [lua64_L_str]
+        mov rdi, rbx
+        xor edx, edx
+        call lua_pushlstring
+lua64_LBB236_4:
         add rsp, 128
         pop rbx
         pop r14
         pop rbp
         ret
-lua64_LBB236_3:
-        lea rsi, [lua64_L_str]
-        mov rdi, rbx
-        xor edx, edx
-        add rsp, 128
-        pop rbx
-        pop r14
-        pop rbp
-        jmp lua_pushlstring
 luaL_fileresult:
         push rbp
         mov rbp, rsp
@@ -10668,8 +10737,8 @@ lua64_LBB237_2:
         and dword[rcx + 8], 0
         add qword[rbx + 16], 16
         cmp r14d, 34
-        lea rax, [lua64_L_str_252]
-        lea rcx, [lua64_L_str_253]
+        lea rax, [lua64_L_str_248]
+        lea rcx, [lua64_L_str_249]
         cmove rcx, rax
         test rdx, rdx
         je lua64_LBB237_4
@@ -10717,15 +10786,15 @@ luaL_execresult:
         jmp luaL_fileresult
 lua64_LBB238_3:
         mov rax, qword[rbx + 16]
+        mov dword[rax], 1
         push 1
         pop rcx
-        mov dword[rax], ecx
-        mov dword[rax + 8], ecx
         jmp lua64_LBB238_5
 lua64_LBB238_4:
         mov rax, qword[rbx + 16]
-        and dword[rax + 8], 0
+        xor ecx, ecx
 lua64_LBB238_5:
+        mov dword[rax + 8], ecx
         add qword[rbx + 16], 16
         lea rsi, [lua64_L_str_32]
         mov rdi, rbx
@@ -10877,7 +10946,7 @@ typeerror:
         inc eax
         lea rcx, [luaT_typenames_]
         mov rcx, qword[rcx + 8*rax]
-        lea rsi, [lua64_L_str_254]
+        lea rsi, [lua64_L_str_250]
         mov rdi, r15
         mov rdx, rbx
         xor eax, eax
@@ -11520,7 +11589,8 @@ luaL_unref:
         mov edx, r14d
         call lua_rawseti
         mov rax, qword[rbx + 16]
-        cvtsi2sd xmm0, r14d
+        mov ecx, r14d
+        cvtsi2sd xmm0, rcx
         movsd qword[rax], xmm0
         mov dword[rax + 8], 3
         add qword[rbx + 16], 16
@@ -11567,7 +11637,7 @@ luaL_loadfilex:
         test rax, rax
         jne lua64_LBB267_2
         lea rsi, [lua64_L_str_41]
-        jmp lua64_LBB267_9
+        jmp lua64_LBB267_10
 lua64_LBB267_1:
         lea rsi, [lua64_L_str_38]
         push 6
@@ -11588,12 +11658,10 @@ lua64_LBB267_2:
         mov byte[rbp + rax - 1072], 10
 lua64_LBB267_4:
         mov eax, dword[rbp - 44]
-        cmp eax, 27
-        setne cl
         test r15, r15
-        sete dl
-        or dl, cl
-        jne lua64_LBB267_11
+        je lua64_LBB267_12
+        cmp eax, 27
+        jne lua64_LBB267_12
         mov rdi, qword[rbp - 1080]
         call fclose
         lea rsi, [lua64_L_str_43]
@@ -11601,20 +11669,20 @@ lua64_LBB267_4:
         call fopen
         mov qword[rbp - 1080], rax
         test rax, rax
-        je lua64_LBB267_6
+        je lua64_LBB267_7
         lea rdi, [rbp - 1088]
         lea r13, [rbp - 44]
         mov rsi, r13
         call skipcomment
         mov eax, dword[r13]
-lua64_LBB267_11:
+lua64_LBB267_12:
         cmp eax, -1
-        je lua64_LBB267_13
+        je lua64_LBB267_14
         movsxd rcx, dword[rbp - 1088]
         lea edx, [rcx + 1]
         mov dword[rbp - 1088], edx
         mov byte[rbp + rcx - 1072], al
-lua64_LBB267_13:
+lua64_LBB267_14:
         push -1
         pop rsi
         mov rdi, r14
@@ -11631,30 +11699,30 @@ lua64_LBB267_13:
         mov rdi, qword[r13 + 8]
         mov r13d, dword[rdi + 8]
         test r15, r15
-        je lua64_LBB267_15
+        je lua64_LBB267_16
         call fclose
-lua64_LBB267_15:
+lua64_LBB267_16:
         test r13d, r13d
-        je lua64_LBB267_17
+        je lua64_LBB267_18
         mov rdi, r14
         mov esi, ebx
         call lua_settop
         lea rsi, [lua64_L_str_45]
-        jmp lua64_LBB267_9
-lua64_LBB267_17:
+        jmp lua64_LBB267_10
+lua64_LBB267_18:
         mov rdi, r14
         mov esi, ebx
         call lua_remove
-        jmp lua64_LBB267_18
-lua64_LBB267_6:
+        jmp lua64_LBB267_19
+lua64_LBB267_7:
         lea rsi, [lua64_L_str_44]
-lua64_LBB267_9:
+lua64_LBB267_10:
         mov rdi, r14
         mov edx, ebx
         call errfile
         push 7
         pop r12
-lua64_LBB267_18:
+lua64_LBB267_19:
         mov eax, r12d
         add rsp, 1048
         pop rbx
@@ -11675,14 +11743,14 @@ errfile:
         mov r14, rsi
         mov r15, rdi
         cmp dword[errno], 34
-        lea rax, [lua64_L_str_252]
-        lea r12, [lua64_L_str_253]
+        lea rax, [lua64_L_str_248]
+        lea r12, [lua64_L_str_249]
         cmove r12, rax
         mov esi, edx
         xor edx, edx
         call lua_tolstring
         lea rcx, [rax + 1]
-        lea rsi, [lua64_L_str_255]
+        lea rsi, [lua64_L_str_251]
         mov rdi, r15
         mov rdx, r14
         mov r8, r12
@@ -11711,7 +11779,7 @@ skipcomment:
         xor r15d, r15d
         push -1
         pop r12
-        lea r13, [lua64_L_str_256]
+        lea r13, [lua64_L_str_252]
         xor ebx, ebx
 lua64_LBB269_1:
         mov rdi, qword[r14 + 8]
@@ -11721,11 +11789,11 @@ lua64_LBB269_1:
         movzx ecx, byte[rbx + r13]
         cmp eax, ecx
         jne lua64_LBB269_6
-        inc rbx
         movsxd rcx, dword[r14]
         lea edx, [rcx + 1]
         mov dword[r14], edx
         mov byte[r14 + rcx + 16], al
+        inc rbx
         cmp rbx, 3
         jne lua64_LBB269_1
         and dword[r14], 0
@@ -11772,8 +11840,8 @@ getF:
         push rbx
         mov r14, rdx
         mov rbx, rsi
-        movsxd rax, dword[rsi]
-        test rax, rax
+        mov eax, dword[rsi]
+        test eax, eax
         jle lua64_LBB270_2
         mov qword[r14], rax
         and dword[rbx], 0
@@ -12590,9 +12658,9 @@ lua_newstate:
         mov qword[rbx + 456], rax
         mov byte[rbx + 281], 5
         movups dqword[rbx + 288], xmm0
+        movups dqword[rbx + 312], xmm0
         movups dqword[rbx + 344], xmm0
         movups dqword[rbx + 328], xmm0
-        movups dqword[rbx + 312], xmm0
         mov qword[rbx + 224], 680
         and qword[rbx + 232], 0
         mov rax, 858993459400
@@ -12650,7 +12718,7 @@ panic:
         pop rsi
         xor edx, edx
         call lua_tolstring
-        lea rsi, [lua64_L_str_257]
+        lea rsi, [lua64_L_str_253]
         mov rdi, rbx
         mov rdx, rax
         xor eax, eax
@@ -12723,49 +12791,36 @@ luaopen_bit32:
 luaK_nil:
         push rbp
         mov rbp, rsp
-        push rbx
         mov ecx, edx
         mov edx, esi
         movsxd rax, dword[rdi + 40]
         cmp eax, dword[rdi + 44]
-        jle lua64_LBB292_5
+        jle lua64_LBB292_7
         mov rsi, qword[rdi]
         mov rsi, qword[rsi + 24]
         mov r8d, dword[rsi + 4*rax - 4]
         mov r9d, r8d
         and r9d, 63
         cmp r9d, 4
-        jne lua64_LBB292_5
+        jne lua64_LBB292_7
         mov r9d, r8d
         shr r9d, 6
         movzx r10d, r9b
         mov r9d, r8d
         shr r9d, 23
         cmp r10d, edx
-        setg r11b
-        lea ebx, [r10 + r9]
-        inc ebx
-        cmp edx, ebx
-        setg bl
-        or bl, r11b
-        cmp bl, 1
-        jne lua64_LBB292_4
-        lea r11d, [rcx + rdx]
-        cmp edx, r10d
-        setg bl
-        cmp r10d, r11d
-        setg r11b
-        or r11b, bl
-        je lua64_LBB292_4
-lua64_LBB292_5:
-        dec ecx
-        push 4
-        pop rsi
-        xor r8d, r8d
-        pop rbx
-        pop rbp
-        jmp luaK_codeABC
+        jg lua64_LBB292_4
+        lea r11d, [r10 + r9]
+        inc r11d
+        cmp r11d, edx
+        jge lua64_LBB292_6
 lua64_LBB292_4:
+        cmp r10d, edx
+        jl lua64_LBB292_7
+        lea r11d, [rcx + rdx]
+        cmp r10d, r11d
+        jg lua64_LBB292_7
+lua64_LBB292_6:
         add ecx, edx
         dec ecx
         add r9d, r10d
@@ -12781,9 +12836,15 @@ lua64_LBB292_4:
         shl r9d, 23
         or r9d, ecx
         mov dword[rsi + 4*rax - 4], r9d
-        pop rbx
         pop rbp
         ret
+lua64_LBB292_7:
+        dec ecx
+        push 4
+        pop rsi
+        xor r8d, r8d
+        pop rbp
+        jmp luaK_codeABC
 luaK_codeABC:
         push rbp
         mov rbp, rsp
@@ -12889,7 +12950,7 @@ luaK_getlabel:
 luaK_patchlist:
         push rbp
         mov rbp, rsp
-        cmp edx, dword[rdi + 40]
+        cmp dword[rdi + 40], edx
         jne lua64_LBB299_2
         pop rbp
         jmp luaK_patchtohere
@@ -13022,7 +13083,7 @@ lua64_LBB304_2:
         push rbp
         mov rbp, rsp
         mov rdi, qword[rdi + 24]
-        lea rsi, [lua64_L_str_348]
+        lea rsi, [lua64_L_str_344]
         call luaX_syntaxerror
 luaK_code:
         push rbp
@@ -13048,7 +13109,7 @@ luaK_code:
         mov rax, qword[rbx + 24]
         mov rdi, qword[rax + 56]
         mov rsi, qword[r15 + 24]
-        lea r9, [lua64_L_str_349]
+        lea r9, [lua64_L_str_345]
         push 4
         pop rcx
         mov r8d, 2147483645
@@ -13069,7 +13130,7 @@ lua64_LBB305_3:
         mov rax, qword[rbx + 24]
         mov rdi, qword[rax + 56]
         mov rsi, qword[r15 + 40]
-        lea r9, [lua64_L_str_349]
+        lea r9, [lua64_L_str_345]
         push 4
         pop rcx
         mov r8d, 2147483645
@@ -13233,7 +13294,7 @@ lua64_LBB312_3:
         jle lua64_LBB312_5
         lea rdx, [r12 + 84]
         mov rsi, qword[r12 + 16]
-        lea r9, [lua64_L_str_350]
+        lea r9, [lua64_L_str_346]
         push 16
         pop rcx
         mov rdi, qword[rbp - 48]
@@ -13517,8 +13578,8 @@ freereg:
         bt esi, 8
         jb lua64_LBB318_3
         movzx eax, byte[rdi + 66]
-        cmp esi, eax
-        jl lua64_LBB318_3
+        cmp eax, esi
+        jg lua64_LBB318_3
         dec byte[rdi + 68]
 lua64_LBB318_3:
         pop rbp
@@ -13964,7 +14025,9 @@ jumponcond:
         jne lua64_LBB330_4
         dec dword[r14 + 40]
         shr edx, 23
-        xor ebx, 1
+        xor r8d, r8d
+        test ebx, ebx
+        sete r8b
         push 27
         pop rsi
         mov rdi, r14
@@ -13982,8 +14045,8 @@ lua64_LBB330_4:
         pop rsi
         mov rdi, r14
         mov edx, 255
-lua64_LBB330_3:
         mov r8d, ebx
+lua64_LBB330_3:
         add rsp, 8
         pop rbx
         pop r14
@@ -14048,6 +14111,10 @@ luaK_indexed:
         pop rbx
         pop rbp
         ret
+        align 16
+lua64_LCPI333_0:
+        dq 0x8000000000000000
+        dq 0x8000000000000000
 luaK_prefix:
         push rbp
         mov rbp, rsp
@@ -14071,7 +14138,9 @@ luaK_prefix:
         call isnumeral
         test eax, eax
         je lua64_LBB333_14
-        xor byte[rbx + 15], -128
+        movsd xmm0, qword[rbx + 8]
+        xorps xmm0, dqword[lua64_LCPI333_0]
+        movlps qword[rbx + 8], xmm0
         jmp lua64_LBB333_17
 lua64_LBB333_5:
         mov rdi, r14
@@ -14678,8 +14747,8 @@ lua64_LBB348_1:
         mov r9, qword[rdi + 48]
         cmp dword[r9 + r8 + 8], edx
         jg lua64_LBB348_6
-        cmp edx, dword[r9 + r8 + 12]
-        jge lua64_LBB348_7
+        cmp dword[r9 + r8 + 12], edx
+        jle lua64_LBB348_7
         dec esi
         je lua64_LBB348_5
 lua64_LBB348_7:
@@ -14699,59 +14768,59 @@ findlocal:
         push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 24
         mov r14d, edx
         mov r12, rsi
         mov r15, rdi
         test byte[rsi + 34], 1
+        movsxd rbx, edx
         jne lua64_LBB349_1
-        mov rbx, qword[r12]
-        add rbx, 16
-lua64_LBB349_9:
-        cmp r12, qword[r15 + 32]
-        je lua64_LBB349_10
+        mov r13, qword[r12]
+        add r13, 16
+lua64_LBB349_7:
+        cmp qword[r15 + 32], r12
+        je lua64_LBB349_8
         mov r15, qword[r12 + 24]
-        jmp lua64_LBB349_12
+        jmp lua64_LBB349_10
 lua64_LBB349_1:
         test r14d, r14d
         js lua64_LBB349_2
-        mov qword[rbp - 48], rcx
         mov rax, qword[r12]
-        mov rbx, qword[r12 + 40]
+        mov r13, qword[r12 + 40]
         mov rax, qword[rax]
-        mov r13, qword[rax + 24]
+        mov rax, qword[rax + 24]
+        mov qword[rbp - 48], rax
         mov rdi, r12
+        mov qword[rbp - 56], rcx
         call currentpc
-        mov rdi, r13
+        mov rdi, qword[rbp - 48]
         mov esi, r14d
         mov edx, eax
         call luaF_getlocalname
+        mov rcx, qword[rbp - 56]
         test rax, rax
-        je lua64_LBB349_6
-        mov esi, r14d
-        mov rcx, qword[rbp - 48]
-        jmp lua64_LBB349_15
-lua64_LBB349_10:
+        jne lua64_LBB349_13
+        jmp lua64_LBB349_7
+lua64_LBB349_8:
         add r15, 16
-lua64_LBB349_12:
+lua64_LBB349_10:
         xor eax, eax
         test r14d, r14d
-        jle lua64_LBB349_17
+        jle lua64_LBB349_15
         mov rdx, qword[r15]
-        sub rdx, rbx
+        sub rdx, r13
         sar rdx, 4
-        movsxd rsi, r14d
-        cmp rdx, rsi
-        jl lua64_LBB349_17
-        lea rax, [lua64_L_str_410]
-lua64_LBB349_15:
-        shl rsi, 4
-        lea rdi, [rbx + rsi]
+        cmp rdx, rbx
+        jl lua64_LBB349_15
+        lea rax, [lua64_L_str_406]
+lua64_LBB349_13:
+        shl rbx, 4
+        lea rdi, [rbx + r13]
         add rdi, -16
-lua64_LBB349_16:
+lua64_LBB349_14:
         mov qword[rcx], rdi
-lua64_LBB349_17:
-        add rsp, 8
+lua64_LBB349_15:
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -14776,14 +14845,11 @@ lua64_LBB349_2:
         shl rdx, 4
         add rdi, rdx
         add rdi, rax
-        lea rax, [lua64_L_str_411]
-        jmp lua64_LBB349_16
-lua64_LBB349_6:
-        mov rcx, qword[rbp - 48]
-        jmp lua64_LBB349_9
+        lea rax, [lua64_L_str_407]
+        jmp lua64_LBB349_14
 lua64_LBB349_3:
         xor eax, eax
-        jmp lua64_LBB349_17
+        jmp lua64_LBB349_15
 lua_setlocal:
         push rbp
         mov rbp, rsp
@@ -14817,20 +14883,21 @@ luaG_typeerror:
         push r12
         push rbx
         sub rsp, 24
-        mov rbx, rdx
-        mov r15, rdi
+        mov r14, rdi
         mov rdi, qword[rdi + 32]
+        and qword[rbp - 48], 0
+        mov rbx, rdx
         mov eax, dword[rsi + 8]
         and eax, 15
         lea rcx, [luaT_typenames_]
-        mov r14, qword[rcx + 8*rax + 8]
+        mov r15, qword[rcx + 8*rax + 8]
         test byte[rdi + 34], 1
         jne lua64_LBB351_1
 lua64_LBB351_12:
         lea rsi, [lua64_L_str_64]
-        mov rdi, r15
+        mov rdi, r14
         mov rdx, rbx
-        mov rcx, r14
+        mov rcx, r15
         xor eax, eax
         call luaG_runerror
 lua64_LBB351_1:
@@ -14855,23 +14922,24 @@ lua64_LBB351_6:
 lua64_LBB351_7:
         cmp rdx, rcx
         jae lua64_LBB351_12
+        lea rsi, [rdx + 16]
         cmp rdx, r12
-        lea rdx, [rdx + 16]
+        mov rdx, rsi
         jne lua64_LBB351_7
         mov rax, qword[rax + 24]
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 56], rax
         call currentpc
         sub r12, r13
         shr r12, 4
-        lea rcx, [rbp - 56]
-        mov rdi, qword[rbp - 48]
+        lea rcx, [rbp - 48]
+        mov rdi, qword[rbp - 56]
         mov esi, eax
         mov edx, r12d
         call getobjname
         test rax, rax
         je lua64_LBB351_12
         mov rcx, rax
-        mov r8, qword[rbp - 56]
+        mov r8, qword[rbp - 48]
         jmp lua64_LBB351_11
 lua64_LBB351_5:
         mov rax, qword[rax + 24]
@@ -14881,12 +14949,12 @@ lua64_LBB351_5:
         test rax, rax
         lea r8, [lua64_L_str_2]
         cmovne r8, rcx
-        lea rcx, [lua64_L_str_418]
+        lea rcx, [lua64_L_str_414]
 lua64_LBB351_11:
         lea rsi, [lua64_L_str_63]
-        mov rdi, r15
+        mov rdi, r14
         mov rdx, rbx
-        mov r9, r14
+        mov r9, r15
         xor eax, eax
         call luaG_runerror
 getobjname:
@@ -14942,17 +15010,17 @@ lua64_LBB352_4:
         jg lua64_LBB352_17
         shr ecx, 23
         add edx, ecx
-        cmp r13d, edx
-        cmovbe r15d, eax
+        cmp edx, r13d
+        cmovae r15d, eax
         jmp lua64_LBB352_17
 lua64_LBB352_12:
         add edx, 2
 lua64_LBB352_13:
-        cmp r13d, edx
-        cmovge r15d, eax
+        cmp edx, r13d
+        cmovle r15d, eax
         jmp lua64_LBB352_17
 lua64_LBB352_15:
-        cmp r13d, edx
+        cmp edx, r13d
         cmove r15d, eax
         jmp lua64_LBB352_17
 lua64_LBB352_14:
@@ -14972,7 +15040,7 @@ lua64_LBB352_16:
         bt rbx, rsi
         mov ecx, r15d
         cmovae ecx, eax
-        cmp r13d, edx
+        cmp edx, r13d
         cmove r15d, ecx
 lua64_LBB352_17:
         inc eax
@@ -15029,7 +15097,7 @@ lua64_LBB352_28:
         mov r13, rax
         jmp lua64_LBB352_31
 lua64_LBB352_2:
-        lea rax, [lua64_L_str_419]
+        lea rax, [lua64_L_str_415]
         jmp lua64_LBB352_39
 lua64_LBB352_36:
         inc r15d
@@ -15048,21 +15116,23 @@ lua64_LBB352_34:
         cmovne rax, rcx
         mov rcx, qword[rbp - 48]
         mov qword[rcx], rax
-        lea rax, [lua64_L_str_418]
+        lea rax, [lua64_L_str_414]
         jmp lua64_LBB352_39
 lua64_LBB352_35:
         shr edx, 14
 lua64_LBB352_37:
         mov rax, qword[r14 + 16]
-        shl edx, 4
-        cmp dword[rax + rdx + 8], 68
+        mov ecx, edx
+        shl ecx, 4
+        cmp dword[rax + rcx + 8], 68
         jne lua64_LBB352_19
-        add rax, rdx
-        mov rax, qword[rax]
+        mov ecx, edx
+        shl ecx, 4
+        mov rax, qword[rax + rcx]
         add rax, 24
         mov rcx, qword[rbp - 48]
         mov qword[rcx], rax
-        lea rax, [lua64_L_str_422]
+        lea rax, [lua64_L_str_418]
         jmp lua64_LBB352_39
 lua64_LBB352_19:
         xor eax, eax
@@ -15087,12 +15157,12 @@ lua64_LBB352_31:
         mov rdi, r13
         call strcmp
         test eax, eax
-        lea rcx, [lua64_L_str_420]
-        lea rax, [lua64_L_str_421]
+        lea rcx, [lua64_L_str_416]
+        lea rax, [lua64_L_str_417]
         cmove rax, rcx
         jmp lua64_LBB352_39
 lua64_LBB352_32:
-        lea rax, [lua64_L_str_421]
+        lea rax, [lua64_L_str_417]
 lua64_LBB352_39:
         add rsp, 8
         pop rbx
@@ -15268,7 +15338,7 @@ addinfo:
 lua64_LBB359_3:
         mov word[rbp - 96], 63
 lua64_LBB359_4:
-        lea rsi, [lua64_L_str_423]
+        lea rsi, [lua64_L_str_419]
         lea rdx, [rbp - 96]
         mov rdi, r14
         mov ecx, r15d
@@ -15751,7 +15821,7 @@ lua64_LBB365_26:
         pop rbp
         ret
 lua64_LBB365_37:
-        lea rdx, [lua64_L_str_383]
+        lea rdx, [lua64_L_str_379]
         mov rdi, rbx
         mov rsi, r12
         call luaG_typeerror
@@ -15837,6 +15907,13 @@ lua64_LBB367_8:
         pop r15
         pop rbp
         ret
+        align 16
+lua64_LCPI368_0:
+        dq 0x8000000000000000
+        dq 0x8000000000000000
+        align 8
+lua64_LCPI368_1:
+        dq 0x0000000000000000
 luaV_execute:
         push rbp
         mov rbp, rsp
@@ -15847,35 +15924,34 @@ luaV_execute:
         push rbx
         sub rsp, 56
         mov r12, rdi
-        mov r14, qword[rdi + 32]
-        mov r13d, 4080
-        mov qword[rbp - 88], rdi
+        mov r13, qword[rdi + 32]
+        mov qword[rbp - 80], rdi
 lua64_LBB368_1:
-        mov rax, qword[r14]
-        mov rdi, qword[r14 + 40]
+        mov rax, qword[r13]
+        mov r8, qword[r13 + 40]
         mov rax, qword[rax]
-        mov qword[rbp - 72], rax
+        mov qword[rbp - 64], rax
         mov rax, qword[rax + 24]
         mov rax, qword[rax + 16]
-        mov qword[rbp - 56], rax
-        mov qword[rbp - 48], r14
+        mov qword[rbp - 48], rax
+        mov qword[rbp - 72], r13
 lua64_LBB368_2:
-        mov rax, qword[r14 + 48]
+        mov rax, qword[r13 + 48]
         lea rcx, [rax + 4]
-        mov qword[r14 + 48], rcx
-        mov r15d, dword[rax]
-        movzx r14d, byte[r12 + 72]
-        test r14b, 12
+        mov qword[r13 + 48], rcx
+        mov r14d, dword[rax]
+        movzx r15d, byte[r12 + 72]
+        test r15b, 12
         je lua64_LBB368_21
         dec dword[r12 + 80]
         je lua64_LBB368_6
-        test r14b, 4
+        test r15b, 4
         je lua64_LBB368_21
         mov rbx, qword[r12 + 32]
         jmp lua64_LBB368_8
 lua64_LBB368_6:
         mov rbx, qword[r12 + 32]
-        test r14b, 8
+        test r15b, 8
         je lua64_LBB368_8
         mov eax, dword[r12 + 76]
         mov dword[r12 + 80], eax
@@ -15886,8 +15962,7 @@ lua64_LBB368_6:
         pop rdx
         call luaD_hook
 lua64_LBB368_8:
-        test r14b, 4
-        mov r14, qword[rbp - 48]
+        test r15b, 4
         je lua64_LBB368_19
         mov rax, qword[rbx]
         mov rsi, qword[rbx + 48]
@@ -15935,45 +16010,45 @@ lua64_LBB368_19:
         mov rax, qword[rbx + 48]
         mov qword[r12 + 40], rax
         cmp byte[r12 + 10], 1
-        je lua64_LBB368_249
-        mov rdi, qword[r14 + 40]
+        je lua64_LBB368_248
+        mov r8, qword[r13 + 40]
 lua64_LBB368_21:
-        mov eax, r15d
+        mov eax, r14d
         shr eax, 6
-        movzx r14d, al
-        mov ebx, r14d
-        shl ebx, 4
-        add rbx, rdi
-        mov eax, r15d
+        movzx ebx, al
+        mov r15d, ebx
+        shl r15d, 4
+        add r15, r8
+        mov eax, r14d
         and eax, 63
-        je lua64_LBB368_148
+        je lua64_LBB368_153
         cmp eax, 1
         je lua64_LBB368_67
         cmp eax, 2
-        je lua64_LBB368_108
+        je lua64_LBB368_113
         cmp eax, 3
         je lua64_LBB368_60
         cmp eax, 4
         je lua64_LBB368_68
         cmp eax, 5
-        je lua64_LBB368_164
+        je lua64_LBB368_169
         cmp eax, 6
-        je lua64_LBB368_107
+        je lua64_LBB368_112
         cmp eax, 7
-        je lua64_LBB368_127
+        je lua64_LBB368_141
         cmp eax, 8
-        je lua64_LBB368_110
+        je lua64_LBB368_117
         cmp eax, 9
-        mov qword[rbp - 64], rdi
-        je lua64_LBB368_160
+        mov qword[rbp - 56], r8
+        je lua64_LBB368_165
         cmp eax, 10
-        je lua64_LBB368_158
+        je lua64_LBB368_163
         cmp eax, 11
         je lua64_LBB368_88
         cmp eax, 12
-        je lua64_LBB368_152
+        je lua64_LBB368_157
         cmp eax, 13
-        je lua64_LBB368_117
+        je lua64_LBB368_125
         cmp eax, 14
         je lua64_LBB368_79
         cmp eax, 15
@@ -15981,895 +16056,936 @@ lua64_LBB368_21:
         cmp eax, 16
         je lua64_LBB368_61
         cmp eax, 17
-        je lua64_LBB368_154
+        je lua64_LBB368_159
         cmp eax, 18
         je lua64_LBB368_82
         cmp eax, 19
-        je lua64_LBB368_125
+        je lua64_LBB368_139
         cmp eax, 20
         je lua64_LBB368_64
         cmp eax, 21
-        je lua64_LBB368_93
+        je lua64_LBB368_92
         cmp eax, 22
-        je lua64_LBB368_149
+        je lua64_LBB368_154
         cmp eax, 23
-        je lua64_LBB368_137
+        je lua64_LBB368_148
         cmp eax, 24
-        je lua64_LBB368_140
+        je lua64_LBB368_151
         cmp eax, 25
         je lua64_LBB368_70
         cmp eax, 26
-        je lua64_LBB368_121
+        je lua64_LBB368_129
         cmp eax, 27
-        je lua64_LBB368_133
+        je lua64_LBB368_144
         cmp eax, 28
         je lua64_LBB368_71
         cmp eax, 29
         je lua64_LBB368_75
         cmp eax, 30
-        je lua64_LBB368_122
+        je lua64_LBB368_136
         cmp eax, 32
-        je lua64_LBB368_94
+        je lua64_LBB368_93
         cmp eax, 33
-        je lua64_LBB368_111
+        je lua64_LBB368_118
         cmp eax, 34
-        je lua64_LBB368_109
+        je lua64_LBB368_114
         cmp eax, 35
-        je lua64_LBB368_128
+        je lua64_LBB368_115
         cmp eax, 36
-        je lua64_LBB368_131
+        je lua64_LBB368_142
         cmp eax, 37
-        je lua64_LBB368_96
+        je lua64_LBB368_95
         cmp eax, 38
-        je lua64_LBB368_103
+        je lua64_LBB368_108
         cmp eax, 31
-        mov r14, qword[rbp - 48]
         jne lua64_LBB368_2
-        jmp lua64_LBB368_234
+        jmp lua64_LBB368_233
 lua64_LBB368_60:
-        mov eax, r15d
+        mov eax, r14d
         shr eax, 23
-        mov dword[rbx], eax
-        mov dword[rbx + 8], 1
-        test r15d, 8372224
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_2
-        jmp lua64_LBB368_227
+        mov dword[r15], eax
+        shl ebx, 4
+        mov dword[r8 + rbx + 8], 1
+        test r14d, 8372224
+        jne lua64_LBB368_224
+        jmp lua64_LBB368_2
 lua64_LBB368_61:
-        mov edx, r15d
+        mov edx, r14d
         shr edx, 19
         mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        and eax, 4080
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
         and edx, -16
-        add rdx, rdi
-        test r15d, r15d
+        add rdx, r8
+        test r14d, r14d
         cmovs rdx, rax
-        bt r15d, 22
-        mov rax, rcx
-        cmovae rax, rdi
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rax
+        mov eax, r14d
+        shr eax, 14
+        bt r14d, 22
+        movzx eax, al
+        cmovae rsi, r8
+        mov ecx, eax
+        shl ecx, 4
+        add rcx, rsi
         cmp dword[rdx + 8], 3
-        jne lua64_LBB368_167
-        cmp dword[r15 + 8], 3
-        jne lua64_LBB368_167
+        jne lua64_LBB368_171
+        shl eax, 4
+        cmp dword[rsi + rax + 8], 3
+        jne lua64_LBB368_171
         movsd xmm0, qword[rdx]
-        divsd xmm0, qword[r15]
-        jmp lua64_LBB368_120
+        divsd xmm0, qword[rcx]
+        jmp lua64_LBB368_128
 lua64_LBB368_64:
-        shr r15d, 19
-        and r15d, -16
-        mov ecx, dword[rdi + r15 + 8]
-        push 1
-        pop rax
-        test ecx, ecx
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_229
-        cmp ecx, 1
-        jne lua64_LBB368_228
-        add r15, rdi
-        xor eax, eax
-        cmp dword[r15], 0
-        sete al
-        jmp lua64_LBB368_229
-lua64_LBB368_67:
-        shr r15d, 10
-        and r15d, -16
-        mov rcx, qword[rbp - 56]
-        mov rax, qword[rcx + r15]
-        mov qword[rbx], rax
-        mov eax, dword[rcx + r15 + 8]
-        jmp lua64_LBB368_165
-lua64_LBB368_68:
-        shr r15d, 19
-        and r15d, -16
-        add r15, 16
+        shr r14d, 23
+        mov eax, r14d
+        shl eax, 4
+        mov eax, dword[r8 + rax + 8]
+        test eax, eax
+        je lua64_LBB368_225
+        cmp eax, 1
+        jne lua64_LBB368_226
         shl r14d, 4
-        lea rax, [rdi + r14]
+        cmp dword[r8 + r14], 0
+        sete al
+        jmp lua64_LBB368_227
+lua64_LBB368_67:
+        shr r14d, 10
+        and r14d, -16
+        mov rcx, qword[rbp - 48]
+        mov rax, qword[rcx + r14]
+        mov qword[r15], rax
+        mov eax, dword[rcx + r14 + 8]
+        jmp lua64_LBB368_170
+lua64_LBB368_68:
+        shr r14d, 19
+        and r14d, -16
+        add r14, 16
+        shl ebx, 4
+        lea rax, [r8 + rbx]
         add rax, 8
         xor ecx, ecx
 lua64_LBB368_69:
         and dword[rax + rcx], 0
         add rcx, 16
-        cmp r15d, ecx
+        cmp r14d, ecx
         jne lua64_LBB368_69
-        jmp lua64_LBB368_166
+        jmp lua64_LBB368_2
 lua64_LBB368_70:
-        mov esi, r15d
+        mov esi, r14d
         shr esi, 19
         mov eax, esi
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        mov ecx, 4080
+        and eax, ecx
+        mov rdx, qword[rbp - 48]
+        add rax, rdx
         and esi, -16
-        add rsi, rdi
-        test r15d, r15d
+        add rsi, r8
+        test r14d, r14d
         cmovs rsi, rax
-        bt r15d, 22
-        cmovb rdi, rcx
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rdi
+        bt r14d, 22
+        cmovb r8, rdx
+        shr r14d, 10
+        and r14d, ecx
+        add r14, r8
         mov rdi, r12
-        mov rdx, r15
+        mov rdx, r14
         call luaV_lessthan
-        jmp lua64_LBB368_142
+        jmp lua64_LBB368_130
 lua64_LBB368_71:
-        mov ecx, r15d
+        mov ecx, r14d
         shr ecx, 19
         and ecx, -16
-        lea rax, [rdi + rcx]
-        mov ecx, dword[rdi + rcx + 8]
-        test r15d, 8372224
-        je lua64_LBB368_205
+        lea rax, [r8 + rcx]
+        mov ecx, dword[r8 + rcx + 8]
+        test r14d, 8372224
+        je lua64_LBB368_212
         test ecx, ecx
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_208
+        je lua64_LBB368_215
         cmp ecx, 1
-        jne lua64_LBB368_209
+        jne lua64_LBB368_216
         cmp dword[rax], 0
         push 1
         pop rcx
-        je lua64_LBB368_208
-        jmp lua64_LBB368_209
+        jne lua64_LBB368_216
+        jmp lua64_LBB368_215
 lua64_LBB368_75:
-        cmp r15d, 8388608
-        mov r14, qword[rbp - 48]
+        cmp r14d, 8388608
         jb lua64_LBB368_77
-        mov eax, r15d
+        mov eax, r14d
         shr eax, 19
         and eax, -16
-        add rax, rbx
+        add rax, r15
         mov qword[r12 + 16], rax
 lua64_LBB368_77:
-        shr r15d, 14
-        and r15d, 511
-        lea edx, [r15 - 1]
+        shr r14d, 14
+        and r14d, 511
+        lea edx, [r14 - 1]
         mov rdi, r12
-        mov rsi, rbx
+        mov rsi, r15
         call luaD_precall
         test eax, eax
-        je lua64_LBB368_241
-        test r15d, r15d
-        je lua64_LBB368_188
-        jmp lua64_LBB368_233
+        je lua64_LBB368_240
+        test r14d, r14d
+        jne lua64_LBB368_231
+        jmp lua64_LBB368_232
 lua64_LBB368_79:
-        mov edx, r15d
+        mov edx, r14d
         shr edx, 19
         mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        and eax, 4080
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
         and edx, -16
-        add rdx, rdi
-        test r15d, r15d
+        add rdx, r8
+        test r14d, r14d
         cmovs rdx, rax
-        bt r15d, 22
-        mov rax, rcx
-        cmovae rax, rdi
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rax
+        mov eax, r14d
+        shr eax, 14
+        bt r14d, 22
+        movzx eax, al
+        cmovae rsi, r8
+        mov ecx, eax
+        shl ecx, 4
+        add rcx, rsi
         cmp dword[rdx + 8], 3
-        jne lua64_LBB368_168
-        cmp dword[r15 + 8], 3
-        jne lua64_LBB368_168
+        jne lua64_LBB368_172
+        shl eax, 4
+        cmp dword[rsi + rax + 8], 3
+        jne lua64_LBB368_172
         movsd xmm0, qword[rdx]
-        subsd xmm0, qword[r15]
-        jmp lua64_LBB368_120
+        subsd xmm0, qword[rcx]
+        jmp lua64_LBB368_128
 lua64_LBB368_82:
-        mov edx, r15d
+        mov edx, r14d
         shr edx, 19
         mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        and eax, 4080
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
         and edx, -16
-        add rdx, rdi
-        test r15d, r15d
+        add rdx, r8
+        test r14d, r14d
         cmovs rdx, rax
-        bt r15d, 22
-        mov rax, rcx
-        cmovae rax, rdi
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rax
+        mov eax, r14d
+        shr eax, 14
+        bt r14d, 22
+        movzx eax, al
+        cmovae rsi, r8
+        mov ecx, eax
+        shl ecx, 4
+        add rcx, rsi
         cmp dword[rdx + 8], 3
-        jne lua64_LBB368_169
-        cmp dword[r15 + 8], 3
-        jne lua64_LBB368_169
+        jne lua64_LBB368_173
+        shl eax, 4
+        cmp dword[rsi + rax + 8], 3
+        jne lua64_LBB368_173
         movsd xmm0, qword[rdx]
-        movsd xmm1, qword[r15]
+        movsd xmm1, qword[rcx]
         call pow
-        mov rdi, qword[rbp - 64]
-        jmp lua64_LBB368_120
+        mov r8, qword[rbp - 56]
+        jmp lua64_LBB368_128
 lua64_LBB368_85:
-        mov edx, r15d
+        mov edx, r14d
         shr edx, 19
         mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        and eax, 4080
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
         and edx, -16
-        add rdx, rdi
-        test r15d, r15d
+        add rdx, r8
+        test r14d, r14d
         cmovs rdx, rax
-        bt r15d, 22
-        mov rax, rcx
-        cmovae rax, rdi
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rax
+        mov eax, r14d
+        shr eax, 14
+        bt r14d, 22
+        movzx eax, al
+        cmovae rsi, r8
+        mov ecx, eax
+        shl ecx, 4
+        add rcx, rsi
         cmp dword[rdx + 8], 3
-        jne lua64_LBB368_170
-        cmp dword[r15 + 8], 3
-        jne lua64_LBB368_170
+        jne lua64_LBB368_174
+        shl eax, 4
+        cmp dword[rsi + rax + 8], 3
+        jne lua64_LBB368_174
         movsd xmm0, qword[rdx]
-        mulsd xmm0, qword[r15]
-        jmp lua64_LBB368_120
+        mulsd xmm0, qword[rcx]
+        jmp lua64_LBB368_128
 lua64_LBB368_88:
-        mov r14d, r15d
-        shr r14d, 14
+        mov r13d, r14d
+        shr r13d, 14
+        and r13d, 511
         mov rdi, r12
         call luaH_new
-        mov r13, r12
-        mov r12, rax
-        cmp r15d, 8388608
-        setae al
-        and r14d, 511
-        mov qword[rbx], r12
-        mov dword[rbx + 8], 69
-        setne cl
-        or cl, al
-        cmp cl, 1
-        jne lua64_LBB368_90
-        shr r15d, 23
-        mov edi, r15d
-        call luaO_fb2int
-        mov r15d, eax
+        mov qword[r15], rax
+        shl ebx, 4
+        mov rcx, qword[rbp - 56]
+        mov dword[rcx + rbx + 8], 69
+        cmp r14d, 8388607
+        ja lua64_LBB368_90
+        test r13d, r13d
+        je lua64_LBB368_91
+lua64_LBB368_90:
+        shr r14d, 23
         mov edi, r14d
+        mov r14, rax
         call luaO_fb2int
-        mov rdi, r13
-        mov rsi, r12
-        mov edx, r15d
+        mov ebx, eax
+        mov edi, r13d
+        call luaO_fb2int
+        mov rdi, r12
+        mov rsi, r14
+        mov edx, ebx
         mov ecx, eax
         call luaH_resize
-lua64_LBB368_90:
-        mov rax, qword[r13 + 24]
+lua64_LBB368_91:
+        mov rax, qword[r12 + 24]
         cmp qword[rax + 24], 0
-        mov r12, r13
-        mov r14, qword[rbp - 48]
-        jle lua64_LBB368_92
-        add rbx, 16
-        mov qword[r12 + 16], rbx
-        mov rdi, r12
-        call luaC_step
-        mov rax, qword[r14 + 8]
-        mov qword[r12 + 16], rax
+        mov r13, qword[rbp - 72]
+        jg lua64_LBB368_230
+        jmp lua64_LBB368_232
 lua64_LBB368_92:
-        mov rdi, qword[r14 + 40]
-        mov r13d, 4080
-        jmp lua64_LBB368_2
-lua64_LBB368_93:
-        shr r15d, 19
-        and r15d, -16
-        add rdi, r15
-        mov rdx, rdi
+        shr r14d, 19
+        and r14d, -16
+        add r8, r14
         mov rdi, r12
-        mov rsi, rbx
+        mov rsi, r15
+        mov rdx, r8
         call luaV_objlen
-        jmp lua64_LBB368_187
-lua64_LBB368_94:
-        movsd xmm1, qword[rbx + 16]
-        movsd xmm2, qword[rbx + 32]
-        movsd xmm0, qword[rbx]
+        jmp lua64_LBB368_232
+lua64_LBB368_93:
+        movsd xmm1, qword[r15 + 16]
+        movsd xmm2, qword[r15 + 32]
+        movsd xmm0, qword[r15]
         addsd xmm0, xmm2
-        xorpd xmm3, xmm3
-        ucomisd xmm2, xmm3
-        jbe lua64_LBB368_173
+        ucomisd xmm2, qword[lua64_LCPI368_1]
+        jbe lua64_LBB368_180
         ucomisd xmm1, xmm0
-        jmp lua64_LBB368_174
-lua64_LBB368_96:
-        mov rax, qword[rbp - 72]
+        jb lua64_LBB368_2
+        jmp lua64_LBB368_181
+lua64_LBB368_95:
+        mov rax, qword[rbp - 64]
         mov rax, qword[rax + 24]
         mov rax, qword[rax + 32]
-        shr r15d, 14
-        mov rsi, qword[rax + 8*r15]
+        shr r14d, 14
+        mov rsi, qword[rax + 8*r14]
         mov r13, qword[rsi + 56]
         mov rax, qword[rsi + 64]
-        mov r14d, dword[rsi + 80]
-        test rax, rax
-        je lua64_LBB368_214
-        test r14d, r14d
+        mov r12d, dword[rsi + 80]
+        test r12d, r12d
         mov ecx, 0
-        cmovle r14d, ecx
-        lea rcx, [8*r14]
+        cmovle r12d, ecx
+        test rax, rax
+        je lua64_LBB368_102
+        lea rcx, [8*r12]
         xor edx, edx
-lua64_LBB368_98:
+lua64_LBB368_97:
         cmp rcx, rdx
-        je lua64_LBB368_230
+        je lua64_LBB368_228
         cmp byte[r13 + 2*rdx + 8], 0
-        movzx r8d, byte[r13 + 2*rdx + 9]
-        je lua64_LBB368_101
-        shl r8d, 4
-        add r8, qword[rbp - 64]
-        jmp lua64_LBB368_102
+        movzx r9d, byte[r13 + 2*rdx + 9]
+        je lua64_LBB368_100
+        shl r9d, 4
+        add r9, r8
+        jmp lua64_LBB368_101
+lua64_LBB368_100:
+        mov rdi, qword[rbp - 64]
+        mov rdi, qword[rdi + 8*r9 + 32]
+        mov r9, qword[rdi + 16]
 lua64_LBB368_101:
-        mov rdi, qword[rbp - 72]
-        mov rdi, qword[rdi + 8*r8 + 32]
-        mov r8, qword[rdi + 16]
-lua64_LBB368_102:
         mov rdi, qword[rax + rdx + 32]
         add rdx, 8
-        cmp qword[rdi + 16], r8
-        je lua64_LBB368_98
-        jmp lua64_LBB368_215
+        cmp qword[rdi + 16], r9
+        je lua64_LBB368_97
+lua64_LBB368_102:
+        mov rdi, qword[rbp - 80]
+        mov qword[rbp - 88], rsi
+        call luaF_newLclosure
+        mov rcx, qword[rbp - 56]
+        mov r14, rax
+        mov qword[r15], rax
+        shl ebx, 4
+        mov dword[rcx + rbx + 8], 70
+        shl r12, 3
+        xor ebx, ebx
 lua64_LBB368_103:
-        mov rax, rdi
-        mov rcx, qword[rbp - 48]
-        sub rax, qword[rcx]
+        cmp r12, rbx
+        je lua64_LBB368_177
+        cmp byte[r13 + 2*rbx + 8], 0
+        movzx esi, byte[r13 + 2*rbx + 9]
+        je lua64_LBB368_106
+        shl esi, 4
+        add rsi, rcx
+        mov rdi, qword[rbp - 80]
+        call luaF_findupval
+        mov rcx, qword[rbp - 56]
+        jmp lua64_LBB368_107
+lua64_LBB368_106:
+        mov rax, qword[rbp - 64]
+        mov rax, qword[rax + 8*rsi + 32]
+lua64_LBB368_107:
+        mov qword[r14 + rbx + 32], rax
+        add rbx, 8
+        jmp lua64_LBB368_103
+lua64_LBB368_108:
+        mov rax, r8
+        sub rax, qword[r13]
         shr rax, 4
-        mov rcx, qword[rbp - 72]
+        mov rcx, qword[rbp - 64]
         mov rcx, qword[rcx + 24]
         movzx r13d, byte[rcx + 120]
         not r13d
         add r13d, eax
-        cmp r15d, 8388608
-        jae lua64_LBB368_176
+        cmp r14d, 8388608
+        jae lua64_LBB368_182
         mov rax, qword[r12 + 48]
         sub rax, qword[r12 + 16]
         sar rax, 4
-        mov rbx, r12
+        mov r14, r12
         movsxd r12, r13d
         cmp rax, r12
-        jg lua64_LBB368_106
-        mov rdi, rbx
+        jg lua64_LBB368_111
+        mov rdi, r14
         mov esi, r13d
         call luaD_growstack
-lua64_LBB368_106:
-        mov rax, qword[rbp - 48]
-        mov rdi, qword[rax + 40]
-        shl r14d, 4
-        add r14, rdi
+lua64_LBB368_111:
+        mov rax, qword[rbp - 72]
+        mov r8, qword[rax + 40]
+        shl ebx, 4
+        add rbx, r8
         mov rax, r12
         shl rax, 4
-        add rax, r14
-        mov qword[rbx + 16], rax
-        mov rbx, r14
-        jmp lua64_LBB368_177
-lua64_LBB368_107:
-        mov eax, r15d
+        add rax, rbx
+        mov qword[r14 + 16], rax
+        mov r15, rbx
+        jmp lua64_LBB368_183
+lua64_LBB368_112:
+        mov eax, r14d
         shr eax, 23
-        mov rcx, qword[rbp - 72]
+        mov rcx, qword[rbp - 64]
         mov rax, qword[rcx + 8*rax + 32]
-        bt r15d, 22
-        cmovb rdi, qword[rbp - 56]
+        bt r14d, 22
+        cmovb r8, qword[rbp - 48]
         mov rsi, qword[rax + 16]
-        jmp lua64_LBB368_153
-lua64_LBB368_108:
-        mov r14, qword[rbp - 48]
-        mov rax, qword[r14 + 48]
+        jmp lua64_LBB368_158
+lua64_LBB368_113:
+        mov rax, qword[r13 + 48]
         lea rcx, [rax + 4]
-        mov qword[r14 + 48], rcx
+        mov qword[r13 + 48], rcx
         mov eax, dword[rax]
         shr eax, 2
         and eax, -16
-        mov rdx, qword[rbp - 56]
+        mov rdx, qword[rbp - 48]
         mov rcx, qword[rdx + rax]
-        mov qword[rbx], rcx
+        mov qword[r15], rcx
         mov eax, dword[rdx + rax + 8]
-        mov dword[rbx + 8], eax
-        jmp lua64_LBB368_2
-lua64_LBB368_109:
-        lea rsi, [rbx + 48]
-        mov rax, qword[rbx + 32]
-        mov qword[rbx + 80], rax
-        mov eax, dword[rbx + 40]
-        mov dword[rbx + 88], eax
-        mov rax, qword[rbx + 16]
-        mov qword[rbx + 64], rax
-        mov eax, dword[rbx + 24]
-        mov dword[rbx + 72], eax
-        mov rax, qword[rbx]
-        mov qword[rbx + 48], rax
-        mov eax, dword[rbx + 8]
-        mov dword[rbx + 56], eax
-        add rbx, 96
-        mov qword[r12 + 16], rbx
-        shr r15d, 14
-        and r15d, 511
+        jmp lua64_LBB368_170
+lua64_LBB368_114:
+        lea rsi, [r15 + 48]
+        mov rax, qword[r15 + 32]
+        mov qword[r15 + 80], rax
+        mov eax, dword[r15 + 40]
+        mov dword[r15 + 88], eax
+        mov rax, qword[r15]
+        mov rcx, qword[r15 + 16]
+        mov qword[r15 + 64], rcx
+        mov ecx, dword[r15 + 24]
+        mov dword[r15 + 72], ecx
+        mov qword[r15 + 48], rax
+        shl ebx, 4
+        mov eax, dword[r8 + rbx + 8]
+        mov dword[r15 + 56], eax
+        add r15, 96
+        mov qword[r12 + 16], r15
+        shr r14d, 14
+        and r14d, 511
         mov rdi, r12
-        mov edx, r15d
+        mov edx, r14d
         push 1
         pop rcx
         call luaD_call
-        mov r14, qword[rbp - 48]
-        mov rax, qword[r14 + 8]
-        mov rdi, qword[r14 + 40]
+        mov rax, qword[r13 + 8]
+        mov r8, qword[r13 + 40]
         mov qword[r12 + 16], rax
-        mov rax, qword[r14 + 48]
+        mov rax, qword[r13 + 48]
         lea rcx, [rax + 4]
-        mov qword[r14 + 48], rcx
-        mov r15d, dword[rax]
-        mov ebx, r15d
-        shr ebx, 2
-        and ebx, 4080
-        add rbx, rdi
-        jmp lua64_LBB368_129
-lua64_LBB368_110:
-        mov edx, r15d
-        shr edx, 19
-        mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
-        and edx, -16
-        add rdx, rdi
-        test r15d, r15d
-        cmovs rdx, rax
-        mov rax, qword[rbp - 72]
-        mov rax, qword[rax + 8*r14 + 32]
-        bt r15d, 22
-        cmovb rdi, rcx
-        mov rsi, qword[rax + 16]
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rdi
-        mov rdi, r12
-        jmp lua64_LBB368_159
-lua64_LBB368_111:
-        cmp dword[rbx + 8], 3
-        je lua64_LBB368_113
-        mov rdi, rbx
-        mov rsi, rbx
-        call luaV_tonumber
-        mov rdi, qword[rbp - 64]
-        test rax, rax
-        je lua64_LBB368_252
-lua64_LBB368_113:
-        cmp dword[rbx + 24], 3
-        je lua64_LBB368_115
-        lea rdi, [rbx + 16]
-        mov rsi, rdi
-        call luaV_tonumber
-        mov rdi, qword[rbp - 64]
-        test rax, rax
-        je lua64_LBB368_250
+        mov qword[r13 + 48], rcx
+        mov r14d, dword[rax]
+        mov r15d, r14d
+        shr r15d, 2
+        and r15d, 4080
+        add r15, r8
 lua64_LBB368_115:
-        lea rax, [rbx + 32]
-        cmp dword[rbx + 40], 3
-        jne lua64_LBB368_202
-        mov r14, qword[rbp - 48]
-        jmp lua64_LBB368_203
-lua64_LBB368_117:
-        mov edx, r15d
-        shr edx, 19
-        mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
-        and edx, -16
-        add rdx, rdi
-        test r15d, r15d
-        cmovs rdx, rax
-        bt r15d, 22
-        mov rax, rcx
-        cmovae rax, rdi
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rax
-        cmp dword[rdx + 8], 3
-        jne lua64_LBB368_171
-        cmp dword[r15 + 8], 3
-        jne lua64_LBB368_171
-        movsd xmm0, qword[rdx]
-        addsd xmm0, qword[r15]
-lua64_LBB368_120:
-        movsd qword[rbx], xmm0
-        jmp lua64_LBB368_157
-lua64_LBB368_121:
-        mov esi, r15d
-        shr esi, 19
-        mov eax, esi
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
-        and esi, -16
-        add rsi, rdi
-        test r15d, r15d
-        cmovs rsi, rax
-        bt r15d, 22
-        cmovb rdi, rcx
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rdi
-        mov rdi, r12
-        mov rdx, r15
-        call luaV_lessequal
-        jmp lua64_LBB368_142
-lua64_LBB368_122:
-        cmp r15d, 8388608
-        jb lua64_LBB368_124
-        shr r15d, 19
-        and r15d, -16
-        add r15, rbx
-        mov qword[r12 + 16], r15
-lua64_LBB368_124:
-        mov rdi, r12
-        mov rsi, rbx
-        push -1
-        pop rdx
-        call luaD_precall
-        test eax, eax
-        mov r14, qword[rbp - 48]
-        jne lua64_LBB368_188
-        jmp lua64_LBB368_242
-lua64_LBB368_125:
-        shr r15d, 19
-        and r15d, -16
-        lea rcx, [rdi + r15]
-        cmp dword[rdi + r15 + 8], 3
-        jne lua64_LBB368_184
-        mov rax, qword[rcx]
-        mov rcx, -9223372036854775808
-        xor rax, rcx
-        mov qword[rbx], rax
-        jmp lua64_LBB368_157
-lua64_LBB368_127:
-        mov esi, r15d
-        shr esi, 19
-        and esi, -16
-        add rsi, rdi
-        bt r15d, 22
-        cmovb rdi, qword[rbp - 56]
-        jmp lua64_LBB368_153
-lua64_LBB368_128:
-        mov r14, qword[rbp - 48]
-lua64_LBB368_129:
-        mov eax, dword[rbx + 24]
+        mov eax, dword[r15 + 24]
         test eax, eax
         je lua64_LBB368_2
-        mov rcx, qword[rbx + 16]
-        mov qword[rbx], rcx
-        mov dword[rbx + 8], eax
-        jmp lua64_LBB368_204
-lua64_LBB368_131:
-        cmp r15d, 8388607
-        ja lua64_LBB368_189
-        mov r13, qword[r12 + 16]
-        sub r13, rbx
-        shr r13, 4
-        dec r13d
-        jmp lua64_LBB368_190
-lua64_LBB368_133:
-        mov eax, dword[rbx + 8]
-        test r15d, 8372224
-        je lua64_LBB368_224
-        test eax, eax
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_227
-        cmp eax, 1
-        jne lua64_LBB368_210
-        cmp dword[rbx], 0
-        jne lua64_LBB368_210
-        jmp lua64_LBB368_227
-lua64_LBB368_137:
+        mov rcx, qword[r15 + 16]
+        mov qword[r15], rcx
+        mov dword[r15 + 8], eax
+        jmp lua64_LBB368_150
+lua64_LBB368_117:
+        mov edx, r14d
+        shr edx, 19
+        mov eax, edx
+        mov ecx, 4080
+        and eax, ecx
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
+        and edx, -16
+        add rdx, r8
         test r14d, r14d
-        mov rbx, qword[rbp - 48]
-        je lua64_LBB368_139
-        mov rax, qword[rbx + 40]
-        shl r14d, 4
-        lea rsi, [rax + r14]
-        add rsi, -16
+        cmovs rdx, rax
+        mov rax, qword[rbp - 64]
+        mov rax, qword[rax + 8*rbx + 32]
+        bt r14d, 22
+        cmovb r8, rsi
+        mov rsi, qword[rax + 16]
+        shr r14d, 10
+        and r14d, ecx
+        add r14, r8
         mov rdi, r12
-        call luaF_close
-        mov rdi, qword[rbp - 64]
-lua64_LBB368_139:
-        mov rax, qword[rbx + 48]
-        shr r15d, 14
-        lea rax, [rax + 4*r15]
-        add rax, -524284
-        mov qword[rbx + 48], rax
-        mov r14, rbx
-        jmp lua64_LBB368_2
-lua64_LBB368_140:
-        mov esi, r15d
+        jmp lua64_LBB368_164
+lua64_LBB368_118:
+        shl ebx, 4
+        cmp dword[r8 + rbx + 8], 3
+        je lua64_LBB368_120
+        mov rdi, r15
+        mov rsi, r15
+        call luaV_tonumber
+        mov r8, qword[rbp - 56]
+        test rax, rax
+        je lua64_LBB368_251
+lua64_LBB368_120:
+        cmp dword[r15 + 24], 3
+        je lua64_LBB368_122
+        lea rdi, [r15 + 16]
+        mov rsi, rdi
+        call luaV_tonumber
+        mov r8, qword[rbp - 56]
+        test rax, rax
+        je lua64_LBB368_249
+lua64_LBB368_122:
+        lea rax, [r15 + 32]
+        cmp dword[r15 + 40], 3
+        je lua64_LBB368_124
+        mov rdi, rax
+        mov rsi, rax
+        call luaV_tonumber
+        mov r8, qword[rbp - 56]
+        test rax, rax
+        je lua64_LBB368_250
+lua64_LBB368_124:
+        lea rcx, [r8 + rbx]
+        add rcx, 8
+        movsd xmm0, qword[r15]
+        subsd xmm0, qword[rax]
+        movsd qword[r15], xmm0
+        mov dword[rcx], 3
+        jmp lua64_LBB368_150
+lua64_LBB368_125:
+        mov edx, r14d
+        shr edx, 19
+        mov eax, edx
+        and eax, 4080
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
+        and edx, -16
+        add rdx, r8
+        test r14d, r14d
+        cmovs rdx, rax
+        mov eax, r14d
+        shr eax, 14
+        bt r14d, 22
+        movzx eax, al
+        cmovae rsi, r8
+        mov ecx, eax
+        shl ecx, 4
+        add rcx, rsi
+        cmp dword[rdx + 8], 3
+        jne lua64_LBB368_175
+        shl eax, 4
+        cmp dword[rsi + rax + 8], 3
+        jne lua64_LBB368_175
+        movsd xmm0, qword[rdx]
+        addsd xmm0, qword[rcx]
+lua64_LBB368_128:
+        movsd qword[r15], xmm0
+        jmp lua64_LBB368_162
+lua64_LBB368_129:
+        mov esi, r14d
         shr esi, 19
         mov eax, esi
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        mov ecx, 4080
+        and eax, ecx
+        mov rdx, qword[rbp - 48]
+        add rax, rdx
         and esi, -16
-        add rsi, rdi
-        test r15d, r15d
+        add rsi, r8
+        test r14d, r14d
         cmovs rsi, rax
-        bt r15d, 22
-        cmovb rdi, rcx
-        shr r15d, 10
-        and r15d, r13d
-        mov ecx, dword[rsi + 8]
-        xor eax, eax
-        cmp ecx, dword[rdi + r15 + 8]
-        jne lua64_LBB368_142
-        add rdi, r15
-        mov rdx, rdi
+        bt r14d, 22
+        cmovb r8, rdx
+        shr r14d, 10
+        and r14d, ecx
+        add r14, r8
         mov rdi, r12
-        call luaV_equalobj_
-lua64_LBB368_142:
-        mov rcx, qword[rbp - 48]
-        mov rcx, qword[rcx + 48]
-        cmp eax, r14d
-        jne lua64_LBB368_146
+        mov rdx, r14
+        call luaV_lessequal
+lua64_LBB368_130:
+        mov rcx, qword[r13 + 48]
+        cmp eax, ebx
+        jne lua64_LBB368_134
         mov ebx, dword[rcx]
         mov eax, ebx
         shr eax, 6
         movzx eax, al
         test eax, eax
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_145
-        mov rcx, qword[r14 + 40]
+        je lua64_LBB368_133
+        mov rcx, qword[r13 + 40]
         shl eax, 4
         lea rsi, [rcx + rax]
         add rsi, -16
         mov rdi, r12
         call luaF_close
-        mov rcx, qword[r14 + 48]
-lua64_LBB368_145:
+        mov rcx, qword[r13 + 48]
+lua64_LBB368_133:
         shr ebx, 14
         lea rcx, [rcx + 4*rbx]
         add rcx, -524280
-        jmp lua64_LBB368_147
-lua64_LBB368_146:
+        jmp lua64_LBB368_135
+lua64_LBB368_134:
         add rcx, 4
-        mov r14, qword[rbp - 48]
-lua64_LBB368_147:
-        mov qword[r14 + 48], rcx
-        jmp lua64_LBB368_188
-lua64_LBB368_148:
-        shr r15d, 19
-        and r15d, -16
-        mov rax, qword[rdi + r15]
-        mov qword[rbx], rax
-        mov eax, dword[rdi + r15 + 8]
-        jmp lua64_LBB368_165
-lua64_LBB368_149:
-        mov ebx, r15d
-        shr ebx, 23
-        shr r15d, 14
-        and r15d, 511
-        mov eax, r15d
-        shl eax, 4
-        add rax, rdi
-        add rax, 16
-        mov qword[r12 + 16], rax
-        sub r15d, ebx
-        inc r15d
+lua64_LBB368_135:
+        mov qword[r13 + 48], rcx
+        jmp lua64_LBB368_232
+lua64_LBB368_136:
+        cmp r14d, 8388608
+        jb lua64_LBB368_138
+        shr r14d, 19
+        and r14d, -16
+        add r14, r15
+        mov qword[r12 + 16], r14
+lua64_LBB368_138:
         mov rdi, r12
-        mov esi, r15d
-        call luaV_concat
-        mov rax, qword[rbp - 48]
-        mov rdx, qword[rax + 40]
+        mov rsi, r15
+        push -1
+        pop rdx
+        call luaD_precall
+        test eax, eax
+        jne lua64_LBB368_232
+        jmp lua64_LBB368_241
+lua64_LBB368_139:
+        shr r14d, 19
+        and r14d, -16
+        lea rcx, [r8 + r14]
+        cmp dword[r8 + r14 + 8], 3
+        jne lua64_LBB368_189
+        movsd xmm0, qword[rcx]
+        xorpd xmm0, dqword[lua64_LCPI368_0]
+        movlpd qword[r15], xmm0
+        jmp lua64_LBB368_162
+lua64_LBB368_141:
+        mov esi, r14d
+        shr esi, 19
+        and esi, -16
+        add rsi, r8
+        bt r14d, 22
+        cmovb r8, qword[rbp - 48]
+        jmp lua64_LBB368_158
+lua64_LBB368_142:
+        cmp r14d, 8388607
+        ja lua64_LBB368_192
+        mov r13, qword[r12 + 16]
+        sub r13, r15
+        shr r13, 4
+        dec r13d
+        jmp lua64_LBB368_193
+lua64_LBB368_144:
+        shl ebx, 4
+        mov eax, dword[r8 + rbx + 8]
+        test r14d, 8372224
+        je lua64_LBB368_221
+        test eax, eax
+        je lua64_LBB368_224
+        cmp eax, 1
+        jne lua64_LBB368_217
+        cmp dword[r15], 0
+        jne lua64_LBB368_217
+        jmp lua64_LBB368_224
+lua64_LBB368_148:
+        test ebx, ebx
+        je lua64_LBB368_150
+        mov rax, qword[r13 + 40]
+        shl ebx, 4
+        lea rsi, [rax + rbx]
+        add rsi, -16
+        mov rdi, r12
+        call luaF_close
+        mov r8, qword[rbp - 56]
+lua64_LBB368_150:
+        mov rax, qword[r13 + 48]
+        shr r14d, 14
+        lea rax, [rax + 4*r14]
+        add rax, -524284
+        jmp lua64_LBB368_220
+lua64_LBB368_151:
+        mov esi, r14d
+        shr esi, 19
+        mov eax, esi
+        and eax, 4080
+        mov rcx, qword[rbp - 48]
+        add rax, rcx
+        and esi, -16
+        add rsi, r8
+        test r14d, r14d
+        cmovs rsi, rax
+        mov eax, r14d
+        shr eax, 14
+        bt r14d, 22
+        movzx eax, al
+        cmovb r8, rcx
+        mov ecx, dword[rsi + 8]
+        mov edx, eax
+        shl edx, 4
+        cmp ecx, dword[r8 + rdx + 8]
+        jne lua64_LBB368_205
+        shl eax, 4
+        add r8, rax
+        mov rdi, r12
+        mov rdx, r8
+        call luaV_equalobj_
+        test eax, eax
+        setne al
+        jmp lua64_LBB368_206
+lua64_LBB368_153:
+        shr r14d, 19
+        and r14d, -16
+        mov rax, qword[r8 + r14]
+        mov qword[r15], rax
+        mov eax, dword[r8 + r14 + 8]
+        jmp lua64_LBB368_170
+lua64_LBB368_154:
+        mov r15d, r14d
+        shr r15d, 23
+        shr r14d, 14
+        and r14d, 511
         mov eax, r14d
         shl eax, 4
-        mov ecx, ebx
-        shl ecx, 4
-        mov rsi, qword[rdx + rcx]
-        mov qword[rdx + rax], rsi
-        mov esi, dword[rdx + rcx + 8]
-        mov dword[rdx + rax + 8], esi
-        mov rsi, qword[r12 + 24]
-        cmp qword[rsi + 24], 0
-        jle lua64_LBB368_151
-        add rax, rdx
-        add rcx, rdx
+        add rax, r8
         add rax, 16
-        cmp r14d, ebx
-        cmovb rax, rcx
+        mov qword[r12 + 16], rax
+        sub r14d, r15d
+        inc r14d
+        mov rdi, r12
+        mov esi, r14d
+        call luaV_concat
+        mov rax, qword[r13 + 40]
+        shl ebx, 4
+        shl r15d, 4
+        mov rcx, qword[rax + r15]
+        mov qword[rax + rbx], rcx
+        mov ecx, dword[rax + r15 + 8]
+        mov dword[rax + rbx + 8], ecx
+        mov rcx, qword[r12 + 24]
+        cmp qword[rcx + 24], 0
+        jle lua64_LBB368_156
+        add rbx, rax
+        add r15, rax
+        lea rax, [rbx + 16]
+        cmp rbx, r15
+        cmovb rax, r15
         mov qword[r12 + 16], rax
         mov rdi, r12
         call luaC_step
-lua64_LBB368_151:
-        mov r14, qword[rbp - 48]
-        mov rax, qword[r14 + 8]
-        mov rdi, qword[r14 + 40]
+lua64_LBB368_156:
+        mov rax, qword[r13 + 8]
+        mov r8, qword[r13 + 40]
         mov qword[r12 + 16], rax
         jmp lua64_LBB368_2
-lua64_LBB368_152:
-        mov eax, r15d
+lua64_LBB368_157:
+        mov eax, r14d
         shr eax, 19
         and eax, -16
-        lea rsi, [rdi + rax]
-        mov rcx, qword[rdi + rax]
-        mov qword[rbx + 16], rcx
-        mov eax, dword[rdi + rax + 8]
-        bt r15d, 22
-        cmovb rdi, qword[rbp - 56]
-        mov dword[rbx + 24], eax
-lua64_LBB368_153:
-        shr r15d, 10
-        and r15d, 4080
-        add r15, rdi
+        lea rsi, [r8 + rax]
+        mov rcx, qword[r8 + rax]
+        mov qword[r15 + 16], rcx
+        mov eax, dword[r8 + rax + 8]
+        bt r14d, 22
+        cmovb r8, qword[rbp - 48]
+        mov dword[r15 + 24], eax
+lua64_LBB368_158:
+        shr r14d, 10
+        and r14d, 4080
+        add r14, r8
         mov rdi, r12
-        mov rdx, r15
-        mov rcx, rbx
+        mov rdx, r14
+        mov rcx, r15
         call luaV_gettable
-        jmp lua64_LBB368_187
-lua64_LBB368_154:
-        mov edx, r15d
+        jmp lua64_LBB368_232
+lua64_LBB368_159:
+        mov edx, r14d
         shr edx, 19
         mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        and eax, 4080
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
         and edx, -16
-        add rdx, rdi
-        test r15d, r15d
+        add rdx, r8
+        test r14d, r14d
         cmovs rdx, rax
-        bt r15d, 22
-        mov rax, rcx
-        cmovae rax, rdi
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rax
+        mov eax, r14d
+        shr eax, 14
+        bt r14d, 22
+        movzx eax, al
+        cmovae rsi, r8
+        mov ecx, eax
+        shl ecx, 4
+        add rcx, rsi
         cmp dword[rdx + 8], 3
-        jne lua64_LBB368_172
-        cmp dword[r15 + 8], 3
-        jne lua64_LBB368_172
+        jne lua64_LBB368_176
+        shl eax, 4
+        cmp dword[rsi + rax + 8], 3
+        jne lua64_LBB368_176
         movsd xmm0, qword[rdx]
-        movsd qword[rbp - 80], xmm0
-        movsd xmm1, qword[r15]
+        movsd qword[rbp - 88], xmm0
+        movsd xmm1, qword[rcx]
         movsd qword[rbp - 96], xmm1
         divsd xmm0, xmm1
         call floor
-        mov rdi, qword[rbp - 64]
+        mov r8, qword[rbp - 56]
         mulsd xmm0, qword[rbp - 96]
-        movsd xmm1, qword[rbp - 80]
+        movsd xmm1, qword[rbp - 88]
         subsd xmm1, xmm0
-        movsd qword[rbx], xmm1
-lua64_LBB368_157:
-        mov dword[rbx + 8], 3
-        jmp lua64_LBB368_166
-lua64_LBB368_158:
-        mov edx, r15d
+        movsd qword[r15], xmm1
+lua64_LBB368_162:
+        shl ebx, 4
+        mov dword[r8 + rbx + 8], 3
+        jmp lua64_LBB368_2
+lua64_LBB368_163:
+        mov edx, r14d
         shr edx, 19
         mov eax, edx
-        and eax, r13d
-        mov rcx, qword[rbp - 56]
-        add rax, rcx
+        mov ecx, 4080
+        and eax, ecx
+        mov rsi, qword[rbp - 48]
+        add rax, rsi
         and edx, -16
-        add rdx, rdi
-        test r15d, r15d
+        add rdx, r8
+        test r14d, r14d
         cmovs rdx, rax
-        bt r15d, 22
-        cmovb rdi, rcx
-        shr r15d, 10
-        and r15d, r13d
-        add r15, rdi
+        bt r14d, 22
+        cmovb r8, rsi
+        shr r14d, 10
+        and r14d, ecx
+        add r14, r8
         mov rdi, r12
-        mov rsi, rbx
-lua64_LBB368_159:
-        mov rcx, r15
+        mov rsi, r15
+lua64_LBB368_164:
+        mov rcx, r14
         call luaV_settable
-        jmp lua64_LBB368_187
-lua64_LBB368_160:
-        shr r15d, 23
-        mov rax, qword[rbp - 72]
-        mov rsi, qword[rax + 8*r15 + 32]
+        jmp lua64_LBB368_232
+lua64_LBB368_165:
+        shr r14d, 23
+        mov rax, qword[rbp - 64]
+        mov rsi, qword[rax + 8*r14 + 32]
         mov rax, qword[rsi + 16]
-        mov rcx, qword[rbx]
+        mov rcx, qword[r15]
         mov qword[rax], rcx
-        mov ecx, dword[rbx + 8]
+        shl ebx, 4
+        mov ecx, dword[r8 + rbx + 8]
         mov dword[rax + 8], ecx
         test cl, 64
-        mov r14, qword[rbp - 48]
         je lua64_LBB368_2
-        mov rdx, qword[rbx]
+        mov rdx, qword[r15]
         test byte[rdx + 9], 3
         je lua64_LBB368_2
         test byte[rsi + 9], 4
         je lua64_LBB368_2
         mov rdi, r12
         call luaC_barrier_
-        mov rdi, qword[rbp - 64]
+        mov r8, qword[rbp - 56]
         jmp lua64_LBB368_2
-lua64_LBB368_164:
-        shr r15d, 23
-        mov rax, qword[rbp - 72]
-        mov rax, qword[rax + 8*r15 + 32]
+lua64_LBB368_169:
+        shr r14d, 23
+        mov rax, qword[rbp - 64]
+        mov rax, qword[rax + 8*r14 + 32]
         mov rax, qword[rax + 16]
         mov rcx, qword[rax]
-        mov qword[rbx], rcx
+        mov qword[r15], rcx
         mov eax, dword[rax + 8]
-lua64_LBB368_165:
-        mov dword[rbx + 8], eax
-lua64_LBB368_166:
-        mov r14, qword[rbp - 48]
-        jmp lua64_LBB368_2
-lua64_LBB368_167:
-        mov rdi, r12
-        mov rsi, rbx
-        mov rcx, r15
-        push 9
-        jmp lua64_LBB368_185
-lua64_LBB368_168:
-        mov rdi, r12
-        mov rsi, rbx
-        mov rcx, r15
-        push 7
-        jmp lua64_LBB368_185
-lua64_LBB368_169:
-        mov rdi, r12
-        mov rsi, rbx
-        mov rcx, r15
-        push 11
-        jmp lua64_LBB368_185
 lua64_LBB368_170:
-        mov rdi, r12
-        mov rsi, rbx
-        mov rcx, r15
-        push 8
-        jmp lua64_LBB368_185
+        shl ebx, 4
+        mov dword[r8 + rbx + 8], eax
+        jmp lua64_LBB368_2
 lua64_LBB368_171:
         mov rdi, r12
-        mov rsi, rbx
-        mov rcx, r15
-        push 6
-        jmp lua64_LBB368_185
+        mov rsi, r15
+        push 9
+        jmp lua64_LBB368_190
 lua64_LBB368_172:
         mov rdi, r12
-        mov rsi, rbx
-        mov rcx, r15
-        push 10
-        jmp lua64_LBB368_185
+        mov rsi, r15
+        push 7
+        jmp lua64_LBB368_190
 lua64_LBB368_173:
-        ucomisd xmm0, xmm1
+        mov rdi, r12
+        mov rsi, r15
+        push 11
+        jmp lua64_LBB368_190
 lua64_LBB368_174:
-        mov r14, qword[rbp - 48]
+        mov rdi, r12
+        mov rsi, r15
+        push 8
+        jmp lua64_LBB368_190
+lua64_LBB368_175:
+        mov rdi, r12
+        mov rsi, r15
+        push 6
+        jmp lua64_LBB368_190
+lua64_LBB368_176:
+        mov rdi, r12
+        mov rsi, r15
+        push 10
+        jmp lua64_LBB368_190
+lua64_LBB368_177:
+        mov rsi, qword[rbp - 88]
+        test byte[rsi + 9], 4
+        mov r12, qword[rbp - 80]
+        je lua64_LBB368_179
+        mov rdi, r12
+        mov rdx, r14
+        call luaC_barrierproto_
+        mov rsi, qword[rbp - 88]
+lua64_LBB368_179:
+        mov qword[rsi + 64], r14
+        jmp lua64_LBB368_229
+lua64_LBB368_180:
+        ucomisd xmm0, xmm1
         jb lua64_LBB368_2
-        mov rax, qword[r14 + 48]
-        shr r15d, 14
-        lea rax, [rax + 4*r15]
+lua64_LBB368_181:
+        mov rax, qword[r13 + 48]
+        shr r14d, 14
+        lea rax, [rax + 4*r14]
         add rax, -524284
-        mov qword[r14 + 48], rax
-        movsd qword[rbx], xmm0
+        mov qword[r13 + 48], rax
+        movsd qword[r15], xmm0
+        shl ebx, 4
         push 3
         pop rax
-        mov dword[rbx + 8], eax
-        movsd qword[rbx + 48], xmm0
-        mov dword[rbx + 56], eax
+        mov dword[r8 + rbx + 8], eax
+        movsd qword[r15 + 48], xmm0
+        mov dword[r15 + 56], eax
         jmp lua64_LBB368_2
-lua64_LBB368_176:
+lua64_LBB368_182:
         movsxd r12, r13d
-        shr r15d, 23
-        dec r15d
-        mov r13d, r15d
-lua64_LBB368_177:
+        shr r14d, 23
+        dec r14d
+        mov r13d, r14d
+lua64_LBB368_183:
         mov rcx, r12
         shl rcx, 4
-        mov rax, rdi
+        mov rax, r8
         sub rax, rcx
         test r13d, r13d
         mov ecx, 0
@@ -16877,326 +16993,289 @@ lua64_LBB368_177:
         push 8
         pop rcx
         xor edx, edx
-        mov r14, qword[rbp - 48]
-lua64_LBB368_178:
+lua64_LBB368_184:
         cmp r13, rdx
-        je lua64_LBB368_183
+        je lua64_LBB368_188
+        xor esi, esi
         cmp rdx, r12
-        jge lua64_LBB368_181
+        jge lua64_LBB368_187
         mov rsi, qword[rax + rcx - 8]
-        mov qword[rbx + rcx - 8], rsi
+        mov qword[r15 + rcx - 8], rsi
         mov esi, dword[rax + rcx]
-        mov dword[rbx + rcx], esi
-        jmp lua64_LBB368_182
-lua64_LBB368_181:
-        and dword[rbx + rcx], 0
-lua64_LBB368_182:
+lua64_LBB368_187:
+        mov dword[r15 + rcx], esi
         inc rdx
         add rcx, 16
-        jmp lua64_LBB368_178
-lua64_LBB368_183:
-        mov r12, qword[rbp - 88]
-        mov r13d, 4080
-        jmp lua64_LBB368_2
-lua64_LBB368_184:
-        mov rdi, r12
-        mov rsi, rbx
-        mov rdx, rcx
-        push 12
-lua64_LBB368_185:
-        pop r8
-        call luaV_arith
-lua64_LBB368_187:
-        mov r14, qword[rbp - 48]
+        jmp lua64_LBB368_184
 lua64_LBB368_188:
-        mov rdi, qword[r14 + 40]
+        mov r12, qword[rbp - 80]
+        mov r13, qword[rbp - 72]
         jmp lua64_LBB368_2
 lua64_LBB368_189:
-        mov r13d, r15d
-        shr r13d, 23
+        mov rdi, r12
+        mov rsi, r15
+        mov rdx, rcx
+        push 12
 lua64_LBB368_190:
-        shr r15d, 14
-        and r15d, 511
-        jne lua64_LBB368_192
-        mov rdx, qword[rbp - 48]
+        pop r8
+        call luaV_arith
+        jmp lua64_LBB368_232
+lua64_LBB368_192:
+        mov r13d, r14d
+        shr r13d, 23
+lua64_LBB368_193:
+        shr r14d, 14
+        and r14d, 511
+        jne lua64_LBB368_195
+        mov rdx, qword[rbp - 72]
         mov rax, qword[rdx + 48]
         lea rcx, [rax + 4]
         mov qword[rdx + 48], rcx
-        mov r15d, dword[rax]
-        shr r15d, 6
-lua64_LBB368_192:
-        mov rbx, qword[rbx]
-        imul r15d, r15d, 50
-        lea edx, [r15 + r13]
+        mov r14d, dword[rax]
+        shr r14d, 6
+lua64_LBB368_195:
+        mov r15, qword[r15]
+        imul r14d, r14d, 50
+        lea edx, [r14 + r13]
         add edx, -50
-        cmp edx, dword[rbx + 56]
-        jle lua64_LBB368_194
+        cmp edx, dword[r15 + 56]
+        jle lua64_LBB368_197
         mov rdi, r12
-        mov rsi, rbx
+        mov rsi, r15
         call luaH_resizearray
-        mov rdi, qword[rbp - 64]
-lua64_LBB368_194:
+        mov r8, qword[rbp - 56]
+lua64_LBB368_197:
         mov eax, r13d
         shl rax, 4
-        shl r14d, 4
-        add r14, rax
-        add r14, rdi
-        add r15d, -50
-lua64_LBB368_195:
+        shl ebx, 4
+        add rbx, rax
+        add rbx, r8
+        add r14d, -50
+lua64_LBB368_198:
         test r13d, r13d
-        jle lua64_LBB368_201
-        lea edx, [r15 + r13]
+        jle lua64_LBB368_204
+        lea edx, [r14 + r13]
         mov rdi, r12
-        mov rsi, rbx
-        mov rcx, r14
+        mov rsi, r15
+        mov rcx, rbx
         call luaH_setint
-        test byte[r14 + 8], 64
-        je lua64_LBB368_200
-        mov rax, qword[r14]
+        test byte[rbx + 8], 64
+        je lua64_LBB368_203
+        mov rax, qword[rbx]
         test byte[rax + 9], 3
-        je lua64_LBB368_200
-        mov al, byte[rbx + 9]
+        je lua64_LBB368_203
+        mov al, byte[r15 + 9]
         test al, 4
-        je lua64_LBB368_200
+        je lua64_LBB368_203
         mov rcx, qword[r12 + 24]
         and al, -5
-        mov byte[rbx + 9], al
+        mov byte[r15 + 9], al
         mov rax, qword[rcx + 112]
-        mov qword[rbx + 48], rax
-        mov qword[rcx + 112], rbx
-lua64_LBB368_200:
-        add r14, -16
-        dec r13d
-        mov rdi, qword[rbp - 64]
-        jmp lua64_LBB368_195
-lua64_LBB368_201:
-        mov r14, qword[rbp - 48]
-        mov rax, qword[r14 + 8]
-        mov qword[r12 + 16], rax
-        mov r13d, 4080
-        jmp lua64_LBB368_2
-lua64_LBB368_202:
-        mov rdi, rax
-        mov rsi, rax
-        call luaV_tonumber
-        mov rdi, qword[rbp - 64]
-        test rax, rax
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_251
+        mov qword[r15 + 48], rax
+        mov qword[rcx + 112], r15
 lua64_LBB368_203:
-        movsd xmm0, qword[rbx]
-        subsd xmm0, qword[rax]
-        movsd qword[rbx], xmm0
-        mov dword[rbx + 8], 3
+        add rbx, -16
+        dec r13d
+        mov r8, qword[rbp - 56]
+        jmp lua64_LBB368_198
 lua64_LBB368_204:
-        mov rax, qword[r14 + 48]
-        shr r15d, 14
-        lea rax, [rax + 4*r15]
-        add rax, -524284
-        jmp lua64_LBB368_213
+        mov r13, qword[rbp - 72]
+        mov rax, qword[r13 + 8]
+        mov qword[r12 + 16], rax
+        jmp lua64_LBB368_2
 lua64_LBB368_205:
-        test ecx, ecx
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_209
-        cmp ecx, 1
-        jne lua64_LBB368_208
-        cmp dword[rax], 0
-        push 1
-        pop rcx
-        je lua64_LBB368_209
-lua64_LBB368_208:
-        mov rax, qword[r14 + 48]
-        add rax, 4
-        jmp lua64_LBB368_213
-lua64_LBB368_209:
-        mov rax, qword[rax]
-        mov qword[rbx], rax
-        mov dword[rbx + 8], ecx
-lua64_LBB368_210:
-        mov rax, qword[r14 + 48]
+        xor eax, eax
+lua64_LBB368_206:
+        movzx ecx, al
+        mov rax, qword[r13 + 48]
+        cmp ebx, ecx
+        jne lua64_LBB368_210
         mov ebx, dword[rax]
         mov ecx, ebx
         shr ecx, 6
         movzx ecx, cl
         test ecx, ecx
-        je lua64_LBB368_212
-        mov rax, qword[r14 + 40]
+        je lua64_LBB368_209
+        mov rax, qword[r13 + 40]
         shl ecx, 4
         lea rsi, [rax + rcx]
         add rsi, -16
         mov rdi, r12
         call luaF_close
-        mov rdi, qword[rbp - 64]
-        mov rax, qword[r14 + 48]
-lua64_LBB368_212:
+        mov rax, qword[r13 + 48]
+lua64_LBB368_209:
         shr ebx, 14
         lea rax, [rax + 4*rbx]
         add rax, -524280
-lua64_LBB368_213:
-        mov qword[r14 + 48], rax
-        jmp lua64_LBB368_2
-lua64_LBB368_214:
-        test r14d, r14d
-        mov eax, 0
-        cmovle r14d, eax
+        jmp lua64_LBB368_211
+lua64_LBB368_210:
+        add rax, 4
+lua64_LBB368_211:
+        mov qword[r13 + 48], rax
+        jmp lua64_LBB368_232
+lua64_LBB368_212:
+        test ecx, ecx
+        je lua64_LBB368_216
+        cmp ecx, 1
+        jne lua64_LBB368_215
+        cmp dword[rax], 0
+        push 1
+        pop rcx
+        je lua64_LBB368_216
 lua64_LBB368_215:
-        mov rdi, r12
-        mov qword[rbp - 80], rsi
-        call luaF_newLclosure
-        mov r15, rax
-        mov qword[rbx], rax
-        mov dword[rbx + 8], 70
-        shl r14, 3
-        xor r12d, r12d
-        mov rcx, qword[rbp - 64]
-lua64_LBB368_216:
-        cmp r14, r12
-        je lua64_LBB368_221
-        cmp byte[r13 + 2*r12 + 8], 0
-        movzx esi, byte[r13 + 2*r12 + 9]
-        je lua64_LBB368_219
-        shl esi, 4
-        add rsi, rcx
-        mov rdi, qword[rbp - 88]
-        call luaF_findupval
-        mov rcx, qword[rbp - 64]
+        mov rax, qword[r13 + 48]
+        add rax, 4
         jmp lua64_LBB368_220
-lua64_LBB368_219:
-        mov rax, qword[rbp - 72]
-        mov rax, qword[rax + 8*rsi + 32]
-lua64_LBB368_220:
-        mov qword[r15 + r12 + 32], rax
-        add r12, 8
-        jmp lua64_LBB368_216
-lua64_LBB368_221:
-        mov rsi, qword[rbp - 80]
-        test byte[rsi + 9], 4
-        mov r12, qword[rbp - 88]
-        je lua64_LBB368_223
-        mov rdi, r12
-        mov rdx, r15
-        call luaC_barrierproto_
-        mov rsi, qword[rbp - 80]
-lua64_LBB368_223:
-        mov qword[rsi + 64], r15
-        jmp lua64_LBB368_231
-lua64_LBB368_224:
-        test eax, eax
-        mov r14, qword[rbp - 48]
-        je lua64_LBB368_210
-        cmp eax, 1
-        jne lua64_LBB368_227
-        cmp dword[rbx], 0
-        je lua64_LBB368_210
-lua64_LBB368_227:
-        add qword[r14 + 48], 4
-        jmp lua64_LBB368_2
-lua64_LBB368_228:
-        xor eax, eax
-lua64_LBB368_229:
-        mov dword[rbx], eax
-        mov dword[rbx + 8], 1
-        jmp lua64_LBB368_2
-lua64_LBB368_230:
-        mov qword[rbx], rax
-        mov dword[rbx + 8], 70
-lua64_LBB368_231:
-        mov r13d, 4080
-        mov r14, qword[rbp - 48]
-        mov rax, qword[r12 + 24]
-        cmp qword[rax + 24], 0
-        jle lua64_LBB368_188
-        add rbx, 16
-        mov qword[r12 + 16], rbx
-        mov rdi, r12
-        call luaC_step
-lua64_LBB368_233:
-        mov rax, qword[r14 + 8]
-        mov qword[r12 + 16], rax
-        jmp lua64_LBB368_188
-lua64_LBB368_234:
-        cmp r15d, 8388608
-        jb lua64_LBB368_236
-        shr r15d, 19
-        and r15d, -16
-        lea rax, [rbx + r15]
-        add rax, -16
-        mov qword[r12 + 16], rax
-lua64_LBB368_236:
-        mov rax, qword[rbp - 72]
-        mov rax, qword[rax + 24]
-        cmp dword[rax + 96], 0
-        jle lua64_LBB368_238
-        mov rsi, rdi
+lua64_LBB368_216:
+        mov rax, qword[rax]
+        mov qword[r15], rax
+        shl ebx, 4
+        mov dword[r8 + rbx + 8], ecx
+lua64_LBB368_217:
+        mov rax, qword[r13 + 48]
+        mov ebx, dword[rax]
+        mov ecx, ebx
+        shr ecx, 6
+        movzx ecx, cl
+        test ecx, ecx
+        je lua64_LBB368_219
+        mov rax, qword[r13 + 40]
+        shl ecx, 4
+        lea rsi, [rax + rcx]
+        add rsi, -16
         mov rdi, r12
         call luaF_close
-lua64_LBB368_238:
+        mov r8, qword[rbp - 56]
+        mov rax, qword[r13 + 48]
+lua64_LBB368_219:
+        shr ebx, 14
+        lea rax, [rax + 4*rbx]
+        add rax, -524280
+lua64_LBB368_220:
+        mov qword[r13 + 48], rax
+        jmp lua64_LBB368_2
+lua64_LBB368_221:
+        test eax, eax
+        je lua64_LBB368_217
+        cmp eax, 1
+        jne lua64_LBB368_224
+        cmp dword[r15], 0
+        je lua64_LBB368_217
+lua64_LBB368_224:
+        add qword[r13 + 48], 4
+        jmp lua64_LBB368_2
+lua64_LBB368_225:
+        mov al, 1
+        jmp lua64_LBB368_227
+lua64_LBB368_226:
+        xor eax, eax
+lua64_LBB368_227:
+        movzx eax, al
+        mov dword[r15], eax
+        shl ebx, 4
+        mov dword[r8 + rbx + 8], 1
+        jmp lua64_LBB368_2
+lua64_LBB368_228:
+        mov qword[r15], rax
+        shl ebx, 4
+        mov dword[r8 + rbx + 8], 70
+        mov r12, qword[rbp - 80]
+lua64_LBB368_229:
+        mov r13, qword[rbp - 72]
+        mov rax, qword[r12 + 24]
+        cmp qword[rax + 24], 0
+        jle lua64_LBB368_232
+lua64_LBB368_230:
+        add r15, 16
+        mov qword[r12 + 16], r15
         mov rdi, r12
-        mov rsi, rbx
+        call luaC_step
+lua64_LBB368_231:
+        mov rax, qword[r13 + 8]
+        mov qword[r12 + 16], rax
+lua64_LBB368_232:
+        mov r8, qword[r13 + 40]
+        jmp lua64_LBB368_2
+lua64_LBB368_233:
+        cmp r14d, 8388608
+        jb lua64_LBB368_235
+        shr r14d, 19
+        and r14d, -16
+        lea rax, [r15 + r14]
+        add rax, -16
+        mov qword[r12 + 16], rax
+lua64_LBB368_235:
+        mov rax, qword[rbp - 64]
+        mov rax, qword[rax + 24]
+        cmp dword[rax + 96], 0
+        jle lua64_LBB368_237
+        mov rdi, r12
+        mov rsi, r8
+        call luaF_close
+lua64_LBB368_237:
+        mov rdi, r12
+        mov rsi, r15
         call luaD_poscall
-        test byte[r14 + 34], 4
-        je lua64_LBB368_248
-        mov r14, qword[r12 + 32]
+        test byte[r13 + 34], 4
+        je lua64_LBB368_247
+        mov r13, qword[r12 + 32]
         test eax, eax
         je lua64_LBB368_1
-        mov rax, qword[r14 + 8]
+        mov rax, qword[r13 + 8]
         mov qword[r12 + 16], rax
         jmp lua64_LBB368_1
-lua64_LBB368_241:
-        mov r14, qword[r12 + 32]
-        or byte[r14 + 34], 4
+lua64_LBB368_240:
+        mov r13, qword[r12 + 32]
+        or byte[r13 + 34], 4
         jmp lua64_LBB368_1
-lua64_LBB368_242:
-        mov r8, qword[r12 + 32]
-        mov r14, qword[r8]
-        mov rbx, qword[r8 + 16]
-        mov r15, qword[rbx]
+lua64_LBB368_241:
+        mov rbx, qword[r12 + 32]
+        mov r14, qword[rbx]
+        mov r13, qword[rbx + 16]
+        mov r15, qword[r13]
         mov rax, qword[r14]
         mov rax, qword[rax + 24]
         mov rdi, r12
         movzx r12d, byte[rax + 120]
         shl r12d, 4
-        add r12, qword[r8 + 40]
-        mov rax, qword[rbp - 72]
+        mov rax, qword[rbp - 64]
         mov rax, qword[rax + 24]
+        add r12, qword[rbx + 40]
         cmp dword[rax + 96], 0
-        jle lua64_LBB368_244
-        mov rsi, qword[rbx + 40]
-        mov qword[rbp - 64], r8
+        jle lua64_LBB368_243
+        mov rsi, qword[r13 + 40]
         call luaF_close
-        mov r8, qword[rbp - 64]
-lua64_LBB368_244:
+lua64_LBB368_243:
         xor eax, eax
-lua64_LBB368_245:
+lua64_LBB368_244:
         movsxd rcx, eax
         shl rcx, 4
         lea rdx, [r14 + rcx]
         cmp rdx, r12
-        jae lua64_LBB368_247
-        mov rsi, qword[rdx]
-        mov qword[r15 + rcx], rsi
-        mov edx, dword[rdx + 8]
+        jae lua64_LBB368_246
+        mov rdx, qword[rdx]
+        mov qword[r15 + rcx], rdx
+        mov edx, dword[r14 + rcx + 8]
         mov dword[r15 + rcx + 8], edx
         inc eax
-        jmp lua64_LBB368_245
-lua64_LBB368_247:
-        mov rax, qword[r8 + 40]
+        jmp lua64_LBB368_244
+lua64_LBB368_246:
+        mov rax, qword[rbx + 40]
         sub rax, r14
         add rax, r15
-        mov qword[rbx + 40], rax
-        mov r12, qword[rbp - 88]
+        mov qword[r13 + 40], rax
+        mov r12, qword[rbp - 80]
         mov rax, qword[r12 + 16]
         sub rax, r14
-        mov r14, rbx
         add rax, r15
         mov qword[r12 + 16], rax
-        mov qword[rbx + 8], rax
-        mov rax, qword[r8 + 48]
-        mov qword[rbx + 48], rax
-        or byte[rbx + 34], 64
-        mov qword[r12 + 32], rbx
+        mov qword[r13 + 8], rax
+        mov rax, qword[rbx + 48]
+        mov qword[r13 + 48], rax
+        or byte[r13 + 34], 64
+        mov qword[r12 + 32], r13
         jmp lua64_LBB368_1
-lua64_LBB368_248:
+lua64_LBB368_247:
         add rsp, 56
         pop rbx
         pop r12
@@ -17205,22 +17284,22 @@ lua64_LBB368_248:
         pop r15
         pop rbp
         ret
-lua64_LBB368_249:
+lua64_LBB368_248:
         add rax, -4
         mov qword[rbx + 48], rax
         push 1
         pop rsi
         mov rdi, r12
         call luaD_throw
+lua64_LBB368_249:
+        lea rsi, [lua64_L_str_190]
+        jmp lua64_LBB368_252
 lua64_LBB368_250:
         lea rsi, [lua64_L_str_191]
-        jmp lua64_LBB368_253
+        jmp lua64_LBB368_252
 lua64_LBB368_251:
-        lea rsi, [lua64_L_str_192]
-        jmp lua64_LBB368_253
+        lea rsi, [lua64_L_str_189]
 lua64_LBB368_252:
-        lea rsi, [lua64_L_str_190]
-lua64_LBB368_253:
         mov rdi, r12
         xor eax, eax
         call luaG_runerror
@@ -17397,10 +17476,10 @@ lua64_LBB370_1:
         lea rsi, [lua64_L_str_69]
         jmp lua64_LBB370_2
 lua64_LBB370_9:
-        lea rsi, [lua64_L_str_359]
+        lea rsi, [lua64_L_str_355]
         jmp lua64_LBB370_2
 lua64_LBB370_6:
-        lea rsi, [lua64_L_str_424]
+        lea rsi, [lua64_L_str_420]
 lua64_LBB370_2:
         mov rdi, rbx
         mov rdx, rcx
@@ -17469,7 +17548,7 @@ seterrorobj:
         mov rax, qword[rax + 256]
         jmp lua64_LBB372_3
 lua64_LBB372_4:
-        lea rsi, [lua64_L_str_425]
+        lea rsi, [lua64_L_str_421]
         push 23
         pop rdx
         mov rdi, r14
@@ -17506,7 +17585,7 @@ lua_yieldk:
         ret
 lua64_LBB373_3:
         mov rax, qword[rdi + 24]
-        cmp rdi, qword[rax + 240]
+        cmp qword[rax + 240], rdi
         jne lua64_LBB373_9
         lea rsi, [lua64_L_str_71]
         jmp lua64_LBB373_5
@@ -17613,7 +17692,7 @@ lua64_LBB375_3:
         mov rsi, qword[r14 + 80]
         cmp r12d, 27
         jne lua64_LBB375_5
-        lea rdx, [lua64_L_str_426]
+        lea rdx, [lua64_L_str_422]
         mov rdi, rbx
         call checkmode
         mov rsi, qword[r14]
@@ -17623,7 +17702,7 @@ lua64_LBB375_3:
         call luaU_undump
         jmp lua64_LBB375_6
 lua64_LBB375_5:
-        lea rdx, [lua64_L_str_427]
+        lea rdx, [lua64_L_str_423]
         mov rdi, rbx
         call checkmode
         lea rcx, [r14 + 32]
@@ -18049,14 +18128,17 @@ luaF_newproto:
         xor r8d, r8d
         call luaC_newobj
         xorps xmm0, xmm0
-        movups dqword[rax + 32], xmm0
         movups dqword[rax + 16], xmm0
+        and qword[rax + 32], 0
+        and dword[rax + 96], 0
+        movups dqword[rax + 40], xmm0
+        movups dqword[rax + 56], xmm0
         movups dqword[rax + 80], xmm0
         and word[rax + 120], 0
         mov byte[rax + 122], 0
-        movups dqword[rax + 96], xmm0
-        movups dqword[rax + 64], xmm0
-        movups dqword[rax + 48], xmm0
+        and qword[rax + 100], 0
+        and dword[rax + 108], 0
+        and qword[rax + 72], 0
         pop rbp
         ret
 luaF_freeproto:
@@ -18549,10 +18631,10 @@ singlestep:
         jne lua64_LBB394_27
         cmp byte[r14 + 74], 2
         je lua64_LBB394_13
-        and qword[r14 + 136], 0
         xorps xmm0, xmm0
-        movups dqword[r14 + 120], xmm0
-        movups dqword[r14 + 104], xmm0
+        movups dqword[r14 + 112], xmm0
+        and qword[r14 + 104], 0
+        movups dqword[r14 + 128], xmm0
         mov rsi, qword[r14 + 240]
         test rsi, rsi
         je lua64_LBB394_9
@@ -18857,7 +18939,7 @@ lua64_LBB395_7:
         mov rdi, rbx
         xor edx, edx
         call lua_tolstring
-        lea rsi, [lua64_L_str_429]
+        lea rsi, [lua64_L_str_425]
         mov rdi, rbx
         mov rdx, rax
         xor eax, eax
@@ -18916,14 +18998,14 @@ luaopen_io:
         mov rdi, rbx
         xor edx, edx
         call luaL_setfuncs
-        lea rsi, [lua64_L_str_444]
+        lea rsi, [lua64_L_str_440]
         mov rdi, rbx
         call luaL_newmetatable
         push -1
         pop rsi
         mov rdi, rbx
         call lua_pushvalue
-        lea rdx, [lua64_L_str_164]
+        lea rdx, [lua64_L_str_163]
         push -2
         pop rsi
         mov rdi, rbx
@@ -19103,7 +19185,7 @@ lexerror:
         call luaO_chunkid
         mov rdi, qword[rbx + 56]
         mov ecx, dword[rbx + 4]
-        lea rsi, [lua64_L_str_423]
+        lea rsi, [lua64_L_str_419]
         mov rdx, r15
         mov r8, r14
         xor eax, eax
@@ -19129,7 +19211,7 @@ lua64_LBB402_3:
         mov esi, r12d
         call luaX_token2str
 lua64_LBB402_4:
-        lea rsi, [lua64_L_str_499]
+        lea rsi, [lua64_L_str_495]
         mov rdi, r15
         mov rdx, r14
         mov rcx, rax
@@ -19359,8 +19441,8 @@ lua64_LBB406_27:
         cmp eax, 14
         ja lua64_LBB406_23
         bt r12d, eax
-        jb lua64_LBB406_1
-        jmp lua64_LBB406_23
+        jae lua64_LBB406_23
+        jmp lua64_LBB406_1
 lua64_LBB406_29:
         lea eax, [r15 - 48]
         cmp eax, 10
@@ -19395,9 +19477,9 @@ lua64_LBB406_29:
 lua64_LBB406_42:
         mov esi, r15d
 lua64_LBB406_43:
-        lea r14, [lua64_L_str_509]
+        lea r14, [lua64_L_str_505]
         lea r12, [luai_ctype_]
-        lea r15, [lua64_L_str_510]
+        lea r15, [lua64_L_str_506]
 lua64_LBB406_44:
         mov rdi, rbx
         call save
@@ -19424,13 +19506,12 @@ lua64_LBB406_47:
         call check_next
 lua64_LBB406_49:
         mov esi, dword[rbx]
+        cmp esi, 46
+        je lua64_LBB406_44
         lea eax, [rsi + 1]
         cdqe
         mov al, byte[rax + r12]
         and al, 3
-        cmp esi, 46
-        je lua64_LBB406_44
-        test al, al
         jne lua64_LBB406_44
         mov rdi, rbx
         xor esi, esi
@@ -19469,7 +19550,7 @@ lua64_LBB406_49:
         pop rdx
         mov rdi, rbx
         call buffreplace
-        lea rsi, [lua64_L_str_511]
+        lea rsi, [lua64_L_str_507]
         mov rdi, rbx
         mov edx, 287
         call lexerror
@@ -19862,12 +19943,12 @@ lua64_LBB406_153:
         movzx eax, byte[rax]
 lua64_LBB406_154:
         mov dword[rbx], eax
-        lea rsi, [lua64_L_str_251]
+        lea rsi, [lua64_L_str_247]
         mov rdi, rbx
         call check_next
         test eax, eax
         je lua64_LBB406_181
-        lea rsi, [lua64_L_str_251]
+        lea rsi, [lua64_L_str_247]
         mov rdi, rbx
         call check_next
         cmp eax, 1
@@ -20042,36 +20123,36 @@ lua64_LBB406_196:
         mov dword[rbx], eax
         jmp lua64_LBB406_197
 lua64_LBB406_198:
-        lea rsi, [lua64_L_str_505]
+        lea rsi, [lua64_L_str_501]
 lua64_LBB406_199:
         mov rdi, rbx
         mov edx, 289
         call lexerror
 lua64_LBB406_200:
         inc r14d
-        lea rcx, [lua64_L_str_507]
+        lea rcx, [lua64_L_str_503]
 lua64_LBB406_201:
         lea rsi, [rbp - 60]
         mov rdi, rbx
         mov edx, r14d
         call escerror
 lua64_LBB406_202:
-        lea rsi, [lua64_L_str_505]
+        lea rsi, [lua64_L_str_501]
         mov rdi, rbx
         mov edx, 286
         call lexerror
 lua64_LBB406_203:
-        lea rcx, [lua64_L_str_508]
+        lea rcx, [lua64_L_str_504]
         jmp lua64_LBB406_201
 lua64_LBB406_204:
-        lea rcx, [lua64_L_str_506]
+        lea rcx, [lua64_L_str_502]
         push 1
         pop rdx
         mov rdi, rbx
         mov rsi, rbx
         call escerror
 lua64_LBB406_205:
-        lea rsi, [lua64_L_str_501]
+        lea rsi, [lua64_L_str_497]
         jmp lua64_LBB406_199
 luaX_lookahead:
         push rbp
@@ -20197,7 +20278,6 @@ luaopen_package:
         lea rsi, [lua64_L_str_86]
         call luaL_newmetatable
         lea rsi, [gctm]
-        xor r13d, r13d
         mov rdi, rbx
         xor edx, edx
         call lua_pushcclosure
@@ -20221,17 +20301,17 @@ luaopen_package:
         mov rdi, rbx
         xor edx, edx
         call lua_createtable
+        lea r13, [searchers]
         push 1
         pop r15
         mov r12d, r15d
 lua64_LBB410_1:
-        cmp r13, 32
+        cmp r12d, 5
         je lua64_LBB410_3
         mov rdi, rbx
         mov esi, r14d
         call lua_pushvalue
-        lea rax, [searchers]
-        mov rsi, qword[r13 + rax]
+        mov rsi, qword[r13]
         mov rdi, rbx
         mov edx, r15d
         call lua_pushcclosure
@@ -20454,7 +20534,7 @@ lua64_LBB416_5:
         ja lua64_LBB416_10
         cvttsd2si rbx, xmm1
         cvtsi2sd xmm3, rbx
-        ucomisd xmm1, xmm3
+        ucomisd xmm3, xmm1
         jne lua64_LBB416_10
         jp lua64_LBB416_10
         xorpd xmm2, dqword[lua64_LCPI416_5]
@@ -20497,12 +20577,12 @@ luaO_str2d:
         mov r12, rdx
         mov r14, rsi
         mov rbx, rdi
-        lea rsi, [lua64_L_str_103]
+        lea rsi, [lua64_L_str_102]
         call strpbrk
         xor r15d, r15d
         test rax, rax
-        jne lua64_LBB418_39
-        lea rsi, [lua64_L_str_104]
+        jne lua64_LBB418_40
+        lea rsi, [lua64_L_str_103]
         mov rdi, rbx
         call strpbrk
         test rax, rax
@@ -20510,7 +20590,7 @@ luaO_str2d:
         mov qword[rbp - 80], r14
         and dword[rbp - 72], 0
         and dword[rbp - 44], 0
-        mov qword[rbp - 64], rbx
+        mov qword[rbp - 56], rbx
         lea r14, [luai_ctype_]
         mov rax, rbx
 lua64_LBB418_3:
@@ -20519,7 +20599,7 @@ lua64_LBB418_3:
         test byte[rcx + r14 + 1], 8
         jne lua64_LBB418_3
         lea rdx, [rax - 1]
-        mov qword[rbp - 56], rdx
+        mov qword[rbp - 64], rdx
         cmp ecx, 43
         je lua64_LBB418_8
         cmp ecx, 45
@@ -20527,7 +20607,7 @@ lua64_LBB418_3:
         xor esi, esi
         jmp lua64_LBB418_9
 lua64_LBB418_34:
-        lea r13, [rbp - 64]
+        lea r13, [rbp - 56]
         mov rdi, rbx
         mov rsi, r13
         call strtod
@@ -20537,7 +20617,7 @@ lua64_LBB418_34:
 lua64_LBB418_8:
         mov sil, 1
 lua64_LBB418_9:
-        mov qword[rbp - 56], rax
+        mov qword[rbp - 64], rax
         mov cl, byte[rax]
         jmp lua64_LBB418_10
 lua64_LBB418_7:
@@ -20553,7 +20633,7 @@ lua64_LBB418_10:
         jne lua64_LBB418_12
         mov dword[rbp - 68], esi
         add rax, 2
-        lea r13, [rbp - 56]
+        lea r13, [rbp - 64]
         mov qword[r13], rax
         lea rsi, [rbp - 44]
         xorps xmm0, xmm0
@@ -20564,7 +20644,7 @@ lua64_LBB418_10:
         cmp byte[rax], 46
         jne lua64_LBB418_15
         inc rax
-        lea rdi, [rbp - 56]
+        lea rdi, [rbp - 64]
         mov qword[rdi], rax
         lea r13, [rbp - 72]
         mov rsi, r13
@@ -20578,8 +20658,8 @@ lua64_LBB418_15:
         je lua64_LBB418_33
         shl edi, 2
         neg edi
-        mov r13, qword[rbp - 56]
-        mov qword[rbp - 64], r13
+        mov r13, qword[rbp - 64]
+        mov qword[rbp - 56], r13
         movzx eax, byte[r13]
         or eax, 32
         cmp eax, 112
@@ -20598,19 +20678,21 @@ lua64_LBB418_33:
 lua64_LBB418_35:
         movsd qword[r12], xmm1
         cmp r13, rbx
-        je lua64_LBB418_39
-        dec r13
+        je lua64_LBB418_40
         lea rax, [luai_ctype_]
 lua64_LBB418_37:
-        movzx ecx, byte[r13 + 1]
-        inc r13
+        movzx ecx, byte[r13]
         test byte[rcx + rax + 1], 8
-        jne lua64_LBB418_37
+        je lua64_LBB418_39
+        inc r13
+        mov qword[rbp - 56], r13
+        jmp lua64_LBB418_37
+lua64_LBB418_39:
         add rbx, r14
         xor r15d, r15d
         cmp r13, rbx
         sete r15b
-lua64_LBB418_39:
+lua64_LBB418_40:
         mov eax, r15d
         add rsp, 40
         pop rbx
@@ -20656,7 +20738,7 @@ lua64_LBB418_28:
         add edi, edx
         mov r13, rax
 lua64_LBB418_29:
-        mov qword[rbp - 64], rax
+        mov qword[rbp - 56], rax
 lua64_LBB418_30:
         cmp byte[rbp - 68], 0
         jne lua64_LBB418_32
@@ -20732,7 +20814,7 @@ luaO_chunkid:
 lua64_LBB420_6:
         cmp r12, r15
         jbe lua64_LBB420_7
-        lea rsi, [lua64_L_str_109]
+        lea rsi, [lua64_L_str_108]
         push 3
         pop rdx
         mov rdi, rbx
@@ -20752,7 +20834,7 @@ lua64_LBB420_9:
         mov rdi, r14
         call strchr
         mov r13, rax
-        lea rsi, [lua64_L_str_110]
+        lea rsi, [lua64_L_str_109]
         push 9
         pop rdx
         mov rdi, rbx
@@ -20760,17 +20842,15 @@ lua64_LBB420_9:
         add rbx, 9
         add r15, -15
         cmp r12, r15
-        setae al
+        jae lua64_LBB420_12
         test r13, r13
-        setne cl
-        or cl, al
-        jne lua64_LBB420_11
+        jne lua64_LBB420_12
         mov rdi, rbx
         mov rsi, r14
         mov rdx, r12
         call memcpy
         add r12, rbx
-        jmp lua64_LBB420_12
+        jmp lua64_LBB420_13
 lua64_LBB420_7:
         inc r14
 lua64_LBB420_3:
@@ -20778,7 +20858,7 @@ lua64_LBB420_3:
         mov rsi, r14
         mov rdx, r12
         jmp lua64_LBB420_4
-lua64_LBB420_11:
+lua64_LBB420_12:
         mov rax, r13
         sub r13, r14
         test rax, rax
@@ -20790,14 +20870,14 @@ lua64_LBB420_11:
         mov rdx, r13
         call memcpy
         lea rdi, [rbx + r13]
-        lea rsi, [lua64_L_str_109]
+        lea rsi, [lua64_L_str_108]
         push 3
         pop rdx
         call memcpy
         lea r12, [rbx + r13]
         add r12, 3
-lua64_LBB420_12:
-        lea rsi, [lua64_L_str_111]
+lua64_LBB420_13:
+        lea rsi, [lua64_L_str_110]
         push 3
         pop rdx
         mov rdi, r12
@@ -21306,7 +21386,7 @@ f_luaopen:
         call luaT_init
         mov rdi, rbx
         call luaX_init
-        lea rsi, [lua64_L_str_629]
+        lea rsi, [lua64_L_str_625]
         push 17
         pop rdx
         mov rdi, rbx
@@ -21380,8 +21460,8 @@ luaS_resize:
         call luaC_runtilstate
         movsxd rdx, dword[r12 + 52]
         movsxd r15, ebx
-        cmp ebx, edx
-        jle lua64_LBB435_5
+        cmp edx, ebx
+        jge lua64_LBB435_5
         mov eax, ebx
         inc eax
         js lua64_LBB435_15
@@ -21427,8 +21507,8 @@ lua64_LBB435_10:
         inc rcx
         jmp lua64_LBB435_6
 lua64_LBB435_11:
-        cmp ebx, edx
-        jge lua64_LBB435_14
+        cmp edx, ebx
+        jle lua64_LBB435_14
         cmp ebx, -2
         jle lua64_LBB435_15
         mov rsi, qword[r12 + 40]
@@ -21487,7 +21567,7 @@ luaopen_string:
         mov rdi, rbx
         mov esi, r15d
         call lua_pushvalue
-        lea rdx, [lua64_L_str_164]
+        lea rdx, [lua64_L_str_163]
         mov rdi, rbx
         mov esi, r15d
         call lua_setfield
@@ -21561,72 +21641,106 @@ luaH_newkey:
         push r12
         push rbx
         sub rsp, 152
-        mov rbx, rdx
         mov r14, rsi
-        mov r13, rdi
+        mov rbx, rdi
         mov eax, dword[rdx + 8]
         cmp eax, 3
         je lua64_LBB439_4
         test eax, eax
         jne lua64_LBB439_6
-        lea rsi, [lua64_L_str_152]
+        lea rsi, [lua64_L_str_151]
         jmp lua64_LBB439_3
 lua64_LBB439_4:
-        movsd xmm0, qword[rbx]
+        movsd xmm0, qword[rdx]
         ucomisd xmm0, xmm0
         jp lua64_LBB439_5
 lua64_LBB439_6:
         mov rdi, r14
-        mov rsi, rbx
+        mov qword[rbp - 64], rdx
+        mov rsi, rdx
         call mainposition
-        mov r12, rax
+        mov r13, rax
         lea rax, [dummynode_]
-        cmp r12, rax
+        cmp r13, rax
         je lua64_LBB439_8
-        cmp dword[r12 + 8], 0
-        je lua64_LBB439_36
+        cmp dword[r13 + 8], 0
+        jne lua64_LBB439_8
+lua64_LBB439_36:
+        mov r12, r13
+lua64_LBB439_37:
+        mov rcx, qword[rbp - 64]
+        mov rax, qword[rcx]
+        mov qword[r12 + 16], rax
+        mov eax, dword[rcx + 8]
+        mov dword[r12 + 24], eax
+        test al, 64
+        je lua64_LBB439_41
+        mov rax, qword[rcx]
+        test byte[rax + 9], 3
+        je lua64_LBB439_41
+        mov al, byte[r14 + 9]
+        test al, 4
+        je lua64_LBB439_41
+        mov rcx, qword[rbx + 24]
+        and al, -5
+        mov byte[r14 + 9], al
+        mov rax, qword[rcx + 112]
+        mov qword[r14 + 48], rax
+        mov qword[rcx + 112], r14
+lua64_LBB439_41:
+        mov rax, r12
+        add rsp, 152
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
 lua64_LBB439_8:
         mov qword[rbp - 56], rbx
         mov rbx, qword[r14 + 32]
         mov rax, qword[r14 + 40]
 lua64_LBB439_9:
         cmp rax, rbx
-        jbe lua64_LBB439_15
-        lea r15, [rax - 40]
-        mov qword[r14 + 40], r15
+        jbe lua64_LBB439_12
+        lea r12, [rax - 40]
+        mov qword[r14 + 40], r12
         cmp dword[rax - 16], 0
-        mov rax, r15
+        mov rax, r12
         jne lua64_LBB439_9
-        lea rsi, [r12 + 16]
+        test r12, r12
+        je lua64_LBB439_12
+        lea rsi, [r13 + 16]
         mov rdi, r14
         call mainposition
-        cmp rax, r12
-        je lua64_LBB439_35
+        cmp rax, r13
+        je lua64_LBB439_42
         mov rbx, qword[rbp - 56]
-lua64_LBB439_13:
+lua64_LBB439_34:
         mov rcx, rax
         mov rax, qword[rax + 32]
-        cmp rax, r12
-        jne lua64_LBB439_13
-        mov qword[rcx + 32], r15
-        mov rax, qword[r12 + 32]
-        mov qword[r15 + 32], rax
-        movupd xmm0, dqword[r12]
-        movups xmm1, dqword[r12 + 16]
-        movups dqword[r15 + 16], xmm1
-        movupd dqword[r15], xmm0
-        and qword[r12 + 32], 0
-        and dword[r12 + 8], 0
+        cmp rax, r13
+        jne lua64_LBB439_34
+        mov qword[rcx + 32], r12
+        mov rax, qword[r13 + 32]
+        mov qword[r12 + 32], rax
+        movupd xmm0, dqword[r13]
+        movups xmm1, dqword[r13 + 16]
+        movups dqword[r12 + 16], xmm1
+        movupd dqword[r12], xmm0
+        and qword[r13 + 32], 0
+        and dword[r13 + 8], 0
         jmp lua64_LBB439_36
-lua64_LBB439_15:
+lua64_LBB439_12:
         xor eax, eax
-lua64_LBB439_16:
+lua64_LBB439_13:
         cmp rax, 31
-        je lua64_LBB439_18
+        je lua64_LBB439_15
         and dword[rbp + 4*rax - 192], 0
         inc rax
-        jmp lua64_LBB439_16
-lua64_LBB439_18:
+        jmp lua64_LBB439_13
+lua64_LBB439_15:
         xor eax, eax
         push 1
         pop rcx
@@ -21634,17 +21748,17 @@ lua64_LBB439_18:
         mov rsi, 4294967296
         xor r12d, r12d
         mov edi, ecx
-lua64_LBB439_19:
+lua64_LBB439_16:
         cmp rax, 31
-        je lua64_LBB439_26
+        je lua64_LBB439_23
         mov r8d, dword[r14 + 56]
         mov r9d, ecx
         cmp ecx, r8d
-        jle lua64_LBB439_22
+        jle lua64_LBB439_19
         mov r9d, r8d
         cmp edi, r8d
-        jg lua64_LBB439_26
-lua64_LBB439_22:
+        jg lua64_LBB439_23
+lua64_LBB439_19:
         movsxd r8, edi
         movsxd rdi, r9d
         inc rdi
@@ -21655,24 +21769,23 @@ lua64_LBB439_22:
         shl r8, 32
         add r8, rdx
         xor r10d, r10d
-lua64_LBB439_23:
+lua64_LBB439_20:
         sub r9, 1
-        jb lua64_LBB439_25
+        jb lua64_LBB439_22
         mov r11, qword[r14 + 24]
         mov r15, r8
         sar r15, 28
         cmp dword[r11 + r15 + 8], 1
         sbb r10d, -1
         add r8, rsi
-        jmp lua64_LBB439_23
-lua64_LBB439_25:
+        jmp lua64_LBB439_20
+lua64_LBB439_22:
         add dword[rbp + 4*rax - 192], r10d
         add r12d, r10d
         inc rax
         add ecx, ecx
-        jmp lua64_LBB439_19
-lua64_LBB439_26:
-        mov qword[rbp - 64], r13
+        jmp lua64_LBB439_16
+lua64_LBB439_23:
         mov cl, byte[r14 + 11]
         push 1
         pop r15
@@ -21680,25 +21793,26 @@ lua64_LBB439_26:
         shl r13d, cl
         mov dword[rbp - 44], 0
         mov dword[rbp - 48], 0
-lua64_LBB439_27:
+lua64_LBB439_24:
         sub r13d, 1
-        jb lua64_LBB439_30
+        jb lua64_LBB439_27
         movsxd rax, r13d
-        imul rdi, rax, 40
-        cmp dword[rbx + rdi + 8], 0
-        je lua64_LBB439_27
-        add rdi, rbx
+        imul rax, rax, 40
+        cmp dword[rbx + rax + 8], 0
+        je lua64_LBB439_24
+        lea rdi, [rbx + rax]
         add rdi, 16
         lea rsi, [rbp - 192]
         call countint
         add dword[rbp - 44], eax
         inc dword[rbp - 48]
-        jmp lua64_LBB439_27
-lua64_LBB439_30:
+        jmp lua64_LBB439_24
+lua64_LBB439_27:
         mov ebx, dword[rbp - 44]
         add ebx, r12d
         lea rsi, [rbp - 192]
-        mov rdi, qword[rbp - 56]
+        mov r13, qword[rbp - 64]
+        mov rdi, r13
         call countint
         mov esi, eax
         add esi, ebx
@@ -21708,13 +21822,13 @@ lua64_LBB439_30:
         xor r10d, r10d
         xor edi, edi
         xor ecx, ecx
-        mov rbx, qword[rbp - 64]
-lua64_LBB439_31:
+        mov rbx, qword[rbp - 56]
+lua64_LBB439_28:
         mov eax, r15d
         cdq
         idiv r9d
         cmp eax, esi
-        jge lua64_LBB439_34
+        jge lua64_LBB439_31
         movsxd rdx, r8d
         mov edx, dword[rbp + 4*rdx - 192]
         lea r11d, [rdx + r10]
@@ -21727,11 +21841,11 @@ lua64_LBB439_31:
         cmovne edi, r11d
         cmovne ecx, r15d
         cmp r10d, esi
-        je lua64_LBB439_34
+        je lua64_LBB439_31
         inc r8d
         add r15d, r15d
-        jmp lua64_LBB439_31
-lua64_LBB439_34:
+        jmp lua64_LBB439_28
+lua64_LBB439_31:
         add r12d, dword[rbp - 48]
         sub r12d, edi
         inc r12d
@@ -21742,7 +21856,7 @@ lua64_LBB439_34:
         call luaH_resize
         mov rdi, rbx
         mov rsi, r14
-        mov rdx, qword[rbp - 56]
+        mov rdx, r13
         add rsp, 152
         pop rbx
         pop r12
@@ -21751,45 +21865,16 @@ lua64_LBB439_34:
         pop r15
         pop rbp
         jmp luaH_set
-lua64_LBB439_35:
-        mov rax, qword[r12 + 32]
-        mov qword[r15 + 32], rax
-        mov qword[r12 + 32], r15
-        mov r12, r15
+lua64_LBB439_42:
+        mov rax, qword[r13 + 32]
+        mov qword[r12 + 32], rax
+        mov qword[r13 + 32], r12
         mov rbx, qword[rbp - 56]
-lua64_LBB439_36:
-        mov rax, qword[rbx]
-        mov qword[r12 + 16], rax
-        mov eax, dword[rbx + 8]
-        mov dword[r12 + 24], eax
-        test al, 64
-        je lua64_LBB439_40
-        mov rax, qword[rbx]
-        test byte[rax + 9], 3
-        je lua64_LBB439_40
-        mov al, byte[r14 + 9]
-        test al, 4
-        je lua64_LBB439_40
-        mov rcx, qword[r13 + 24]
-        and al, -5
-        mov byte[r14 + 9], al
-        mov rax, qword[rcx + 112]
-        mov qword[r14 + 48], rax
-        mov qword[rcx + 112], r14
-lua64_LBB439_40:
-        mov rax, r12
-        add rsp, 152
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        ret
+        jmp lua64_LBB439_37
 lua64_LBB439_5:
-        lea rsi, [lua64_L_str_153]
+        lea rsi, [lua64_L_str_152]
 lua64_LBB439_3:
-        mov rdi, r13
+        mov rdi, rbx
         xor eax, eax
         call luaG_runerror
 mainposition:
@@ -21921,7 +22006,7 @@ luaopen_table:
         mov rdi, rbx
         xor edx, edx
         call luaL_setfuncs
-        lea r14, [lua64_L_str_154]
+        lea r14, [lua64_L_str_153]
         push -1
         pop rsi
         mov rdi, rbx
@@ -21945,7 +22030,7 @@ luaT_init:
         push rax
         mov rbx, rdi
         xor r14d, r14d
-        lea r15, [luaT_init.luaT_eventname.rel]
+        lea r15, [reltable.luaT_init]
 lua64_LBB444_1:
         cmp r14, 68
         je lua64_LBB444_3
@@ -22016,7 +22101,7 @@ lua64_LBB446_3:
         inc rcx
         jmp lua64_LBB446_5
 lua64_LBB446_4:
-        lea rcx, [lua64_L_str_180]
+        lea rcx, [lua64_L_str_179]
 lua64_LBB446_5:
         lea rbx, [rbp - 112]
         mov qword[rbx + 24], rcx
@@ -22074,16 +22159,16 @@ lua64_LBB446_7:
         call memcmp
         test eax, eax
         jne lua64_LBB446_14
-        lea rsi, [lua64_L_str_685]
+        lea rsi, [lua64_L_str_680]
         jmp lua64_LBB446_11
 lua64_LBB446_12:
-        lea rsi, [lua64_L_str_682]
+        lea rsi, [lua64_L_str_677]
         jmp lua64_LBB446_11
 lua64_LBB446_13:
-        lea rsi, [lua64_L_str_683]
+        lea rsi, [lua64_L_str_678]
         jmp lua64_LBB446_11
 lua64_LBB446_14:
-        lea rsi, [lua64_L_str_684]
+        lea rsi, [lua64_L_str_679]
 lua64_LBB446_11:
         lea rdi, [rbp - 112]
         call error
@@ -22135,46 +22220,49 @@ lua64_LBB447_2:
         inc eax
         mov rdi, qword[rbx]
         js lua64_LBB447_45
-        mov r12d, r15d
-        shl r12, 2
+        movsxd r13, r15d
+        shl r13, 2
+        xor r12d, r12d
         xor esi, esi
         xor edx, edx
-        mov rcx, r12
+        mov rcx, r13
         call luaM_realloc_
         mov qword[r14 + 24], rax
         mov dword[r14 + 88], r15d
         mov rdi, rbx
         mov rsi, rax
-        mov rdx, r12
+        mov rdx, r13
         call LoadBlock
         mov rdi, rbx
         call LoadInt
-        mov r12d, eax
+        mov r15d, eax
         inc eax
         mov rdi, qword[rbx]
         js lua64_LBB447_45
-        mov r15d, r12d
-        shl r15, 4
-        xor r13d, r13d
+        movsxd rcx, r15d
+        shl rcx, 4
         xor esi, esi
         xor edx, edx
-        mov rcx, r15
         call luaM_realloc_
         mov qword[r14 + 16], rax
-        mov dword[r14 + 84], r12d
+        mov dword[r14 + 84], r15d
+        test r15d, r15d
+        mov r13d, 0
+        cmovg r13d, r15d
+        shl r13, 4
 lua64_LBB447_5:
-        cmp r15, r13
+        cmp r13, r12
         je lua64_LBB447_7
         mov rax, qword[r14 + 16]
-        and dword[rax + r13 + 8], 0
-        add r13, 16
+        and dword[rax + r12 + 8], 0
+        add r12, 16
         jmp lua64_LBB447_5
 lua64_LBB447_7:
-        xor r12d, r12d
+        xor r15d, r15d
 lua64_LBB447_8:
-        cmp r15, r12
+        cmp r13, r15
         je lua64_LBB447_19
-        mov r13, qword[r14 + 16]
+        mov r12, qword[r14 + 16]
         mov rdi, rbx
         call LoadChar
         test eax, eax
@@ -22187,13 +22275,13 @@ lua64_LBB447_8:
         jne lua64_LBB447_18
         mov rdi, rbx
         call LoadChar
-        mov dword[r13 + r12], eax
+        mov dword[r12 + r15], eax
         push 1
         jmp lua64_LBB447_16
 lua64_LBB447_14:
         mov rdi, rbx
         call LoadString
-        mov qword[r13 + r12], rax
+        mov qword[r12 + r15], rax
         push 68
         jmp lua64_LBB447_16
 lua64_LBB447_15:
@@ -22203,14 +22291,14 @@ lua64_LBB447_15:
         pop rdx
         call LoadBlock
         movsd xmm0, qword[rbp - 48]
-        movsd qword[r13 + r12], xmm0
+        movsd qword[r12 + r15], xmm0
         push 3
 lua64_LBB447_16:
         pop rax
 lua64_LBB447_17:
-        mov dword[r13 + r12 + 8], eax
+        mov dword[r12 + r15 + 8], eax
 lua64_LBB447_18:
-        add r12, 16
+        add r15, 16
         jmp lua64_LBB447_8
 lua64_LBB447_19:
         mov rdi, rbx
@@ -22219,14 +22307,17 @@ lua64_LBB447_19:
         inc eax
         mov rdi, qword[rbx]
         js lua64_LBB447_45
-        mov r12d, r15d
-        lea rcx, [8*r12]
+        movsxd rcx, r15d
+        shl rcx, 3
         xor r13d, r13d
         xor esi, esi
         xor edx, edx
         call luaM_realloc_
         mov qword[r14 + 32], rax
         mov dword[r14 + 96], r15d
+        test r15d, r15d
+        mov r12d, 0
+        cmovg r12d, r15d
 lua64_LBB447_21:
         cmp r12, r13
         je lua64_LBB447_23
@@ -22247,40 +22338,43 @@ lua64_LBB447_24:
         jmp lua64_LBB447_24
 lua64_LBB447_26:
         call LoadInt
-        mov r12d, eax
+        mov r15d, eax
         inc eax
         mov rdi, qword[rbx]
         js lua64_LBB447_45
-        mov r15d, r12d
-        shl r15, 4
+        movsxd rcx, r15d
+        shl rcx, 4
         xor r13d, r13d
         xor esi, esi
         xor edx, edx
-        mov rcx, r15
         call luaM_realloc_
         mov qword[r14 + 56], rax
-        mov dword[r14 + 80], r12d
+        mov dword[r14 + 80], r15d
+        test r15d, r15d
+        mov r12d, 0
+        cmovg r12d, r15d
+        shl r12, 4
 lua64_LBB447_28:
-        cmp r15, r13
+        cmp r12, r13
         je lua64_LBB447_30
         mov rax, qword[r14 + 56]
         and qword[rax + r13], 0
         add r13, 16
         jmp lua64_LBB447_28
 lua64_LBB447_30:
-        xor r12d, r12d
+        xor r15d, r15d
 lua64_LBB447_31:
         mov rdi, rbx
-        cmp r15, r12
+        cmp r12, r15
         je lua64_LBB447_33
         call LoadChar
         mov rcx, qword[r14 + 56]
-        mov byte[rcx + r12 + 8], al
+        mov byte[rcx + r15 + 8], al
         mov rdi, rbx
         call LoadChar
         mov rcx, qword[r14 + 56]
-        mov byte[rcx + r12 + 9], al
-        add r12, 16
+        mov byte[rcx + r15 + 9], al
+        add r15, 16
         jmp lua64_LBB447_31
 lua64_LBB447_33:
         call LoadString
@@ -22291,8 +22385,9 @@ lua64_LBB447_33:
         inc eax
         mov rdi, qword[rbx]
         js lua64_LBB447_45
-        mov r12d, r15d
+        movsxd r12, r15d
         shl r12, 2
+        xor r13d, r13d
         xor esi, esi
         xor edx, edx
         mov rcx, r12
@@ -22305,50 +22400,54 @@ lua64_LBB447_33:
         call LoadBlock
         mov rdi, rbx
         call LoadInt
-        mov r12d, eax
+        mov r15d, eax
         inc eax
         mov rdi, qword[rbx]
         js lua64_LBB447_45
-        mov r15d, r12d
-        shl r15, 4
-        xor r13d, r13d
+        movsxd rcx, r15d
+        shl rcx, 4
         xor esi, esi
         xor edx, edx
-        mov rcx, r15
         call luaM_realloc_
         mov qword[r14 + 48], rax
-        mov dword[r14 + 100], r12d
+        mov dword[r14 + 100], r15d
+        test r15d, r15d
+        mov r12d, 0
+        cmovg r12d, r15d
+        shl r12, 4
 lua64_LBB447_36:
-        cmp r15, r13
+        cmp r12, r13
         je lua64_LBB447_38
         mov rax, qword[r14 + 48]
         and qword[rax + r13], 0
         add r13, 16
         jmp lua64_LBB447_36
 lua64_LBB447_38:
-        xor r12d, r12d
+        xor r15d, r15d
 lua64_LBB447_39:
         mov rdi, rbx
-        cmp r15, r12
+        cmp r12, r15
         je lua64_LBB447_41
         call LoadString
         mov rcx, qword[r14 + 48]
-        mov qword[rcx + r12], rax
+        mov qword[rcx + r15], rax
         mov rdi, rbx
         call LoadInt
         mov rcx, qword[r14 + 48]
-        mov dword[rcx + r12 + 8], eax
+        mov dword[rcx + r15 + 8], eax
         mov rdi, rbx
         call LoadInt
         mov rcx, qword[r14 + 48]
-        mov dword[rcx + r12 + 12], eax
-        add r12, 16
+        mov dword[rcx + r15 + 12], eax
+        add r15, 16
         jmp lua64_LBB447_39
 lua64_LBB447_41:
         call LoadInt
         mov r15d, eax
-        shl r15, 4
         xor r12d, r12d
+        test eax, eax
+        cmovle r15d, r12d
+        shl r15, 4
 lua64_LBB447_42:
         cmp r15, r12
         je lua64_LBB447_44
@@ -22385,7 +22484,7 @@ luaU_header:
         mov rax, 2256232287109202
         mov qword[rbx + 4], rax
         add rbx, 12
-        lea rsi, [lua64_L_str_183]
+        lea rsi, [lua64_L_str_182]
         push 6
         pop rdx
         mov rdi, rbx
@@ -22448,7 +22547,7 @@ lua64_LBB449_4:
         push 4
         pop rax
         sub eax, r14d
-        shl eax, 4
+        shl rax, 4
         sub rsi, rax
         mov rax, qword[rbx + 32]
         movzx ecx, byte[rax + 34]
@@ -22615,8 +22714,8 @@ luaZ_openspace:
         mov rax, rdx
         mov rbx, rsi
         mov rdx, qword[rsi + 16]
-        cmp rax, rdx
-        jbe lua64_LBB453_1
+        cmp rdx, rax
+        jae lua64_LBB453_1
         cmp rax, 33
         push 32
         pop r14
@@ -22704,8 +22803,8 @@ lua64_LBB454_8:
         jmp lua64_LBB454_13
 lua64_LBB454_20:
         test r14d, 8372224
-        je lua64_LBB454_22
-        jmp lua64_LBB454_21
+        jne lua64_LBB454_21
+        jmp lua64_LBB454_22
 lua64_LBB454_9:
         mov r13b, 1
         jmp lua64_LBB454_13
@@ -22773,36 +22872,30 @@ lua64_LBB454_15:
 luaZ_fill:
         push rbp
         mov rbp, rsp
-        push r14
         push rbx
-        sub rsp, 16
+        push rax
         mov rbx, rdi
         mov rsi, qword[rdi + 24]
         mov rdi, qword[rdi + 32]
-        lea r14, [rbp - 24]
-        mov rdx, r14
+        lea rdx, [rbp - 16]
         call qword[rbx + 16]
-        test rax, rax
-        sete dl
-        mov rcx, qword[r14]
-        test rcx, rcx
-        sete sil
-        or sil, dl
-        je lua64_LBB455_2
         push -1
-        pop rax
-        jmp lua64_LBB455_3
-lua64_LBB455_2:
-        dec rcx
-        mov qword[rbx], rcx
+        pop rcx
+        test rax, rax
+        je lua64_LBB455_3
+        mov rdx, qword[rbp - 16]
+        test rdx, rdx
+        je lua64_LBB455_3
+        dec rdx
+        mov qword[rbx], rdx
         mov rcx, rax
         inc rcx
         mov qword[rbx + 8], rcx
-        movzx eax, byte[rax]
+        movzx ecx, byte[rax]
 lua64_LBB455_3:
-        add rsp, 16
+        mov eax, ecx
+        add rsp, 8
         pop rbx
-        pop r14
         pop rbp
         ret
 luaZ_read:
@@ -22911,7 +23004,7 @@ interpreter:
         jmp lua64_LBB457_6
 lua64_LBB457_1:
         mov rdi, qword[r14]
-        lea rsi, [lua64_L_str_193]
+        lea rsi, [lua64_L_str_192]
         call l_message
         push 1
         pop rax
@@ -22920,7 +23013,7 @@ lua64_LBB457_4:
         xor eax, eax
 lua64_LBB457_6:
         test rax, rax
-        lea rsi, [lua64_L_str_696]
+        lea rsi, [lua64_L_str_691]
         cmovne rsi, rax
         mov rdi, qword[progname]
         call l_message
@@ -22951,7 +23044,7 @@ l_message:
         je lua64_LBB458_2
         mov rdx, rdi
         mov rdi, qword[stderr]
-        lea rsi, [lua64_L_str_688]
+        lea rsi, [lua64_L_str_683]
         xor eax, eax
         call fprintf
 lua64_LBB458_2:
@@ -22974,9 +23067,9 @@ pmain:
         push r13
         push r12
         push rbx
-        sub rsp, 40
+        sub rsp, 56
         mov rbx, rdi
-        xor r13d, r13d
+        xor r14d, r14d
         push 1
         pop r12
         mov esi, r12d
@@ -22987,6 +23080,8 @@ pmain:
         pop rsi
         mov rdi, rbx
         call lua_touserdata
+        and dword[rbp - 72], 0
+        and dword[rbp - 76], 0
         mov rcx, qword[rax]
         test rcx, rcx
         je lua64_LBB459_3
@@ -22994,90 +23089,93 @@ pmain:
         je lua64_LBB459_3
         mov qword[progname], rcx
 lua64_LBB459_3:
+        lea rdx, [rbp - 72]
         push -1
         pop rcx
-        xor r14d, r14d
-        xor edi, edi
+        lea rsi, [rbp - 76]
         xor r15d, r15d
-        mov r8d, r12d
+        mov r9d, r12d
 lua64_LBB459_4:
-        movsxd rdx, r8d
-        mov rdx, qword[rax + 8*rdx]
-        mov qword[rbp - 48], 0
-        test rdx, rdx
+        movsxd rdi, r9d
+        mov rdi, qword[rax + 8*rdi]
+        xor r8d, r8d
+        mov qword[rbp - 48], r8
+        test rdi, rdi
         je lua64_LBB459_16
-        cmp byte[rdx], 45
-        jne lua64_LBB459_35
-        movzx esi, byte[rdx + 1]
-        cmp esi, 69
+        cmp byte[rdi], 45
+        jne lua64_LBB459_37
+        movzx r8d, byte[rdi + 1]
+        cmp r8d, 69
         je lua64_LBB459_7
-        cmp esi, 101
-        je lua64_LBB459_28
-        cmp esi, 105
+        cmp r8d, 101
+        je lua64_LBB459_30
+        cmp r8d, 105
         je lua64_LBB459_26
-        cmp esi, 108
-        je lua64_LBB459_29
-        cmp esi, 118
+        cmp r8d, 108
+        je lua64_LBB459_31
+        cmp r8d, 118
         jne lua64_LBB459_12
-        cmp byte[rdx + 2], 0
-        mov edi, r12d
-        jne lua64_LBB459_36
-        jmp lua64_LBB459_33
-lua64_LBB459_28:
+        cmp byte[rdi + 2], 0
+        jmp lua64_LBB459_28
+lua64_LBB459_30:
         mov r14d, r12d
-lua64_LBB459_29:
-        cmp byte[rdx + 2], 0
-        jne lua64_LBB459_33
-        lea edx, [r8 + 1]
-        movsxd rsi, edx
-        mov rsi, qword[rax + 8*rsi]
-        test rsi, rsi
-        je lua64_LBB459_34
-        cmp byte[rsi], 45
-        je lua64_LBB459_34
-        mov r8d, edx
-        jmp lua64_LBB459_33
+lua64_LBB459_31:
+        cmp byte[rdi + 2], 0
+        jne lua64_LBB459_35
+        lea edi, [r9 + 1]
+        movsxd r8, edi
+        mov r8, qword[rax + 8*r8]
+        test r8, r8
+        je lua64_LBB459_36
+        cmp byte[r8], 45
+        je lua64_LBB459_36
+        mov r9d, edi
+        jmp lua64_LBB459_35
 lua64_LBB459_26:
-        cmp byte[rdx + 2], 0
-        mov edi, r12d
+        cmp byte[rdi + 2], 0
         mov r15d, r12d
-        jne lua64_LBB459_36
-        jmp lua64_LBB459_33
+lua64_LBB459_28:
+        mov rdi, rsi
+        je lua64_LBB459_29
+        jmp lua64_LBB459_38
 lua64_LBB459_7:
-        mov r13d, r12d
-lua64_LBB459_33:
-        inc r8d
+        mov rdi, rdx
+lua64_LBB459_29:
+        mov dword[rdi], 1
+lua64_LBB459_35:
+        inc r9d
         jmp lua64_LBB459_4
 lua64_LBB459_12:
-        test esi, esi
-        je lua64_LBB459_35
-        cmp esi, 45
-        jne lua64_LBB459_34
-        cmp byte[rdx + 2], 0
-        jne lua64_LBB459_36
-        inc r8d
-        movsxd rcx, r8d
-        cmp qword[rax + 8*rcx], 0
-        jne lua64_LBB459_35
-        jmp lua64_LBB459_16
-lua64_LBB459_34:
-        neg r8d
-lua64_LBB459_35:
-        mov ecx, r8d
-        mov edx, r8d
-        mov qword[rbp - 48], rdx
         test r8d, r8d
-        js lua64_LBB459_36
+        je lua64_LBB459_37
+        cmp r8d, 45
+        jne lua64_LBB459_36
+        cmp byte[rdi + 2], 0
+        jne lua64_LBB459_38
+        inc r9d
+        movsxd rcx, r9d
+        cmp qword[rax + 8*rcx], 0
+        jne lua64_LBB459_37
+        jmp lua64_LBB459_16
+lua64_LBB459_36:
+        neg r9d
+lua64_LBB459_37:
+        mov ecx, r9d
+        mov edx, r9d
+        mov qword[rbp - 48], rdx
+        test r9d, r9d
+        js lua64_LBB459_38
 lua64_LBB459_16:
         mov qword[rbp - 64], rax
-        mov dword[rbp - 76], edi
-        test edi, edi
+        mov eax, dword[rbp - 76]
+        mov dword[rbp - 80], eax
+        test eax, eax
         je lua64_LBB459_18
         call print_version
 lua64_LBB459_18:
-        mov dword[rbp - 72], r14d
-        mov dword[rbp - 80], r15d
-        test r13d, r13d
+        mov qword[rbp - 96], r14
+        mov dword[rbp - 84], r15d
+        cmp dword[rbp - 72], 0
         je lua64_LBB459_20
         mov rax, qword[rbx + 16]
         push 1
@@ -23085,7 +23183,7 @@ lua64_LBB459_18:
         mov dword[rax], ecx
         mov dword[rax + 8], ecx
         add qword[rbx + 16], 16
-        lea rdx, [lua64_L_str_563]
+        lea rdx, [lua64_L_str_559]
         mov rdi, rbx
         mov esi, -1001000
         call lua_setfield
@@ -23112,48 +23210,48 @@ lua64_LBB459_20:
         mov rdx, qword[rbp - 64]
 lua64_LBB459_21:
         cmp r15d, dword[rbp - 56]
-        jge lua64_LBB459_49
+        jge lua64_LBB459_51
         movsxd rax, r15d
         mov r13, qword[rdx + 8*rax]
         movzx ecx, byte[r13 + 1]
         cmp ecx, 108
-        je lua64_LBB459_42
-        cmp ecx, 101
-        jne lua64_LBB459_48
-        cmp byte[r13 + 2], 0
-        je lua64_LBB459_37
-        add r13, 2
-        jmp lua64_LBB459_38
-lua64_LBB459_42:
-        cmp byte[r13 + 2], 0
         je lua64_LBB459_44
+        cmp ecx, 101
+        jne lua64_LBB459_50
+        cmp byte[r13 + 2], 0
+        je lua64_LBB459_39
         add r13, 2
-        jmp lua64_LBB459_45
-lua64_LBB459_37:
+        jmp lua64_LBB459_40
+lua64_LBB459_44:
+        cmp byte[r13 + 2], 0
+        je lua64_LBB459_46
+        add r13, 2
+        jmp lua64_LBB459_47
+lua64_LBB459_39:
         inc r15d
         mov r13, qword[rdx + 8*rax + 8]
-lua64_LBB459_38:
+lua64_LBB459_40:
         mov rdi, r13
         call strlen
         mov rdi, rbx
         mov rsi, r13
         mov rdx, rax
-        lea rcx, [lua64_L_str_697]
+        lea rcx, [lua64_L_str_692]
         xor r8d, r8d
         call luaL_loadbufferx
         mov r12d, eax
         test eax, eax
-        jne lua64_LBB459_40
+        jne lua64_LBB459_42
         mov rdi, rbx
         xor esi, esi
         xor edx, edx
         call docall
         mov r12d, eax
-        jmp lua64_LBB459_40
-lua64_LBB459_44:
+        jmp lua64_LBB459_42
+lua64_LBB459_46:
         inc r15d
         mov r13, qword[rdx + 8*rax + 8]
-lua64_LBB459_45:
+lua64_LBB459_47:
         mov rdi, rbx
         mov esi, -1001000
         push 2
@@ -23162,7 +23260,7 @@ lua64_LBB459_45:
         mov rdi, rbx
         push -1
         pop rsi
-        lea rdx, [lua64_L_str_565]
+        lea rdx, [lua64_L_str_561]
         call lua_getfield
         mov rdi, rbx
         mov rsi, r13
@@ -23176,33 +23274,32 @@ lua64_LBB459_45:
         push -2
         pop rsi
         test eax, eax
-        je lua64_LBB459_46
+        je lua64_LBB459_48
         call lua_remove
-        jmp lua64_LBB459_40
-lua64_LBB459_46:
+        jmp lua64_LBB459_42
+lua64_LBB459_48:
         mov rdx, r13
         call lua_setfield
         add qword[rbx + 16], -16
-lua64_LBB459_40:
+lua64_LBB459_42:
         mov rdi, rbx
         mov esi, r12d
         call report
         test r12d, r12d
         mov rdx, qword[rbp - 64]
-        jne lua64_LBB459_41
-lua64_LBB459_48:
+        jne lua64_LBB459_43
+lua64_LBB459_50:
         inc r15d
         jmp lua64_LBB459_21
-lua64_LBB459_49:
-        cmp dword[rbp - 48], 0
-        mov ecx, dword[rbp - 72]
-        je lua64_LBB459_64
-        xor r15d, r15d
 lua64_LBB459_51:
+        cmp dword[rbp - 48], 0
+        je lua64_LBB459_66
+        xor r15d, r15d
+lua64_LBB459_53:
         movsxd r13, r15d
         lea r15d, [r13 + 1]
         cmp qword[rdx + 8*r13], 0
-        jne lua64_LBB459_51
+        jne lua64_LBB459_53
         mov rax, qword[rbp - 48]
         lea r14d, [rax + 1]
         mov esi, r15d
@@ -23210,35 +23307,35 @@ lua64_LBB459_51:
         lea eax, [rsi - 2]
         mov dword[rbp - 68], eax
         inc esi
-        lea rdx, [lua64_L_str_700]
+        lea rdx, [lua64_L_str_695]
         mov rdi, rbx
         call luaL_checkstack
         mov dword[rbp - 56], r14d
         movsxd r14, r14d
         lea r12d, [r15 - 1]
-lua64_LBB459_53:
+lua64_LBB459_55:
         cmp r14, r13
         mov rax, qword[rbp - 64]
-        jge lua64_LBB459_55
+        jge lua64_LBB459_57
         mov rsi, qword[rax + 8*r14]
         mov rdi, rbx
         call lua_pushstring
         inc r14
-        jmp lua64_LBB459_53
-lua64_LBB459_36:
+        jmp lua64_LBB459_55
+lua64_LBB459_38:
         neg ecx
         movsxd rcx, ecx
         mov rbx, qword[rax + 8*rcx]
         mov rdi, qword[stderr]
         mov rdx, qword[progname]
-        lea rsi, [lua64_L_str_688]
+        lea rsi, [lua64_L_str_683]
         xor r14d, r14d
         xor eax, eax
         call fprintf
         mov al, byte[rbx + 1]
         cmp al, 108
-        lea rcx, [lua64_L_str_689]
-        lea rsi, [lua64_L_str_690]
+        lea rcx, [lua64_L_str_684]
+        lea rsi, [lua64_L_str_685]
         cmove rsi, rcx
         cmp al, 101
         cmove rsi, rcx
@@ -23248,11 +23345,14 @@ lua64_LBB459_36:
         call fprintf
         mov rdi, qword[stderr]
         mov rdx, qword[progname]
-        lea rsi, [lua64_L_str_691]
+        lea rsi, [lua64_L_str_686]
         xor eax, eax
         call fprintf
-        jmp lua64_LBB459_69
-lua64_LBB459_55:
+        jmp lua64_LBB459_71
+lua64_LBB459_43:
+        xor r14d, r14d
+        jmp lua64_LBB459_71
+lua64_LBB459_57:
         mov rdi, rbx
         mov esi, dword[rbp - 68]
         mov edx, dword[rbp - 56]
@@ -23262,10 +23362,10 @@ lua64_LBB459_55:
         xor r14d, r14d
         test r12d, r12d
         cmovle r12d, r14d
-lua64_LBB459_56:
+lua64_LBB459_58:
         cmp r12, r14
         mov rax, qword[rbp - 64]
-        je lua64_LBB459_58
+        je lua64_LBB459_60
         mov rsi, qword[rax + 8*r14]
         mov rdi, rbx
         call lua_pushstring
@@ -23275,81 +23375,78 @@ lua64_LBB459_56:
         pop rsi
         call lua_rawseti
         inc r14
-        jmp lua64_LBB459_56
-lua64_LBB459_58:
-        lea rsi, [lua64_L_str_698]
+        jmp lua64_LBB459_58
+lua64_LBB459_60:
+        lea rsi, [lua64_L_str_693]
         mov rdi, rbx
         mov r12, rax
         call lua_setglobal
         mov r14d, dword[rbp - 48]
         mov r13, qword[r12 + 8*r14]
-        lea rsi, [lua64_L_str_557]
+        lea rsi, [lua64_L_str_553]
         mov rdi, r13
         call strcmp
         test eax, eax
-        jne lua64_LBB459_60
+        jne lua64_LBB459_62
         mov rdi, qword[r12 + 8*r14 - 8]
-        lea rsi, [lua64_L_str_699]
+        lea rsi, [lua64_L_str_694]
         call strcmp
         xor ecx, ecx
         test eax, eax
         cmovne r13, rcx
-lua64_LBB459_60:
+lua64_LBB459_62:
         mov rdi, rbx
         mov rsi, r13
         xor edx, edx
         call luaL_loadfilex
-        mov r14d, eax
-        mov eax, dword[rbp - 56]
-        sub eax, r15d
-        mov r15d, eax
+        mov r13d, eax
+        mov r14d, dword[rbp - 56]
+        sub r14d, r15d
         mov rdi, rbx
-        mov esi, eax
+        mov esi, r14d
         call lua_insert
-        test r14d, r14d
-        je lua64_LBB459_61
+        test r13d, r13d
+        je lua64_LBB459_63
         mov rdi, rbx
-        mov esi, r15d
+        mov esi, r14d
         call lua_settop
-        jmp lua64_LBB459_63
-lua64_LBB459_61:
+        jmp lua64_LBB459_65
+lua64_LBB459_63:
         push -1
         pop rdx
         mov rdi, rbx
         mov esi, dword[rbp - 68]
         call docall
-        mov r14d, eax
-lua64_LBB459_63:
+        mov r13d, eax
+lua64_LBB459_65:
         mov rdi, rbx
-        mov esi, r14d
+        mov esi, r13d
         call report
-        test r14d, r14d
-        mov ecx, dword[rbp - 72]
-        je lua64_LBB459_64
-lua64_LBB459_41:
         xor r14d, r14d
-        jmp lua64_LBB459_69
-lua64_LBB459_64:
-        cmp dword[rbp - 80], 0
-        jne lua64_LBB459_67
+        test r13d, r13d
+        jne lua64_LBB459_71
+lua64_LBB459_66:
+        cmp dword[rbp - 84], 0
+        jne lua64_LBB459_69
+        mov ecx, dword[rbp - 80]
+        or ecx, dword[rbp - 96]
         mov rax, qword[rbp - 48]
         or eax, ecx
-        or eax, dword[rbp - 76]
-        jne lua64_LBB459_68
+        jne lua64_LBB459_70
         call print_version
-lua64_LBB459_67:
+lua64_LBB459_69:
         mov rdi, rbx
         call dotty
-lua64_LBB459_68:
+lua64_LBB459_70:
         mov rax, qword[rbx + 16]
         push 1
         pop r14
         mov dword[rax], r14d
         mov dword[rax + 8], r14d
         add qword[rbx + 16], 16
-lua64_LBB459_69:
+lua64_LBB459_71:
         mov eax, r14d
-        add rsp, 40
+        add rsp, 56
         pop rbx
         pop r12
         pop r13
@@ -23389,37 +23486,37 @@ lua64_LBB460_4:
         cmp byte[r13], 45
         jne lua64_LBB460_8
         mov rdi, r13
-        lea rsi, [lua64_L_str_699]
+        lea rsi, [lua64_L_str_694]
         call strcmp
         test eax, eax
         je lua64_LBB460_7
         mov rdi, r13
-        lea rsi, [lua64_L_str_557]
+        lea rsi, [lua64_L_str_553]
         call strcmp
         test eax, eax
         je lua64_LBB460_8
         mov rdi, r13
-        lea rsi, [lua64_L_str_708]
+        lea rsi, [lua64_L_str_703]
         call strcmp
         test eax, eax
         je lua64_LBB460_17
         mov rdi, r13
-        lea rsi, [lua64_L_str_709]
+        lea rsi, [lua64_L_str_704]
         call strcmp
         test eax, eax
         je lua64_LBB460_19
         mov rdi, r13
-        lea rsi, [lua64_L_str_711]
+        lea rsi, [lua64_L_str_706]
         call strcmp
         test eax, eax
         je lua64_LBB460_27
         mov rdi, r13
-        lea rsi, [lua64_L_str_712]
+        lea rsi, [lua64_L_str_707]
         call strcmp
         test eax, eax
         je lua64_LBB460_29
         mov rdi, r13
-        lea rsi, [lua64_L_str_713]
+        lea rsi, [lua64_L_str_708]
         call strcmp
         test eax, eax
         jne lua64_LBB460_37
@@ -23441,8 +23538,8 @@ lua64_LBB460_19:
         cmp eax, 45
         je lua64_LBB460_23
         test eax, eax
-        je lua64_LBB460_22
-        jmp lua64_LBB460_24
+        jne lua64_LBB460_24
+        jmp lua64_LBB460_22
 lua64_LBB460_27:
         mov byte[dumping], 1
         jmp lua64_LBB460_32
@@ -23451,7 +23548,7 @@ lua64_LBB460_23:
         jne lua64_LBB460_22
 lua64_LBB460_24:
         inc r12d
-        lea rsi, [lua64_L_str_557]
+        lea rsi, [lua64_L_str_553]
         call strcmp
         test eax, eax
         jne lua64_LBB460_32
@@ -23487,7 +23584,7 @@ lua64_LBB460_12:
         test r14d, r14d
         je lua64_LBB460_33
         lea rdi, [lua64_L_str_15]
-        lea rsi, [lua64_L_str_692]
+        lea rsi, [lua64_L_str_687]
         xor eax, eax
         call printf
         lea eax, [rbx - 1]
@@ -23509,7 +23606,8 @@ lua64_LBB460_33:
         xor edx, edx
         call lua_pushcclosure
         mov rax, qword[r15 + 16]
-        cvtsi2sd xmm0, ebx
+        mov ecx, ebx
+        cvtsi2sd xmm0, rcx
         movsd qword[rax], xmm0
         mov dword[rax + 8], 3
         mov rax, qword[r15 + 16]
@@ -23540,16 +23638,16 @@ lua64_LBB460_33:
         pop rbp
         ret
 lua64_LBB460_22:
-        lea rdi, [lua64_L_str_710]
+        lea rdi, [lua64_L_str_705]
         call usage
 lua64_LBB460_37:
         mov rdi, r13
         call usage
 lua64_LBB460_38:
-        lea rdi, [lua64_L_str_194]
+        lea rdi, [lua64_L_str_193]
         call usage
 lua64_LBB460_39:
-        lea rdi, [lua64_L_str_193]
+        lea rdi, [lua64_L_str_192]
         call fatal
 lua64_LBB460_40:
         push -1
@@ -23569,14 +23667,14 @@ usage:
         cmp byte[rdi], 45
         mov rdi, qword[stderr]
         mov rdx, qword[compiler_name]
-        lea rax, [lua64_L_str_714]
-        lea rsi, [lua64_L_str_715]
+        lea rax, [lua64_L_str_709]
+        lea rsi, [lua64_L_str_710]
         cmove rsi, rax
         xor eax, eax
         call fprintf
         mov rdi, qword[stderr]
         mov rdx, qword[compiler_name]
-        lea rsi, [lua64_L_str_716]
+        lea rsi, [lua64_L_str_711]
         lea rcx, [Output]
         xor eax, eax
         call fprintf
@@ -23589,7 +23687,7 @@ fatal:
         mov rcx, rdi
         mov rdi, qword[stderr]
         mov rdx, qword[compiler_name]
-        lea rsi, [lua64_L_str_715]
+        lea rsi, [lua64_L_str_710]
         xor eax, eax
         call fprintf
         push 1
@@ -23631,7 +23729,7 @@ lua64_LBB463_2:
         je lua64_LBB463_6
         mov r13, qword[r15 + 8*r12]
         mov rdi, r13
-        lea rsi, [lua64_L_str_557]
+        lea rsi, [lua64_L_str_553]
         call strcmp
         test eax, eax
         mov eax, 0
@@ -23664,7 +23762,7 @@ lua64_LBB463_8:
         lea rdx, [rbp - 52]
         mov dword[rdx], r13d
         lea rsi, [reader]
-        lea rcx, [lua64_L_str_719]
+        lea rcx, [lua64_L_str_714]
         mov r12, r14
         mov rdi, r14
         xor r8d, r8d
@@ -23716,7 +23814,7 @@ lua64_LBB463_18:
         mov rdi, qword[output]
         test rdi, rdi
         je lua64_LBB463_20
-        lea rsi, [lua64_L_str_718]
+        lea rsi, [lua64_L_str_713]
         call fopen
         mov r14, rax
         jmp lua64_LBB463_22
@@ -23748,7 +23846,7 @@ lua64_LBB463_25:
         pop rbp
         ret
 lua64_LBB463_26:
-        lea rdi, [lua64_L_str_717]
+        lea rdi, [lua64_L_str_712]
         call fatal
 lua64_LBB463_9:
         push -1
@@ -23759,10 +23857,10 @@ lua64_LBB463_27:
         lea rdi, [lua64_L_str_41]
         call cannot
 lua64_LBB463_28:
-        lea rdi, [lua64_L_str_443]
+        lea rdi, [lua64_L_str_439]
         call cannot
 lua64_LBB463_29:
-        lea rdi, [lua64_L_str_436]
+        lea rdi, [lua64_L_str_432]
         call cannot
 lua_tool:
         push rbp
@@ -23783,92 +23881,92 @@ lua_tool:
         cmp rax, 1
         sete cl
         test ebx, ebx
-        lea rax, [lua64_L_str_196]
-        lea rdx, [lua64_L_str_195]
+        lea rax, [lua64_L_str_195]
+        lea rdx, [lua64_L_str_194]
         cmove rdx, rax
         mov dword[attached], ecx
         mov qword[lua_tool.argv], rdx
         push 1
         pop rdi
         lea rax, [lua_tool.argv]
-lua64_LBB464_1:
+lua64_LBB464_3:
         test r14, r14
         je lua64_LBB464_26
         mov cl, byte[r14]
         test cl, cl
         je lua64_LBB464_26
-lua64_LBB464_3:
+lua64_LBB464_5:
         cmp cl, 9
         je lua64_LBB464_30
         movzx ecx, cl
         cmp ecx, 32
-        jne lua64_LBB464_5
+        jne lua64_LBB464_7
 lua64_LBB464_30:
         mov cl, byte[r14 + 1]
         inc r14
-        jmp lua64_LBB464_3
-lua64_LBB464_5:
+        jmp lua64_LBB464_5
+lua64_LBB464_7:
         test ecx, ecx
         je lua64_LBB464_26
         cmp rdi, 129
-        je lua64_LBB464_7
+        je lua64_LBB464_9
         mov qword[rax + 8*rdi], r14
         inc rdi
         xor edx, edx
         mov rcx, r14
-lua64_LBB464_10:
+lua64_LBB464_12:
         mov r8, r14
         mov r9d, edx
-lua64_LBB464_11:
+lua64_LBB464_13:
         mov edx, r9d
         mov r14, r8
         movzx esi, byte[r8]
         test esi, esi
-        je lua64_LBB464_22
+        je lua64_LBB464_24
         test dl, dl
-        jne lua64_LBB464_17
+        jne lua64_LBB464_19
         cmp esi, 9
-        je lua64_LBB464_24
+        je lua64_LBB464_1
         cmp esi, 32
-        je lua64_LBB464_24
+        je lua64_LBB464_1
         inc r14
         mov r8, r14
         mov r9d, esi
         cmp esi, 34
-        je lua64_LBB464_11
+        je lua64_LBB464_13
         mov r8, r14
         mov r9d, esi
         cmp esi, 39
-        je lua64_LBB464_11
-        jmp lua64_LBB464_20
-lua64_LBB464_17:
+        je lua64_LBB464_13
+        jmp lua64_LBB464_22
+lua64_LBB464_19:
         lea r8, [r14 + 1]
         xor r9d, r9d
         cmp sil, dl
-        je lua64_LBB464_11
+        je lua64_LBB464_13
         cmp sil, 92
-        jne lua64_LBB464_19
+        jne lua64_LBB464_21
         cmp byte[r14 + 1], dl
         movzx r9d, dl
         movzx esi, sil
         cmove esi, r9d
         lea r9, [r14 + 2]
         cmove r8, r9
-lua64_LBB464_19:
+lua64_LBB464_21:
         mov r14, r8
-lua64_LBB464_20:
+lua64_LBB464_22:
         mov byte[rcx], sil
         inc rcx
-        jmp lua64_LBB464_10
-lua64_LBB464_24:
+        jmp lua64_LBB464_12
+lua64_LBB464_1:
         inc r14
-        jmp lua64_LBB464_25
-lua64_LBB464_22:
+        jmp lua64_LBB464_2
+lua64_LBB464_24:
         test dl, dl
-        jne lua64_LBB464_23
-lua64_LBB464_25:
+        jne lua64_LBB464_25
+lua64_LBB464_2:
         mov byte[rcx], 0
-        jmp lua64_LBB464_1
+        jmp lua64_LBB464_3
 lua64_LBB464_26:
         mov ecx, edi
         and qword[rax + 8*rcx], 0
@@ -23888,12 +23986,12 @@ lua64_LBB464_29:
         pop r14
         pop rbp
         ret
-lua64_LBB464_7:
+lua64_LBB464_9:
+        lea rdi, [lua64_L_str_196]
+        jmp lua64_LBB464_10
+lua64_LBB464_25:
         lea rdi, [lua64_L_str_197]
-        jmp lua64_LBB464_8
-lua64_LBB464_23:
-        lea rdi, [lua64_L_str_198]
-lua64_LBB464_8:
+lua64_LBB464_10:
         call puts
         push 1
         pop rbx
@@ -23949,7 +24047,7 @@ key_in:
         pop r12
 lua64_LBB466_1:
         cmp byte[closed], 0
-        jne lua64_LBB466_13
+        jne lua64_LBB466_14
         mov esi, 2065
         mov rdi, r14
         mov rdx, r15
@@ -23957,7 +24055,7 @@ lua64_LBB466_1:
         xor r8d, r8d
         call k64_call
         test rax, rbx
-        jne lua64_LBB466_12
+        jne lua64_LBB466_13
         mov r13, rax
         bt r13d, 11
         jae lua64_LBB466_5
@@ -23967,30 +24065,29 @@ lua64_LBB466_5:
         je lua64_LBB466_1
         mov edi, r12d
         call sample_input
-        mov ecx, edx
-        and ecx, 255
-        sete sil
         test dl, dl
-        sets dl
-        or dl, sil
+        je lua64_LBB466_1
+        mov ecx, edx
+        and ecx, 128
         jne lua64_LBB466_1
-        cmp ecx, 1
-        je lua64_LBB466_16
-        cmp ecx, 14
-        je lua64_LBB466_18
-        cmp ecx, 28
+        cmp dl, 1
         je lua64_LBB466_17
+        movzx ecx, dl
+        cmp ecx, 14
+        je lua64_LBB466_19
+        cmp ecx, 28
+        je lua64_LBB466_18
         test rax, rax
         je lua64_LBB466_1
         movzx eax, al
-        jmp lua64_LBB466_15
-lua64_LBB466_12:
-        mov byte[closed], 1
+        jmp lua64_LBB466_16
 lua64_LBB466_13:
-        push -1
+        mov byte[closed], 1
 lua64_LBB466_14:
-        pop rax
+        push -1
 lua64_LBB466_15:
+        pop rax
+lua64_LBB466_16:
         add rsp, 8
         pop rbx
         pop r12
@@ -23999,15 +24096,15 @@ lua64_LBB466_15:
         pop r15
         pop rbp
         ret
-lua64_LBB466_16:
-        push 27
-        jmp lua64_LBB466_14
 lua64_LBB466_17:
-        push 10
-        jmp lua64_LBB466_14
+        push 27
+        jmp lua64_LBB466_15
 lua64_LBB466_18:
+        push 10
+        jmp lua64_LBB466_15
+lua64_LBB466_19:
         push 8
-        jmp lua64_LBB466_14
+        jmp lua64_LBB466_15
 show_console:
         push rbp
         mov rbp, rsp
@@ -24023,7 +24120,7 @@ show_console:
         jne lua64_LBB467_14
         test byte[closed], 1
         jne lua64_LBB467_14
-        lea r8, [lua64_L_str_199]
+        lea r8, [lua64_L_str_198]
         mov edi, 192
         mov esi, 150
         mov edx, 640
@@ -24049,34 +24146,33 @@ lua64_LBB467_14:
         pop rbp
         ret
 lua64_LBB467_6:
-        mov qword[rbp - 48], rcx
-        lea rbx, [text]
-        xor r13d, r13d
+        lea r15, [text]
+        xor r12d, r12d
 lua64_LBB467_7:
-        cmp r13, 25
+        cmp r12, 25
         je lua64_LBB467_16
-        mov r14d, r13d
-        shl r14d, 4
-        mov r12, rbx
-        xor r15d, r15d
+        mov ebx, r12d
+        shl ebx, 4
+        mov r13, r15
+        xor r14d, r14d
 lua64_LBB467_9:
-        cmp r15, 640
+        cmp r14, 640
         je lua64_LBB467_10
-        movzx edx, byte[r12]
+        movzx edx, byte[r13]
         test edx, edx
         je lua64_LBB467_13
-        mov edi, r15d
-        mov esi, r14d
+        mov edi, r14d
+        mov esi, ebx
         mov ecx, 12632256
         xor r8d, r8d
         call glyph
 lua64_LBB467_13:
-        add r15, 8
-        inc r12
+        add r14, 8
+        inc r13
         jmp lua64_LBB467_9
 lua64_LBB467_10:
-        inc r13
-        add rbx, 80
+        inc r12
+        add r15, 80
         jmp lua64_LBB467_7
 lua64_LBB467_16:
         mov edi, dword[col]
@@ -24088,9 +24184,9 @@ lua64_LBB467_16:
         mov ecx, 16777215
         xor r8d, r8d
         call glyph
+        mov rdi, qword[canvas]
         mov esi, dword[width]
         mov edx, dword[height]
-        mov rdi, qword[rbp - 48]
         add rsp, 8
         pop rbx
         pop r12
@@ -24265,7 +24361,7 @@ lua64_LBB469_1:
         movzx r14d, byte[rax + rcx]
         mov rax, qword[rbp - 64]
         mov qword[rbp - 80], rcx
-        lea r12d, [rax + rcx]
+        lea r12d, [rcx + rax]
         xor ebx, ebx
 lua64_LBB469_3:
         cmp r13d, ebx
@@ -24294,10 +24390,10 @@ lua64_LBB469_8:
         ret
 pixel:
         mov eax, dword[width]
-        cmp edi, eax
-        jae lua64_LBB470_3
-        cmp esi, dword[height]
-        jae lua64_LBB470_3
+        cmp eax, edi
+        jbe lua64_LBB470_3
+        cmp dword[height], esi
+        jbe lua64_LBB470_3
         push rbp
         mov rbp, rsp
         mov rcx, qword[canvas]
@@ -24313,8 +24409,8 @@ _ntoa_format:
         mov rbp, rsp
         push r15
         push r14
-        push r12
         push rbx
+        push rax
         mov eax, dword[rbp + 48]
         mov r10d, dword[rbp + 40]
         mov ebx, dword[rbp + 32]
@@ -24358,80 +24454,77 @@ lua64_LBB471_8:
         jmp lua64_LBB471_8
 lua64_LBB471_11:
         test al, 16
-        je lua64_LBB471_26
+        je lua64_LBB471_27
         mov r14d, dword[rbp + 24]
         bt eax, 10
-        setae r15b
+        jb lua64_LBB471_17
         test r9, r9
-        setne r12b
-        and r12b, r15b
-        cmp r12b, 1
-        jne lua64_LBB471_16
+        je lua64_LBB471_17
         mov ebx, ebx
         cmp r9, rbx
-        je lua64_LBB471_15
+        je lua64_LBB471_16
         mov ebx, r10d
         cmp r9, rbx
-        jne lua64_LBB471_16
-lua64_LBB471_15:
+        jne lua64_LBB471_17
+lua64_LBB471_16:
         lea rbx, [r9 - 1]
         add r9, -2
         test rbx, rbx
         cmove r9, rbx
         cmp r14d, 16
         cmovne r9, rbx
-lua64_LBB471_16:
+lua64_LBB471_17:
         cmp r14d, 16
-        jne lua64_LBB471_21
+        jne lua64_LBB471_22
         test al, 32
-        jne lua64_LBB471_19
+        jne lua64_LBB471_20
         mov bl, 120
         cmp r9, 32
-        jb lua64_LBB471_23
-lua64_LBB471_19:
+        jb lua64_LBB471_24
+lua64_LBB471_20:
         test al, 32
-        je lua64_LBB471_24
+        je lua64_LBB471_25
         mov bl, 88
         cmp r9, 32
-        jb lua64_LBB471_23
-        jmp lua64_LBB471_24
-lua64_LBB471_21:
+        jb lua64_LBB471_24
+        jmp lua64_LBB471_25
+lua64_LBB471_22:
         cmp r14d, 2
-        jne lua64_LBB471_24
+        jne lua64_LBB471_25
         mov bl, 98
         cmp r9, 31
-        ja lua64_LBB471_24
-lua64_LBB471_23:
+        ja lua64_LBB471_25
+lua64_LBB471_24:
         mov byte[r8 + r9], bl
         inc r9
-lua64_LBB471_24:
+lua64_LBB471_25:
         cmp r9, 31
-        ja lua64_LBB471_31
+        ja lua64_LBB471_32
         mov byte[r8 + r9], 48
         inc r9
-lua64_LBB471_26:
+lua64_LBB471_27:
         cmp r9, 31
-        ja lua64_LBB471_31
+        ja lua64_LBB471_32
         mov bl, 45
         test r11b, r11b
-        jne lua64_LBB471_30
+        jne lua64_LBB471_31
         mov bl, 43
         test al, 4
-        jne lua64_LBB471_30
+        jne lua64_LBB471_31
         mov bl, 32
         test al, 8
-        je lua64_LBB471_31
-lua64_LBB471_30:
+        je lua64_LBB471_32
+lua64_LBB471_31:
         mov byte[r8 + r9], bl
         inc r9
-lua64_LBB471_31:
+lua64_LBB471_32:
         push rax
         push r10
         call _out_rev
         pop rcx
         pop rdx
+        add rsp, 8
         pop rbx
-        pop r12
         pop r14
         pop r15
         pop rbp
@@ -24519,16 +24612,21 @@ lua64_LBB472_5:
 lua64_LCPI473_0:
         dq 0x8000000000000000
         dq 0x8000000000000000
-        align 4
 lua64_LCPI473_1:
-        dd 0x41200000
-lua64_LCPI473_3:
-        dd 0x3f000000
-lua64_LCPI473_4:
-        dd 0x5f000000
+        dq 0x7fffffffffffffff
+        dq 0x7fffffffffffffff
         align 8
 lua64_LCPI473_2:
+        dq 0x7ff0000000000000
+lua64_LCPI473_4:
         dq 0x42a2309ce5400000
+        align 4
+lua64_LCPI473_3:
+        dd 0x41200000
+lua64_LCPI473_5:
+        dd 0x3f000000
+lua64_LCPI473_6:
+        dd 0x5f000000
 number_text:
         push rbp
         mov rbp, rsp
@@ -24546,21 +24644,10 @@ lua64_LBB473_2:
         mov byte[r14], 45
         pxor xmm0, dqword[lua64_LCPI473_0]
 lua64_LBB473_3:
-        movq rax, xmm0
-        btr rax, 63
-        mov rcx, 9218868437227405312
-        cmp rax, rcx
-        jl lua64_LBB473_5
-        ucomisd xmm0, xmm0
-        lea rax, [lua64_L_str_203]
-        lea rsi, [lua64_L_str_207]
-        cmovp rsi, rax
-        mov rdi, rbx
-        call strcpy
-        sub ebx, r14d
-        add ebx, 3
-        jmp lua64_LBB473_37
-lua64_LBB473_5:
+        movdqa xmm1, dqword[lua64_LCPI473_1]
+        pand xmm1, xmm0
+        ucomisd xmm1, qword[lua64_LCPI473_2]
+        je lua64_LBB473_4
         movq qword[rbp - 40], xmm0
         fld qword[rbp - 40]
         xorpd xmm1, xmm1
@@ -24569,12 +24656,12 @@ lua64_LBB473_5:
         jne lua64_LBB473_6
         jnp lua64_LBB473_11
 lua64_LBB473_6:
-        fld dword[lua64_LCPI473_1]
+        fld dword[lua64_LCPI473_3]
 lua64_LBB473_7:
         fxch st1
         fucomi st1
         jb lua64_LBB473_8
-        fdiv dword[lua64_LCPI473_1]
+        fdiv dword[lua64_LCPI473_3]
         inc esi
         fxch st1
         jmp lua64_LBB473_7
@@ -24585,16 +24672,16 @@ lua64_LBB473_9:
         fucomi st1
         jbe lua64_LBB473_10
         fxch st1
-        fmul dword[lua64_LCPI473_1]
+        fmul dword[lua64_LCPI473_3]
         dec esi
         fxch st1
         jmp lua64_LBB473_9
 lua64_LBB473_10:
         fstp st0
 lua64_LBB473_11:
-        fmul qword[lua64_LCPI473_2]
-        fadd dword[lua64_LCPI473_3]
-        fld dword[lua64_LCPI473_4]
+        fmul qword[lua64_LCPI473_4]
+        fadd dword[lua64_LCPI473_5]
+        fld dword[lua64_LCPI473_6]
         xor eax, eax
         fxch st1
         fucomi st1
@@ -24646,6 +24733,16 @@ lua64_LBB473_16:
         mov rcx, rdx
         je lua64_LBB473_16
         jmp lua64_LBB473_19
+lua64_LBB473_4:
+        ucomisd xmm0, xmm0
+        lea rax, [lua64_L_str_199]
+        lea rsi, [lua64_L_str_203]
+        cmovp rsi, rax
+        mov rdi, rbx
+        call strcpy
+        sub ebx, r14d
+        add ebx, 3
+        jmp lua64_LBB473_38
 lua64_LBB473_17:
         mov rdx, rax
 lua64_LBB473_19:
@@ -24669,26 +24766,24 @@ lua64_LBB473_24:
         jge lua64_LBB473_26
 lua64_LBB473_29:
         test ecx, ecx
-        setle r10b
+        jle lua64_LBB473_32
         cmp r8, r9
-        setne r11b
-        or r11b, r10b
-        jne lua64_LBB473_31
+        jne lua64_LBB473_32
         mov byte[rbx], 46
         inc rbx
-lua64_LBB473_31:
+lua64_LBB473_32:
         mov r10b, 48
         cmp r9, rdx
-        jae lua64_LBB473_33
+        jae lua64_LBB473_34
         mov r10b, byte[rbp + r9 - 54]
-lua64_LBB473_33:
+lua64_LBB473_34:
         mov byte[rbx], r10b
         inc rbx
         inc r9
         jmp lua64_LBB473_24
 lua64_LBB473_26:
         cmp eax, -18
-        jae lua64_LBB473_36
+        jae lua64_LBB473_37
         mov byte[rbx], 101
         mov eax, esi
         shr eax, 31
@@ -24708,7 +24803,7 @@ lua64_LBB473_26:
         add al, 48
         mov byte[rbx + 2], al
         add rbx, 3
-        jmp lua64_LBB473_35
+        jmp lua64_LBB473_36
 lua64_LBB473_20:
         mov word[rbx], 11824
         add rbx, 2
@@ -24721,7 +24816,7 @@ lua64_LBB473_21:
         jmp lua64_LBB473_21
 lua64_LBB473_28:
         add rbx, 2
-lua64_LBB473_35:
+lua64_LBB473_36:
         push 10
         pop rsi
         mov eax, ecx
@@ -24735,10 +24830,10 @@ lua64_LBB473_35:
         add cl, 48
         mov byte[rbx + 1], cl
         add rbx, 2
-lua64_LBB473_36:
+lua64_LBB473_37:
         mov byte[rbx], 0
         sub ebx, r14d
-lua64_LBB473_37:
+lua64_LBB473_38:
         mov eax, ebx
         add rsp, 48
         pop rbx
@@ -24810,7 +24905,7 @@ lua64_LBB474_8:
         mov rdi, rbx
         mov esi, r14d
         call lua_remove
-        lea rsi, [lua64_L_str_251]
+        lea rsi, [lua64_L_str_247]
         push 1
         pop rdx
         mov rdi, rbx
@@ -24856,7 +24951,7 @@ luaB_assert:
         pop rbp
         ret
 lua64_LBB475_2:
-        lea rdx, [lua64_L_str_299]
+        lea rdx, [lua64_L_str_295]
         push 2
         pop rsi
         mov rdi, rbx
@@ -24880,7 +24975,7 @@ luaB_collectgarbage:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdx, [lua64_L_str_302]
+        lea rdx, [lua64_L_str_298]
         lea rcx, [luaB_collectgarbage.opts]
         push 1
         pop r14
@@ -24888,7 +24983,7 @@ luaB_collectgarbage:
         call luaL_checkoption
         cdqe
         lea rcx, [luaB_collectgarbage.optsnum]
-        mov r12d, dword[rcx + 4*rax]
+        mov r13d, dword[rcx + 4*rax]
         push 2
         pop r15
         mov rdi, rbx
@@ -24896,22 +24991,22 @@ luaB_collectgarbage:
         xor edx, edx
         call luaL_optinteger
         mov rdi, rbx
-        mov esi, r12d
+        mov esi, r13d
         mov edx, eax
         call lua_gc
-        mov r13d, eax
-        cmp r12d, 9
+        mov r12d, eax
+        cmp r13d, 9
         je lua64_LBB476_4
-        cmp r12d, 5
+        cmp r13d, 5
         je lua64_LBB476_4
-        cmp r12d, 3
+        cmp r13d, 3
         jne lua64_LBB476_5
         push 4
         pop rsi
         mov rdi, rbx
         xor edx, edx
         call lua_gc
-        cvtsi2sd xmm0, r13d
+        cvtsi2sd xmm0, r12d
         cvtsi2sd xmm1, eax
         movsd xmm2, qword[lua64_LCPI476_0]
         mulsd xmm2, xmm1
@@ -24924,27 +25019,28 @@ luaB_collectgarbage:
         mov rax, qword[rbx + 16]
         lea rdx, [rax + 16]
         mov qword[rbx + 16], rdx
+        add rbx, 16
         movsd qword[rax + 16], xmm1
         mov dword[rax + 24], ecx
-        add qword[rbx + 16], 16
         mov r14d, r15d
-        jmp lua64_LBB476_7
+        jmp lua64_LBB476_6
 lua64_LBB476_4:
         mov rax, qword[rbx + 16]
+        add rbx, 16
         xor ecx, ecx
-        test r13d, r13d
+        test r12d, r12d
         setne cl
         mov dword[rax], ecx
         mov dword[rax + 8], 1
         jmp lua64_LBB476_6
 lua64_LBB476_5:
         mov rax, qword[rbx + 16]
-        cvtsi2sd xmm0, r13d
+        add rbx, 16
+        cvtsi2sd xmm0, r12d
         movsd qword[rax], xmm0
         mov dword[rax + 8], 3
 lua64_LBB476_6:
-        add qword[rbx + 16], 16
-lua64_LBB476_7:
+        add qword[rbx], 16
         mov eax, r14d
         add rsp, 8
         pop rbx
@@ -25022,11 +25118,10 @@ luaB_error:
         mov rdi, rbx
         mov esi, r15d
         call lua_isstring
+        test eax, eax
+        je lua64_LBB478_3
         test r14d, r14d
-        setg cl
-        and cl, al
-        cmp cl, 1
-        jne lua64_LBB478_2
+        jle lua64_LBB478_3
         mov rdi, rbx
         mov esi, r14d
         call luaL_where
@@ -25038,7 +25133,7 @@ luaB_error:
         pop rsi
         mov rdi, rbx
         call lua_concat
-lua64_LBB478_2:
+lua64_LBB478_3:
         mov rdi, rbx
         call luaG_errormsg
 luaB_getmetatable:
@@ -25056,7 +25151,7 @@ luaB_getmetatable:
         call lua_getmetatable
         test eax, eax
         je lua64_LBB479_1
-        lea rdx, [lua64_L_str_311]
+        lea rdx, [lua64_L_str_307]
         push 1
         pop rsi
         mov rdi, rbx
@@ -25076,7 +25171,7 @@ lua64_LBB479_3:
 luaB_ipairs:
         push rbp
         mov rbp, rsp
-        lea rsi, [lua64_L_str_312]
+        lea rsi, [lua64_L_str_308]
         lea rcx, [ipairsaux]
         push 1
         pop rdx
@@ -25156,7 +25251,7 @@ luaB_load:
         lea rdx, [rbp - 40]
         call lua_tolstring
         mov r15, rax
-        lea rdx, [lua64_L_str_313]
+        lea rdx, [lua64_L_str_309]
         push 3
         pop rsi
         mov rdi, rbx
@@ -25179,7 +25274,7 @@ luaB_load:
         call luaL_loadbufferx
         jmp lua64_LBB482_3
 lua64_LBB482_2:
-        lea rdx, [lua64_L_str_314]
+        lea rdx, [lua64_L_str_310]
         push 2
         pop rsi
         mov rdi, rbx
@@ -25270,7 +25365,7 @@ lua64_LBB483_2:
 luaB_pairs:
         push rbp
         mov rbp, rsp
-        lea rsi, [lua64_L_str_317]
+        lea rsi, [lua64_L_str_313]
         lea rcx, [luaB_next]
         xor edx, edx
         call pairsmeta
@@ -25330,7 +25425,7 @@ luaB_print:
         sub r15, qword[rax]
         add r15, -16
         shr r15, 4
-        lea rsi, [lua64_L_str_278]
+        lea rsi, [lua64_L_str_274]
         call lua_getglobal
         push 1
         pop r14
@@ -25364,7 +25459,7 @@ lua64_LBB486_1:
         cmp r14d, 2
         jl lua64_LBB486_5
         mov rcx, qword[stdout]
-        lea rdi, [lua64_L_str_319]
+        lea rdi, [lua64_L_str_315]
         mov rsi, r13
         mov rdx, r13
         call fwrite
@@ -25379,7 +25474,7 @@ lua64_LBB486_5:
         jmp lua64_LBB486_1
 lua64_LBB486_6:
         mov rcx, qword[stdout]
-        lea rdi, [lua64_L_str_320]
+        lea rdi, [lua64_L_str_316]
         push 1
         pop rdx
         mov rsi, rdx
@@ -25394,7 +25489,7 @@ lua64_LBB486_6:
         pop rbp
         ret
 lua64_LBB486_7:
-        lea rsi, [lua64_L_str_318]
+        lea rsi, [lua64_L_str_314]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -25458,7 +25553,7 @@ luaB_rawlen:
         pop rbp
         ret
 lua64_LBB488_2:
-        lea rdx, [lua64_L_str_321]
+        lea rdx, [lua64_L_str_317]
         push 1
         pop rsi
         mov rdi, rbx
@@ -25591,7 +25686,7 @@ lua64_LBB491_5:
         pop rbp
         ret
 lua64_LBB491_6:
-        lea rdx, [lua64_L_str_322]
+        lea rdx, [lua64_L_str_318]
         push 1
         pop rsi
         mov rdi, rbx
@@ -25617,7 +25712,7 @@ luaB_setmetatable:
         cmp r14d, 5
         jne lua64_LBB492_4
 lua64_LBB492_2:
-        lea rdx, [lua64_L_str_311]
+        lea rdx, [lua64_L_str_307]
         push 1
         pop rsi
         mov rdi, rbx
@@ -25639,12 +25734,12 @@ lua64_LBB492_2:
         pop rbp
         ret
 lua64_LBB492_5:
-        lea rsi, [lua64_L_str_324]
+        lea rsi, [lua64_L_str_320]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
 lua64_LBB492_4:
-        lea rdx, [lua64_L_str_323]
+        lea rdx, [lua64_L_str_319]
         push 2
         pop rsi
         mov rdi, rbx
@@ -25685,7 +25780,7 @@ luaB_tonumber:
         add eax, -2
         cmp eax, 35
         jae lua64_LBB493_19
-        lea rsi, [lua64_L_str_326]
+        lea rsi, [lua64_L_str_322]
         mov rdi, r14
         call strspn
         mov dl, byte[r14 + rax]
@@ -25731,7 +25826,7 @@ lua64_LBB493_10:
 lua64_LBB493_12:
         movapd dqword[rbp - 64], xmm2
         movsd qword[rbp - 48], xmm1
-        lea rsi, [lua64_L_str_326]
+        lea rsi, [lua64_L_str_322]
         mov rdi, r14
         call strspn
         add rax, r14
@@ -25780,7 +25875,7 @@ lua64_LBB493_18:
         pop rbp
         ret
 lua64_LBB493_19:
-        lea rdx, [lua64_L_str_325]
+        lea rdx, [lua64_L_str_321]
         push 2
         pop rsi
         mov rdi, rbx
@@ -25933,7 +26028,7 @@ luaB__window:
         mov rdi, rbx
         call luaL_checknumber
         cvttsd2si ecx, xmm0
-        lea r8, [lua64_L_str_327]
+        lea r8, [lua64_L_str_323]
         mov edi, r14d
         mov esi, r15d
         mov edx, r12d
@@ -25946,16 +26041,17 @@ luaB__window:
         mov rdi, rbx
         call luaL_checknumber
         cvttsd2si eax, xmm0
-        mov edx, dword[height]
-        imul edx, dword[width]
         and eax, 16777215
-        mov rcx, qword[canvas]
-        movsxd rdx, edx
+        mov ecx, dword[height]
+        imul ecx, dword[width]
+        mov rdx, qword[canvas]
         xor esi, esi
+        test ecx, ecx
+        cmovle ecx, esi
 lua64_LBB500_2:
-        cmp rsi, rdx
-        jge lua64_LBB500_4
-        mov dword[rcx + 4*rsi], eax
+        cmp rcx, rsi
+        je lua64_LBB500_4
+        mov dword[rdx + 4*rsi], eax
         inc rsi
         jmp lua64_LBB500_2
 lua64_LBB500_4:
@@ -25967,7 +26063,7 @@ lua64_LBB500_4:
         pop rbp
         ret
 lua64_LBB500_5:
-        lea rsi, [lua64_L_str_328]
+        lea rsi, [lua64_L_str_324]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -26058,7 +26154,7 @@ luaB__makebutton:
         call luaL_checknumber
         movsxd rax, dword[nbuttons]
         cmp rax, 256
-        je lua64_LBB505_8
+        je lua64_LBB505_10
         cvttsd2si ecx, xmm0
         mov dword[rbp - 56], ecx
         movapd xmm0, dqword[rbp - 128]
@@ -26085,55 +26181,54 @@ luaB__makebutton:
         xor ecx, ecx
         test eax, eax
         mov ebx, 0
-        mov dword[rbp - 112], eax
+        mov dword[rbp - 128], eax
         cmovg ebx, eax
         paddd xmm1, xmm0
         pshufd xmm2, xmm1, 85
-        movd edx, xmm2
-        mov eax, dword[height]
-        cmp edx, eax
-        cmovl eax, edx
-        mov dword[rbp - 48], eax
-        movd eax, xmm0
-        test eax, eax
-        mov dword[rbp - 96], eax
-        cmovg ecx, eax
+        movd eax, xmm2
+        movd edx, xmm0
+        test edx, edx
+        mov dword[rbp - 112], edx
+        cmovg ecx, edx
         mov dword[rbp - 52], ecx
-        movd r15d, xmm1
-        mov eax, dword[width]
-        cmp r15d, eax
-        cmovl eax, r15d
-        mov dword[rbp - 128], eax
-        dec edx
-        mov dword[rbp - 80], edx
-        dec r15d
-        mov r13d, 8421504
-        mov r12d, 16777215
+        movd ecx, xmm1
+        mov qword[rbp - 48], rax
+        dec eax
+        mov dword[rbp - 96], eax
+        mov r13, rcx
+        lea eax, [rcx - 1]
+        mov dword[rbp - 80], eax
+        mov r12d, 8421504
+        mov r15d, 16777215
 lua64_LBB505_2:
         cmp ebx, dword[rbp - 48]
-        jge lua64_LBB505_7
+        jge lua64_LBB505_9
+        cmp ebx, dword[height]
+        jge lua64_LBB505_9
         mov r14d, dword[rbp - 52]
-lua64_LBB505_4:
-        cmp r14d, dword[rbp - 128]
-        jge lua64_LBB505_5
-        cmp r15d, r14d
+lua64_LBB505_5:
+        cmp r14d, r13d
+        jge lua64_LBB505_7
+        cmp r14d, dword[width]
+        jge lua64_LBB505_7
+        cmp dword[rbp - 80], r14d
         mov edx, dword[rbp - 56]
-        cmove edx, r13d
-        cmp ebx, dword[rbp - 80]
-        cmove edx, r13d
-        cmp dword[rbp - 96], r14d
         cmove edx, r12d
-        cmp ebx, dword[rbp - 112]
+        cmp ebx, dword[rbp - 96]
         cmove edx, r12d
+        cmp dword[rbp - 112], r14d
+        cmove edx, r15d
+        cmp ebx, dword[rbp - 128]
+        cmove edx, r15d
         mov edi, r14d
         mov esi, ebx
         call pixel
         inc r14d
-        jmp lua64_LBB505_4
-lua64_LBB505_5:
+        jmp lua64_LBB505_5
+lua64_LBB505_7:
         inc ebx
         jmp lua64_LBB505_2
-lua64_LBB505_7:
+lua64_LBB505_9:
         xor eax, eax
         add rsp, 88
         pop rbx
@@ -26143,8 +26238,8 @@ lua64_LBB505_7:
         pop r15
         pop rbp
         ret
-lua64_LBB505_8:
-        lea rsi, [lua64_L_str_330]
+lua64_LBB505_10:
+        lea rsi, [lua64_L_str_326]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -26159,7 +26254,8 @@ luaB__textout:
         push rax
         mov r13, rdi
         push 1
-        pop rsi
+        pop rbx
+        mov esi, ebx
         call luaL_checknumber
         cvttsd2si eax, xmm0
         movsx r14d, ax
@@ -26180,19 +26276,17 @@ luaB__textout:
         xor edx, edx
         call luaL_checklstring
         mov r13, rax
-        mov ebx, dword[width]
 lua64_LBB506_1:
         movsx edx, byte[r13]
         test edx, edx
         je lua64_LBB506_4
-        cmp r14d, ebx
+        cmp r14d, dword[width]
         jge lua64_LBB506_4
         inc r13
         mov edi, r14d
         mov esi, r15d
         mov ecx, r12d
-        push 1
-        pop r8
+        mov r8d, ebx
         call glyph
         add r14d, 6
         jmp lua64_LBB506_1
@@ -26292,56 +26386,59 @@ luaB__drawline:
         mov dword[rbp - 44], eax
         movapd xmm0, dqword[rbp - 64]
         unpcklpd xmm0, dqword[rbp - 112]
+        cvttpd2dq xmm1, xmm0
+        pslld xmm1, 16
+        psrad xmm1, 16
+        movapd xmm0, dqword[rbp - 96]
+        unpcklpd xmm0, dqword[rbp - 80]
         cvttpd2dq xmm0, xmm0
         pslld xmm0, 16
         psrad xmm0, 16
-        movapd xmm1, dqword[rbp - 96]
-        unpcklpd xmm1, dqword[rbp - 80]
-        cvttpd2dq xmm1, xmm1
-        pslld xmm1, 16
-        psrad xmm1, 16
-        movd ebx, xmm1
-        pshufd xmm2, xmm1, 85
+        movdqa xmm2, xmm0
+        pcmpgtd xmm2, xmm1
+        movdqa xmm3, xmm0
+        psubd xmm3, xmm1
+        movd r14d, xmm1
+        pshufd xmm4, xmm1, 85
         psubd xmm1, xmm0
-        movdqa xmm3, xmm1
-        psrad xmm3, 31
-        pxor xmm1, xmm3
-        psubd xmm1, xmm3
-        pshufd xmm3, xmm1, 85
-        movd eax, xmm3
+        pand xmm3, xmm2
+        pandn xmm2, xmm1
+        por xmm2, xmm3
+        pshufd xmm1, xmm2, 85
+        movd eax, xmm1
         mov ecx, eax
         neg ecx
         mov dword[rbp - 96], ecx
-        movd ecx, xmm1
+        movd ecx, xmm2
         mov dword[rbp - 80], ecx
-        mov r13d, ecx
+        mov r12d, ecx
         mov dword[rbp - 112], eax
-        sub r13d, eax
-        movd r14d, xmm0
+        sub r12d, eax
+        movd r15d, xmm4
+        movd r13d, xmm0
         pshufd xmm0, xmm0, 85
-        movd r15d, xmm0
-        movd dword[rbp - 64], xmm2
-        xor r12d, r12d
+        movd dword[rbp - 64], xmm0
+        xor ebx, ebx
 lua64_LBB509_1:
         mov edi, r14d
         mov esi, r15d
         mov edx, dword[rbp - 44]
         call pixel
-        cmp r14d, ebx
+        cmp r14d, r13d
         jne lua64_LBB509_3
         cmp r15d, dword[rbp - 64]
         je lua64_LBB509_4
 lua64_LBB509_3:
-        lea eax, [2*r13]
+        lea eax, [r12 + r12]
         xor ecx, ecx
-        cmp r14d, ebx
+        cmp r14d, r13d
         setl cl
         cmp eax, dword[rbp - 96]
         mov edx, dword[rbp - 112]
-        cmovl edx, r12d
+        cmovl edx, ebx
         lea ecx, [rcx + rcx - 1]
-        cmovl ecx, r12d
-        sub r13d, edx
+        cmovl ecx, ebx
+        sub r12d, edx
         add r14d, ecx
         xor ecx, ecx
         cmp r15d, dword[rbp - 64]
@@ -26349,12 +26446,12 @@ lua64_LBB509_3:
         mov edx, dword[rbp - 80]
         cmp eax, edx
         lea eax, [rcx + rcx - 1]
-        cmovg eax, r12d
+        cmovg eax, ebx
         mov ecx, edx
-        cmovg ecx, r12d
+        cmovg ecx, ebx
         add r15d, eax
-        add ecx, r13d
-        mov r13d, ecx
+        add ecx, r12d
+        mov r12d, ecx
         jmp lua64_LBB509_1
 lua64_LBB509_4:
         xor eax, eax
@@ -26470,7 +26567,7 @@ luaB__cgets:
         call lua_getline
         test rax, rax
         je lua64_LBB514_1
-        lea rsi, [lua64_L_str_331]
+        lea rsi, [lua64_L_str_327]
         lea r14, [rbp - 272]
         mov rdi, r14
         call strcspn
@@ -26634,7 +26731,7 @@ generic_reader:
         push rax
         mov r14, rdx
         mov rbx, rdi
-        lea rdx, [lua64_L_str_315]
+        lea rdx, [lua64_L_str_311]
         push 2
         pop rsi
         call luaL_checkstack
@@ -26685,7 +26782,7 @@ lua64_LBB519_3:
         pop rbp
         ret
 lua64_LBB519_4:
-        lea rsi, [lua64_L_str_316]
+        lea rsi, [lua64_L_str_312]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -26715,7 +26812,10 @@ finishpcall:
         test eax, eax
         je lua64_LBB521_1
         mov rax, qword[rbx + 16]
-        mov dword[rax], r14d
+        xor ecx, ecx
+        test r14d, r14d
+        setne cl
+        mov dword[rax], ecx
         mov dword[rax + 8], 1
         add qword[rbx + 16], 16
         push 1
@@ -26765,8 +26865,9 @@ next_event:
         push 1
         pop r12
 lua64_LBB522_3:
+        xor r14d, r14d
         neg esi
-        movsxd r14, esi
+        sbb r14, r14
         push 15
         pop r15
         mov rbx, -9223372036854775792
@@ -26812,11 +26913,11 @@ lua64_LBB522_12:
         push 3
         pop rdi
         call sample_input
-        movsx ecx, ax
-        sar eax, 16
         xor r12d, r12d
         bt edx, 8
         jae lua64_LBB522_4
+        movsx ecx, ax
+        sar eax, 16
         mov edx, dword[nbuttons]
 lua64_LBB522_14:
         dec rdx
@@ -26859,7 +26960,7 @@ lua64_LBB522_21:
         pop rbp
         ret
 lua64_LBB522_22:
-        lea rsi, [lua64_L_str_329]
+        lea rsi, [lua64_L_str_325]
         xor eax, eax
         call luaL_error
 lua_getline:
@@ -26874,7 +26975,7 @@ lua_getline:
         mov r14, rdx
         mov r15d, esi
         mov rbx, rdi
-        cmp rdx, qword[stdin]
+        cmp qword[stdin], rdx
         je lua64_LBB523_1
         mov rdi, rbx
         mov esi, r15d
@@ -26932,7 +27033,7 @@ lua64_LBB523_10:
         test r13d, r13d
         je lua64_LBB523_2
         dec r13d
-        lea rdi, [lua64_L_str_332]
+        lea rdi, [lua64_L_str_328]
         push 3
         pop rsi
         call k64_write
@@ -26972,19 +27073,9 @@ b_arshift:
         mov rdi, rbx
         call luaL_checkinteger
         test eax, eax
-        sets cl
+        js lua64_LBB524_2
         test r14d, r14d
-        setns dl
-        or dl, cl
-        cmp dl, 1
-        jne lua64_LBB524_2
-        neg eax
-        mov rdi, rbx
-        mov esi, r14d
-        mov edx, eax
-        call b_shift
-        jmp lua64_LBB524_3
-lua64_LBB524_2:
+        jns lua64_LBB524_2
         mov ecx, eax
         shr r14d, cl
         push -1
@@ -26995,12 +27086,16 @@ lua64_LBB524_2:
         or esi, r14d
         cmp eax, 32
         cmovae esi, edx
-        cvtsi2sd xmm0, rsi
-        mov rax, qword[rbx + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rbx + 16], 16
-lua64_LBB524_3:
+        mov rdi, rbx
+        call lua_pushunsigned
+        jmp lua64_LBB524_4
+lua64_LBB524_2:
+        neg eax
+        mov rdi, rbx
+        mov esi, r14d
+        mov edx, eax
+        call b_shift
+lua64_LBB524_4:
         push 1
         pop rax
         pop rbx
@@ -27014,12 +27109,9 @@ b_and:
         push rax
         mov rbx, rdi
         call andaux
-        mov eax, eax
-        cvtsi2sd xmm0, rax
-        mov rax, qword[rbx + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rbx + 16], 16
+        mov rdi, rbx
+        mov esi, eax
+        call lua_pushunsigned
         push 1
         pop rax
         add rsp, 8
@@ -27037,11 +27129,9 @@ b_not:
         mov esi, r14d
         call luaL_checkunsigned
         not eax
-        cvtsi2sd xmm0, rax
-        mov rax, qword[rbx + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rbx + 16], 16
+        mov rdi, rbx
+        mov esi, eax
+        call lua_pushunsigned
         mov eax, r14d
         pop rbx
         pop r14
@@ -27055,30 +27145,27 @@ b_or:
         push r12
         push rbx
         mov rbx, rdi
-        mov r15, qword[rdi + 16]
+        mov r12, qword[rdi + 16]
         mov rax, qword[rdi + 32]
-        sub r15, qword[rax]
-        add r15, -16
-        shr r15, 4
-        xor r12d, r12d
+        sub r12, qword[rax]
+        add r12, -16
+        shr r12, 4
+        xor r14d, r14d
         push 1
-        pop r14
+        pop r15
 lua64_LBB527_1:
-        cmp r14d, r15d
+        cmp r15d, r12d
         jg lua64_LBB527_3
         mov rdi, rbx
-        mov esi, r14d
+        mov esi, r15d
         call luaL_checkunsigned
-        or r12d, eax
-        inc r14d
+        or r14d, eax
+        inc r15d
         jmp lua64_LBB527_1
 lua64_LBB527_3:
-        mov eax, r12d
-        cvtsi2sd xmm0, rax
-        mov rax, qword[rbx + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rbx + 16], 16
+        mov rdi, rbx
+        mov esi, r14d
+        call lua_pushunsigned
         push 1
         pop rax
         pop rbx
@@ -27095,30 +27182,27 @@ b_xor:
         push r12
         push rbx
         mov rbx, rdi
-        mov r15, qword[rdi + 16]
+        mov r12, qword[rdi + 16]
         mov rax, qword[rdi + 32]
-        sub r15, qword[rax]
-        add r15, -16
-        shr r15, 4
-        xor r12d, r12d
+        sub r12, qword[rax]
+        add r12, -16
+        shr r12, 4
+        xor r14d, r14d
         push 1
-        pop r14
+        pop r15
 lua64_LBB528_1:
-        cmp r14d, r15d
+        cmp r15d, r12d
         jg lua64_LBB528_3
         mov rdi, rbx
-        mov esi, r14d
+        mov esi, r15d
         call luaL_checkunsigned
-        xor r12d, eax
-        inc r14d
+        xor r14d, eax
+        inc r15d
         jmp lua64_LBB528_1
 lua64_LBB528_3:
-        mov eax, r12d
-        cvtsi2sd xmm0, rax
-        mov rax, qword[rbx + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rbx + 16], 16
+        mov rdi, rbx
+        mov esi, r14d
+        call lua_pushunsigned
         push 1
         pop rax
         pop rbx
@@ -27155,16 +27239,16 @@ b_extract:
         push r12
         push rbx
         sub rsp, 16
-        mov rbx, rdi
+        mov r14, rdi
         push 1
-        pop r14
-        mov esi, r14d
+        pop rbx
+        mov esi, ebx
         call luaL_checkunsigned
         mov r15d, eax
         push 2
         pop rsi
         lea r12, [rbp - 36]
-        mov rdi, rbx
+        mov rdi, r14
         mov rdx, r12
         call fieldargs
         mov ecx, eax
@@ -27172,16 +27256,13 @@ b_extract:
         mov cl, byte[r12]
         dec cl
         push -2
-        pop rax
-        shl eax, cl
-        not eax
-        and eax, r15d
-        cvtsi2sd xmm0, rax
-        mov rax, qword[rbx + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rbx + 16], 16
-        mov eax, r14d
+        pop rsi
+        shl esi, cl
+        not esi
+        and esi, r15d
+        mov rdi, r14
+        call lua_pushunsigned
+        mov eax, ebx
         add rsp, 16
         pop rbx
         pop r12
@@ -27244,21 +27325,21 @@ b_replace:
         push r12
         push rbx
         push rax
-        mov rbx, rdi
+        mov r14, rdi
         push 1
-        pop r14
-        mov esi, r14d
-        call luaL_checkunsigned
-        mov r15d, eax
-        push 2
-        pop rsi
-        mov rdi, rbx
+        pop rbx
+        mov esi, ebx
         call luaL_checkunsigned
         mov r12d, eax
+        push 2
+        pop rsi
+        mov rdi, r14
+        call luaL_checkunsigned
+        mov r15d, eax
         push 3
         pop rsi
         lea r13, [rbp - 44]
-        mov rdi, rbx
+        mov rdi, r14
         mov rdx, r13
         call fieldargs
         mov cl, byte[r13]
@@ -27268,18 +27349,16 @@ b_replace:
         shl edx, cl
         mov ecx, eax
         not edx
-        and r12d, edx
+        and r15d, edx
         shl edx, cl
         not edx
-        shl r12d, cl
-        and edx, r15d
-        or r12d, edx
-        cvtsi2sd xmm0, r12
-        mov rax, qword[rbx + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rbx + 16], 16
-        mov eax, r14d
+        and edx, r12d
+        shl r15d, cl
+        or r15d, edx
+        mov rdi, r14
+        mov esi, r15d
+        call lua_pushunsigned
+        mov eax, ebx
         add rsp, 8
         pop rbx
         pop r12
@@ -27354,14 +27433,9 @@ lua64_LBB536_1:
         cmp ecx, 32
         cmovl eax, esi
 lua64_LBB536_3:
-        mov eax, eax
-        cvtsi2sd xmm0, rax
-        mov rax, qword[rdi + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[rdi + 16], 16
+        mov esi, eax
         pop rbp
-        ret
+        jmp lua_pushunsigned
 andaux:
         push rbp
         mov rbp, rsp
@@ -27434,17 +27508,17 @@ fieldargs:
         pop rbp
         ret
 lua64_LBB538_4:
-        lea rdx, [lua64_L_str_345]
+        lea rdx, [lua64_L_str_341]
         mov rdi, rbx
         mov esi, r12d
         call luaL_argerror
 lua64_LBB538_5:
-        lea rdx, [lua64_L_str_346]
+        lea rdx, [lua64_L_str_342]
         mov rdi, rbx
         mov esi, r13d
         call luaL_argerror
 lua64_LBB538_6:
-        lea rsi, [lua64_L_str_347]
+        lea rsi, [lua64_L_str_343]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -27460,15 +27534,12 @@ b_rot:
         call luaL_checkunsigned
         mov ecx, ebx
         rol eax, cl
-        cvtsi2sd xmm0, rax
-        mov rax, qword[r14 + 16]
-        movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
-        add qword[r14 + 16], 16
+        mov rdi, r14
+        mov esi, eax
         pop rbx
         pop r14
         pop rbp
-        ret
+        jmp lua_pushunsigned
 patchtestreg:
         push rbp
         mov rbp, rsp
@@ -27481,33 +27552,30 @@ patchtestreg:
         and esi, 63
         xor ecx, ecx
         cmp esi, 28
-        jne lua64_LBB540_5
+        jne lua64_LBB540_6
         cmp ebx, 255
-        sete cl
-        mov esi, edx
-        shr esi, 23
-        cmp ebx, esi
-        sete sil
-        or sil, cl
-        je lua64_LBB540_2
+        je lua64_LBB540_4
+        mov ecx, edx
+        shr ecx, 23
+        cmp ecx, ebx
+        je lua64_LBB540_4
+        and edx, -16356
+        movzx ecx, bl
+        shl ecx, 6
+        or edx, ecx
+        jmp lua64_LBB540_5
+lua64_LBB540_4:
         mov ecx, edx
         shr ecx, 17
         and ecx, -64
         and edx, 8372224
         or edx, ecx
         or edx, 27
-        mov ecx, edx
-        jmp lua64_LBB540_4
-lua64_LBB540_2:
-        and edx, -16356
-        movzx ecx, bl
-        shl ecx, 6
-        or ecx, edx
-lua64_LBB540_4:
-        mov dword[rax], ecx
+lua64_LBB540_5:
+        mov dword[rax], edx
         push 1
         pop rcx
-lua64_LBB540_5:
+lua64_LBB540_6:
         mov eax, ecx
         add rsp, 8
         pop rbx
@@ -27580,7 +27648,7 @@ lua64_LBB542_8:
         jmp lua64_LBB542_9
 lua64_LBB542_10:
         mov esi, dword[rbx + 8]
-        cmp r14d, esi
+        cmp esi, r14d
         je lua64_LBB542_14
         mov eax, r14d
         shl eax, 6
@@ -27804,7 +27872,7 @@ lua64_LBB549_4:
         pop rbp
         ret
 lua64_LBB549_5:
-        lea rdx, [lua64_L_str_357]
+        lea rdx, [lua64_L_str_353]
         push 1
         pop rsi
         mov rdi, rbx
@@ -27839,7 +27907,7 @@ luaB_costatus:
         test rax, rax
         je lua64_LBB551_12
         mov r14, rax
-        cmp rbx, rax
+        cmp rax, rbx
         je lua64_LBB551_5
         movzx eax, byte[r14 + 10]
         test eax, eax
@@ -27847,11 +27915,11 @@ luaB_costatus:
         cmp eax, 1
         je lua64_LBB551_9
 lua64_LBB551_4:
-        lea rsi, [lua64_L_str_363]
+        lea rsi, [lua64_L_str_359]
         push 4
         jmp lua64_LBB551_10
 lua64_LBB551_5:
-        lea rsi, [lua64_L_str_353]
+        lea rsi, [lua64_L_str_349]
         push 7
         jmp lua64_LBB551_10
 lua64_LBB551_6:
@@ -27861,7 +27929,7 @@ lua64_LBB551_6:
         call lua_getstack
         test eax, eax
         je lua64_LBB551_8
-        lea rsi, [lua64_L_str_362]
+        lea rsi, [lua64_L_str_358]
         push 6
         jmp lua64_LBB551_10
 lua64_LBB551_8:
@@ -27873,7 +27941,7 @@ lua64_LBB551_8:
         test eax, eax
         je lua64_LBB551_4
 lua64_LBB551_9:
-        lea rsi, [lua64_L_str_361]
+        lea rsi, [lua64_L_str_357]
         push 9
 lua64_LBB551_10:
         pop rdx
@@ -27887,7 +27955,7 @@ lua64_LBB551_10:
         pop rbp
         ret
 lua64_LBB551_12:
-        lea rdx, [lua64_L_str_357]
+        lea rdx, [lua64_L_str_353]
         push 1
         pop rsi
         mov rdi, rbx
@@ -27975,7 +28043,7 @@ lua64_LBB554_3:
         call lua_xmove
         jmp lua64_LBB554_12
 lua64_LBB554_6:
-        lea rsi, [lua64_L_str_358]
+        lea rsi, [lua64_L_str_354]
 lua64_LBB554_7:
         push 28
 lua64_LBB554_8:
@@ -28005,11 +28073,11 @@ lua64_LBB554_13:
         mov rdi, r14
         mov esi, r15d
         call lua_settop
-        lea rsi, [lua64_L_str_360]
+        lea rsi, [lua64_L_str_356]
         push 26
         jmp lua64_LBB554_8
 lua64_LBB554_14:
-        lea rsi, [lua64_L_str_359]
+        lea rsi, [lua64_L_str_355]
         jmp lua64_LBB554_7
 luaB_auxwrap:
         push rbp
@@ -28065,9 +28133,9 @@ db_debug:
         push rbx
         sub rsp, 264
         mov rbx, rdi
-        lea r15, [lua64_L_str_378]
+        lea r15, [lua64_L_str_374]
         lea r12, [rbp - 304]
-        lea r13, [lua64_L_str_379]
+        lea r13, [lua64_L_str_375]
 lua64_LBB556_1:
         mov rdi, qword[stderr]
         lea rsi, [lua64_L_str_31]
@@ -28090,7 +28158,7 @@ lua64_LBB556_1:
         mov rdi, rbx
         mov rsi, r12
         mov rdx, rax
-        lea rcx, [lua64_L_str_380]
+        lea rcx, [lua64_L_str_376]
         xor r8d, r8d
         call luaL_loadbufferx
         test eax, eax
@@ -28172,20 +28240,18 @@ db_gethook:
         movzx r15d, byte[rax + 72]
         mov rax, qword[rax + 88]
         test rax, rax
-        sete cl
-        lea rdx, [hookf]
-        cmp rax, rdx
-        sete al
-        or al, cl
-        jne lua64_LBB558_2
-        lea rsi, [lua64_L_str_381]
+        je lua64_LBB558_3
+        lea rcx, [hookf]
+        cmp rax, rcx
+        je lua64_LBB558_3
+        lea rsi, [lua64_L_str_377]
         push 13
         pop rdx
         mov rdi, rbx
         call lua_pushlstring
-        jmp lua64_LBB558_3
-lua64_LBB558_2:
-        lea rdx, [lua64_L_str_382]
+        jmp lua64_LBB558_4
+lua64_LBB558_3:
+        lea rdx, [lua64_L_str_378]
         mov rdi, rbx
         mov esi, -1001000
         call luaL_getsubtable
@@ -28198,26 +28264,26 @@ lua64_LBB558_2:
         pop rsi
         mov rdi, rbx
         call lua_remove
-lua64_LBB558_3:
+lua64_LBB558_4:
         xor eax, eax
         test r15b, 1
-        je lua64_LBB558_5
+        je lua64_LBB558_6
         mov byte[rbp - 29], 99
         push 1
         pop rax
-lua64_LBB558_5:
+lua64_LBB558_6:
         test r15b, 2
-        je lua64_LBB558_7
+        je lua64_LBB558_8
         mov ecx, eax
         inc eax
         mov byte[rbp + rcx - 29], 114
-lua64_LBB558_7:
+lua64_LBB558_8:
         test r15b, 4
-        je lua64_LBB558_9
+        je lua64_LBB558_10
         mov ecx, eax
         inc eax
         mov byte[rbp + rcx - 29], 108
-lua64_LBB558_9:
+lua64_LBB558_10:
         mov eax, eax
         mov byte[rbp + rax - 29], 0
         lea rsi, [rbp - 29]
@@ -28241,32 +28307,34 @@ db_getinfo:
         mov rbp, rsp
         push r15
         push r14
+        push r13
         push r12
         push rbx
-        sub rsp, 144
+        sub rsp, 136
         mov rbx, rdi
-        lea r15, [rbp - 36]
+        lea r15, [rbp - 44]
         mov rsi, r15
         call getthread
         mov r14, rax
-        mov r12d, dword[r15]
-        lea esi, [r12 + 2]
-        lea rdx, [lua64_L_str_387]
+        mov r13d, dword[r15]
+        lea r12d, [r13 + 2]
+        lea rdx, [lua64_L_str_383]
         mov rdi, rbx
+        mov esi, r12d
         xor ecx, ecx
         call luaL_optlstring
         mov r15, rax
-        inc r12d
+        inc r13d
         mov rdi, rbx
-        mov esi, r12d
+        mov esi, r13d
         call lua_isnumber
         mov rdi, rbx
         test eax, eax
         je lua64_LBB559_3
-        mov esi, r12d
+        mov esi, r13d
         xor edx, edx
         call lua_tointegerx
-        lea rdx, [rbp - 168]
+        lea rdx, [rbp - 176]
         mov rdi, r14
         mov esi, eax
         call lua_getstack
@@ -28277,11 +28345,11 @@ db_getinfo:
         add qword[rbx + 16], 16
         jmp lua64_LBB559_20
 lua64_LBB559_3:
-        mov esi, r12d
+        mov esi, r13d
         call lua_type
         cmp eax, 6
         jne lua64_LBB559_21
-        lea rsi, [lua64_L_str_388]
+        lea rsi, [lua64_L_str_384]
         mov rdi, rbx
         mov rdx, r15
         xor eax, eax
@@ -28293,7 +28361,7 @@ lua64_LBB559_3:
         call lua_tolstring
         mov r15, rax
         mov rdi, rbx
-        mov esi, r12d
+        mov esi, r13d
         call lua_pushvalue
         push 1
         pop rdx
@@ -28301,7 +28369,7 @@ lua64_LBB559_3:
         mov rsi, r14
         call lua_xmove
 lua64_LBB559_5:
-        lea rdx, [rbp - 168]
+        lea rdx, [rbp - 176]
         mov rdi, r14
         mov rsi, r15
         call lua_getinfo
@@ -28318,25 +28386,25 @@ lua64_LBB559_5:
         call strchr
         test rax, rax
         je lua64_LBB559_8
-        lea r12, [rbp - 112]
+        lea r12, [rbp - 120]
         mov rdx, qword[r12 - 24]
-        lea rsi, [lua64_L_str_391]
+        lea rsi, [lua64_L_str_387]
         mov rdi, rbx
         call settabss
-        lea rsi, [lua64_L_str_392]
+        lea rsi, [lua64_L_str_388]
         mov rdi, rbx
         mov rdx, r12
         call settabss
         mov edx, dword[r12 - 12]
-        lea rsi, [lua64_L_str_393]
+        lea rsi, [lua64_L_str_389]
         mov rdi, rbx
         call settabsi
         mov edx, dword[r12 - 8]
-        lea rsi, [lua64_L_str_394]
+        lea rsi, [lua64_L_str_390]
         mov rdi, rbx
         call settabsi
         mov rdx, qword[r12 - 32]
-        lea rsi, [lua64_L_str_395]
+        lea rsi, [lua64_L_str_391]
         mov rdi, rbx
         call settabss
 lua64_LBB559_8:
@@ -28346,8 +28414,8 @@ lua64_LBB559_8:
         call strchr
         test rax, rax
         je lua64_LBB559_10
-        mov edx, dword[rbp - 128]
-        lea rsi, [lua64_L_str_396]
+        mov edx, dword[rbp - 136]
+        lea rsi, [lua64_L_str_392]
         mov rdi, rbx
         call settabsi
 lua64_LBB559_10:
@@ -28357,16 +28425,16 @@ lua64_LBB559_10:
         call strchr
         test rax, rax
         je lua64_LBB559_12
-        movzx edx, byte[rbp - 116]
-        lea rsi, [lua64_L_str_397]
+        movzx edx, byte[rbp - 124]
+        lea rsi, [lua64_L_str_393]
         mov rdi, rbx
         call settabsi
-        movzx edx, byte[rbp - 115]
-        lea rsi, [lua64_L_str_398]
+        movzx edx, byte[rbp - 123]
+        lea rsi, [lua64_L_str_394]
         mov rdi, rbx
         call settabsi
-        movsx edx, byte[rbp - 114]
-        lea rsi, [lua64_L_str_399]
+        movsx edx, byte[rbp - 122]
+        lea rsi, [lua64_L_str_395]
         mov rdi, rbx
         call settabsb
 lua64_LBB559_12:
@@ -28376,12 +28444,12 @@ lua64_LBB559_12:
         call strchr
         test rax, rax
         je lua64_LBB559_14
-        mov rdx, qword[rbp - 160]
-        lea rsi, [lua64_L_str_400]
+        mov rdx, qword[rbp - 168]
+        lea rsi, [lua64_L_str_396]
         mov rdi, rbx
         call settabss
-        mov rdx, qword[rbp - 152]
-        lea rsi, [lua64_L_str_401]
+        mov rdx, qword[rbp - 160]
+        lea rsi, [lua64_L_str_397]
         mov rdi, rbx
         call settabss
 lua64_LBB559_14:
@@ -28391,8 +28459,8 @@ lua64_LBB559_14:
         call strchr
         test rax, rax
         je lua64_LBB559_16
-        movsx edx, byte[rbp - 113]
-        lea rsi, [lua64_L_str_402]
+        movsx edx, byte[rbp - 121]
+        lea rsi, [lua64_L_str_398]
         mov rdi, rbx
         call settabsb
 lua64_LBB559_16:
@@ -28402,7 +28470,7 @@ lua64_LBB559_16:
         call strchr
         test rax, rax
         je lua64_LBB559_18
-        lea rdx, [lua64_L_str_403]
+        lea rdx, [lua64_L_str_399]
         mov rdi, rbx
         mov rsi, r14
         call treatstackoption
@@ -28413,30 +28481,30 @@ lua64_LBB559_18:
         call strchr
         test rax, rax
         je lua64_LBB559_20
-        lea rdx, [lua64_L_str_404]
+        lea rdx, [lua64_L_str_400]
         mov rdi, rbx
         mov rsi, r14
         call treatstackoption
 lua64_LBB559_20:
         push 1
         pop rax
-        add rsp, 144
+        add rsp, 136
         pop rbx
         pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
         ret
 lua64_LBB559_22:
-        mov esi, dword[rbp - 36]
-        add esi, 2
-        lea rdx, [lua64_L_str_390]
-        mov rdi, rbx
-        call luaL_argerror
-lua64_LBB559_21:
-        lea rdx, [lua64_L_str_389]
+        lea rdx, [lua64_L_str_386]
         mov rdi, rbx
         mov esi, r12d
+        call luaL_argerror
+lua64_LBB559_21:
+        lea rdx, [lua64_L_str_385]
+        mov rdi, rbx
+        mov esi, r13d
         call luaL_argerror
 db_getlocal:
         push rbp
@@ -28519,7 +28587,7 @@ lua64_LBB560_7:
         pop rbp
         ret
 lua64_LBB560_9:
-        lea rdx, [lua64_L_str_405]
+        lea rdx, [lua64_L_str_401]
         mov rdi, rbx
         mov esi, r12d
         call luaL_argerror
@@ -28613,11 +28681,11 @@ db_upvaluejoin:
         pop rbp
         ret
 lua64_LBB564_3:
-        lea rdx, [lua64_L_str_406]
+        lea rdx, [lua64_L_str_402]
         push 1
         jmp lua64_LBB564_4
 lua64_LBB564_5:
-        lea rdx, [lua64_L_str_406]
+        lea rdx, [lua64_L_str_402]
         push 3
 lua64_LBB564_4:
         pop rsi
@@ -28693,7 +28761,7 @@ lua64_LBB566_3:
         pop rbp
         ret
 lua64_LBB566_4:
-        lea rdx, [lua64_L_str_409]
+        lea rdx, [lua64_L_str_405]
         push 1
         pop rsi
         mov rdi, rbx
@@ -28773,7 +28841,7 @@ lua64_LBB567_1:
         xor r15d, r15d
         xor r13d, r13d
 lua64_LBB567_3:
-        lea rdx, [lua64_L_str_382]
+        lea rdx, [lua64_L_str_378]
         mov rdi, rbx
         mov esi, -1001000
         call luaL_getsubtable
@@ -28857,7 +28925,7 @@ db_setlocal:
         pop rbp
         ret
 lua64_LBB568_2:
-        lea rdx, [lua64_L_str_405]
+        lea rdx, [lua64_L_str_401]
         mov rdi, rbx
         mov esi, r12d
         call luaL_argerror
@@ -28890,7 +28958,7 @@ lua64_LBB569_2:
         pop rbp
         ret
 lua64_LBB569_3:
-        lea rdx, [lua64_L_str_323]
+        lea rdx, [lua64_L_str_319]
         push 2
         pop rsi
         mov rdi, rbx
@@ -28932,20 +29000,11 @@ db_traceback:
         call lua_tolstring
         mov r12, rax
         test rax, rax
-        jne lua64_LBB571_3
-        mov rdi, rbx
-        mov esi, r13d
-        call lua_type
-        test eax, eax
-        jle lua64_LBB571_3
-        mov rdi, rbx
-        mov esi, r13d
-        call lua_pushvalue
-        jmp lua64_LBB571_4
+        je lua64_LBB571_1
 lua64_LBB571_3:
         add r15d, 2
         xor edx, edx
-        cmp rbx, r14
+        cmp r14, rbx
         sete dl
         mov rdi, rbx
         mov esi, r15d
@@ -28955,6 +29014,16 @@ lua64_LBB571_3:
         mov rdx, r12
         mov ecx, eax
         call luaL_traceback
+        jmp lua64_LBB571_4
+lua64_LBB571_1:
+        mov rdi, rbx
+        mov esi, r13d
+        call lua_type
+        test eax, eax
+        jle lua64_LBB571_3
+        mov rdi, rbx
+        mov esi, r13d
+        call lua_pushvalue
 lua64_LBB571_4:
         push 1
         pop rax
@@ -29002,7 +29071,7 @@ hookf:
         push rax
         mov r14, rsi
         mov rbx, rdi
-        lea rdx, [lua64_L_str_382]
+        lea rdx, [lua64_L_str_378]
         mov esi, -1001000
         call luaL_getsubtable
         push -1
@@ -29017,7 +29086,7 @@ hookf:
         cmp eax, 6
         jne lua64_LBB573_5
         movsxd rax, dword[r14]
-        lea rcx, [hookf.hooknames.rel]
+        lea rcx, [reltable.hookf]
         movsxd rsi, dword[rcx + 4*rax]
         add rsi, rcx
         mov rdi, rbx
@@ -29026,7 +29095,8 @@ hookf:
         mov rax, qword[rbx + 16]
         test ecx, ecx
         js lua64_LBB573_2
-        cvtsi2sd xmm0, ecx
+        mov ecx, ecx
+        cvtsi2sd xmm0, rcx
         movsd qword[rax], xmm0
         push 3
         pop rcx
@@ -29208,7 +29278,7 @@ checkupval:
         mov rdi, r14
         mov esi, r12d
         call lua_pushvalue
-        lea rsi, [lua64_L_str_407]
+        lea rsi, [lua64_L_str_403]
         lea rdx, [rbp - 160]
         mov rdi, r14
         call lua_getinfo
@@ -29226,7 +29296,7 @@ checkupval:
         pop rbp
         ret
 lua64_LBB579_3:
-        lea rdx, [lua64_L_str_408]
+        lea rdx, [lua64_L_str_404]
         mov rdi, r14
         mov esi, ebx
         call luaL_argerror
@@ -29258,8 +29328,8 @@ kname:
         push rbx
         push rax
         mov rbx, rcx
-        cmp edx, 256
-        jae lua64_LBB581_1
+        bt edx, 8
+        jb lua64_LBB581_1
         mov rcx, rbx
         call getobjname
         lea rcx, [lua64_L_str_2]
@@ -29270,12 +29340,11 @@ kname:
         jmp lua64_LBB581_7
 lua64_LBB581_1:
         mov rax, qword[rdi + 16]
-        movzx ecx, dl
-        shl ecx, 4
-        cmp dword[rax + rcx + 8], 68
+        and edx, -257
+        shl rdx, 4
+        cmp dword[rax + rdx + 8], 68
         jne lua64_LBB581_2
-        add rax, rcx
-        mov rcx, qword[rax]
+        mov rcx, qword[rax + rdx]
         add rcx, 24
         jmp lua64_LBB581_6
 lua64_LBB581_2:
@@ -29338,7 +29407,7 @@ lua64_LBB583_2:
         pop rbp
         ret
 lua64_LBB583_3:
-        lea rsi, [lua64_L_str_428]
+        lea rsi, [lua64_L_str_424]
         mov rdi, rbx
         mov rdx, r15
         mov rcx, r14
@@ -29925,17 +29994,20 @@ traverseephemeron:
         mov rbx, rsi
         mov qword[rbp - 56], rdi
         mov r13, qword[rsi + 32]
-        movzx eax, byte[rsi + 11]
-        mov dword[rbp - 60], eax
-        xor r14d, r14d
+        mov cl, byte[rsi + 11]
+        push 1
+        pop r14
+        mov eax, r14d
+        shl eax, cl
+        cdqe
+        mov qword[rbp - 64], rax
+        xor r12d, r12d
         push 8
         pop r15
-        push 1
-        pop r12
         mov dword[rbp - 44], 0
 lua64_LBB592_1:
         movsxd rax, dword[rbx + 56]
-        cmp r14, rax
+        cmp r12, rax
         jge lua64_LBB592_6
         mov rax, qword[rbx + 24]
         test byte[rax + r15], 64
@@ -29945,18 +30017,13 @@ lua64_LBB592_1:
         je lua64_LBB592_5
         mov rdi, qword[rbp - 56]
         call reallymarkobject
-        mov dword[rbp - 44], r12d
+        mov dword[rbp - 44], r14d
 lua64_LBB592_5:
-        inc r14
+        inc r12
         add r15, 16
         jmp lua64_LBB592_1
 lua64_LBB592_6:
-        push 1
-        pop rax
-        mov ecx, dword[rbp - 60]
-        shl eax, cl
-        cdqe
-        imul rax, rax, 40
+        imul rax, qword[rbp - 64], 40
         add r13, rax
         mov r12, qword[rbx + 32]
         xor r15d, r15d
@@ -30006,23 +30073,21 @@ lua64_LBB592_18:
         je lua64_LBB592_20
         mov rcx, qword[rbp - 56]
         mov rax, qword[rcx + 128]
-        mov qword[rbx + 48], rax
-        mov qword[rcx + 128], rbx
+        sub rcx, -128
         jmp lua64_LBB592_23
 lua64_LBB592_20:
         test r15d, r15d
-        je lua64_LBB592_22
         mov rcx, qword[rbp - 56]
+        je lua64_LBB592_22
         mov rax, qword[rcx + 136]
-        mov qword[rbx + 48], rax
-        mov qword[rcx + 136], rbx
+        add rcx, 136
         jmp lua64_LBB592_23
 lua64_LBB592_22:
-        mov rcx, qword[rbp - 56]
         mov rax, qword[rcx + 112]
-        mov qword[rbx + 48], rax
-        mov qword[rcx + 112], rbx
+        add rcx, 112
 lua64_LBB592_23:
+        mov qword[rbx + 48], rax
+        mov qword[rcx], rbx
         mov eax, dword[rbp - 44]
         add rsp, 24
         pop rbx
@@ -30110,14 +30175,18 @@ clearvalues:
         push r12
         push rbx
         sub rsp, 24
-        mov qword[rbp - 56], rsi
+        mov qword[rbp - 48], rsi
         mov r14, rdi
 lua64_LBB596_1:
-        cmp r14, qword[rbp - 56]
+        cmp r14, qword[rbp - 48]
         je lua64_LBB596_14
+        mov cl, byte[r14 + 11]
+        push 1
+        pop rax
+        shl eax, cl
         mov r13, qword[r14 + 32]
-        movzx eax, byte[r14 + 11]
-        mov dword[rbp - 44], eax
+        cdqe
+        mov qword[rbp - 56], rax
         xor r12d, r12d
         xor ebx, ebx
 lua64_LBB596_3:
@@ -30135,12 +30204,7 @@ lua64_LBB596_6:
         add r12, 16
         jmp lua64_LBB596_3
 lua64_LBB596_7:
-        push 1
-        pop rax
-        mov ecx, dword[rbp - 44]
-        shl eax, cl
-        cdqe
-        imul rax, rax, 40
+        imul rax, qword[rbp - 56], 40
         add r13, rax
         mov r15, qword[r14 + 32]
 lua64_LBB596_8:
@@ -30380,7 +30444,7 @@ io_open:
         test esi, esi
         je lua64_LBB604_5
         mov r12, rax
-        lea rdi, [lua64_L_str_455]
+        lea rdi, [lua64_L_str_451]
         call strchr
         test rax, rax
         je lua64_LBB604_5
@@ -30419,7 +30483,7 @@ lua64_LBB604_6:
         pop rbp
         jmp luaL_fileresult
 lua64_LBB604_5:
-        lea rsi, [lua64_L_str_456]
+        lea rsi, [lua64_L_str_452]
         mov rdi, rbx
         mov rdx, r15
         xor eax, eax
@@ -30428,7 +30492,7 @@ io_output:
         push rbp
         mov rbp, rsp
         lea rsi, [lua64_L_str_75]
-        lea rdx, [lua64_L_str_457]
+        lea rdx, [lua64_L_str_453]
         call g_iofile
         push 1
         pop rax
@@ -30452,7 +30516,7 @@ io_popen:
         call luaL_optlstring
         mov rdi, rbx
         call newprefile
-        lea rsi, [lua64_L_str_458]
+        lea rsi, [lua64_L_str_454]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -30485,7 +30549,7 @@ io_tmpfile:
         call tmpnam
         test rax, rax
         je lua64_LBB608_3
-        lea rsi, [lua64_L_str_459]
+        lea rsi, [lua64_L_str_455]
         lea rdi, [rbp - 48]
         call fopen
         test rax, rax
@@ -30517,7 +30581,7 @@ io_type:
         pop r14
         mov esi, r14d
         call luaL_checkany
-        lea rdx, [lua64_L_str_444]
+        lea rdx, [lua64_L_str_440]
         mov rdi, rbx
         mov esi, r14d
         call luaL_testudata
@@ -30525,7 +30589,7 @@ io_type:
         je lua64_LBB609_3
         cmp qword[rax + 8], 0
         je lua64_LBB609_4
-        lea rsi, [lua64_L_str_462]
+        lea rsi, [lua64_L_str_458]
         push 4
         jmp lua64_LBB609_5
 lua64_LBB609_3:
@@ -30534,7 +30598,7 @@ lua64_LBB609_3:
         add qword[rbx + 16], 16
         jmp lua64_LBB609_7
 lua64_LBB609_4:
-        lea rsi, [lua64_L_str_461]
+        lea rsi, [lua64_L_str_457]
         push 11
 lua64_LBB609_5:
         pop rdx
@@ -30569,7 +30633,7 @@ tofile:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdx, [lua64_L_str_444]
+        lea rdx, [lua64_L_str_440]
         push 1
         pop rsi
         call luaL_checkudata
@@ -30581,7 +30645,7 @@ tofile:
         pop rbp
         ret
 lua64_LBB611_2:
-        lea rsi, [lua64_L_str_445]
+        lea rsi, [lua64_L_str_441]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -30591,7 +30655,7 @@ aux_close:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdx, [lua64_L_str_444]
+        lea rdx, [lua64_L_str_440]
         push 1
         pop rsi
         call luaL_checkudata
@@ -30624,10 +30688,10 @@ getiofile:
         pop rbp
         ret
 lua64_LBB613_2:
-        lea rdi, [lua64_L_str_447]
+        lea rdi, [lua64_L_str_443]
         call strlen
         add rbx, rax
-        lea rsi, [lua64_L_str_446]
+        lea rsi, [lua64_L_str_442]
         mov rdi, r14
         mov rdx, rbx
         xor eax, eax
@@ -30706,10 +30770,10 @@ opencheck:
         ret
 lua64_LBB615_2:
         cmp dword[errno], 34
-        lea rax, [lua64_L_str_252]
-        lea rcx, [lua64_L_str_253]
+        lea rax, [lua64_L_str_248]
+        lea rcx, [lua64_L_str_249]
         cmove rcx, rax
-        lea rsi, [lua64_L_str_448]
+        lea rsi, [lua64_L_str_444]
         mov rdi, r14
         mov rdx, rbx
         xor eax, eax
@@ -30734,7 +30798,7 @@ newprefile:
         call lua_newuserdata
         mov r14, rax
         and qword[rax + 8], 0
-        lea rsi, [lua64_L_str_444]
+        lea rsi, [lua64_L_str_440]
         mov rdi, rbx
         call luaL_setmetatable
         mov rax, r14
@@ -30748,7 +30812,7 @@ io_fclose:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdx, [lua64_L_str_444]
+        lea rdx, [lua64_L_str_440]
         push 1
         pop rsi
         call luaL_checkudata
@@ -30784,14 +30848,17 @@ aux_lines:
         pop rsi
         mov rdi, rbx
         call lua_pushvalue
-        cvtsi2sd xmm0, r12d
         mov rax, qword[rbx + 16]
+        cvtsi2sd xmm0, r12d
         movsd qword[rax], xmm0
         mov dword[rax + 8], 3
         mov rax, qword[rbx + 16]
         lea rcx, [rax + 16]
         mov qword[rbx + 16], rcx
-        mov dword[rax + 16], r15d
+        xor ecx, ecx
+        test r15d, r15d
+        setne cl
+        mov dword[rax + 16], ecx
         mov dword[rax + 24], 1
         add qword[rbx + 16], 16
         push 2
@@ -30817,7 +30884,7 @@ lua64_LBB619_4:
         pop rbp
         jmp lua_pushcclosure
 lua64_LBB619_5:
-        lea rdx, [lua64_L_str_449]
+        lea rdx, [lua64_L_str_445]
         push 17
         pop rsi
         mov rdi, rbx
@@ -30897,7 +30964,7 @@ lua64_LBB620_8:
         pop rbp
         ret
 lua64_LBB620_9:
-        lea rsi, [lua64_L_str_450]
+        lea rsi, [lua64_L_str_446]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -30936,7 +31003,7 @@ g_read:
         mov qword[rbp - 80], r12
         je lua64_LBB621_33
         add esi, 19
-        lea rdx, [lua64_L_str_451]
+        lea rdx, [lua64_L_str_447]
         mov r14, rdi
         call luaL_checkstack
         mov rdi, r14
@@ -31017,7 +31084,7 @@ lua64_LBB621_7:
         jne lua64_LBB621_41
         mov dword[rbp - 44], ebx
         lea rbx, [__is]
-        lea r14, [lua64_L_str_454]
+        lea r14, [lua64_L_str_450]
 lua64_LBB621_14:
         mov rdi, r15
         call fgetc
@@ -31183,13 +31250,13 @@ lua64_LBB621_39:
         pop rbp
         ret
 lua64_LBB621_40:
-        lea rdx, [lua64_L_str_390]
+        lea rdx, [lua64_L_str_386]
         mov rdi, r14
 lua64_LBB621_42:
         mov esi, r12d
         call luaL_argerror
 lua64_LBB621_41:
-        lea rdx, [lua64_L_str_452]
+        lea rdx, [lua64_L_str_448]
         jmp lua64_LBB621_42
 read_line:
         push rbp
@@ -31307,7 +31374,7 @@ lua64_LBB624_1:
         inc edx
         mov dword[tmpnam.counter], edx
         mov rdi, rbx
-        lea rsi, [lua64_L_str_460]
+        lea rsi, [lua64_L_str_456]
         xor eax, eax
         call sprintf
         push 11
@@ -31340,64 +31407,62 @@ g_write:
         push r13
         push r12
         push rbx
-        sub rsp, 24
+        push rax
         mov r14d, edx
-        mov qword[rbp - 48], rsi
+        mov r15, rsi
         mov rbx, rdi
-        mov r13, qword[rdi + 16]
+        mov r12, qword[rdi + 16]
         mov rax, qword[rdi + 32]
-        sub r13, qword[rax]
-        add r13, -16
-        shr r13, 4
+        sub r12, qword[rax]
+        add r12, -16
+        shr r12, 4
         push 1
-        pop r15
+        pop r13
 lua64_LBB625_1:
-        cmp r13d, r14d
+        cmp r12d, r14d
         je lua64_LBB625_9
         mov rdi, rbx
         mov esi, r14d
         call lua_type
         cmp eax, 3
         jne lua64_LBB625_6
-        test r15d, r15d
+        test r13d, r13d
         je lua64_LBB625_4
         mov rdi, rbx
         mov esi, r14d
         xor edx, edx
         call lua_tonumberx
-        mov rdi, qword[rbp - 48]
-        lea rsi, [lua64_L_str_184]
+        mov rdi, r15
+        lea rsi, [lua64_L_str_183]
         mov al, 1
         call fprintf
-        xor r15d, r15d
         test eax, eax
-        setg r15b
+        setg al
         jmp lua64_LBB625_8
 lua64_LBB625_6:
         mov rdi, rbx
         mov esi, r14d
-        lea rdx, [rbp - 56]
+        lea rdx, [rbp - 48]
         call luaL_checklstring
-        test r15d, r15d
+        test r13d, r13d
         je lua64_LBB625_4
-        mov r12, qword[rbp - 56]
+        mov rdx, qword[rbp - 48]
         mov rdi, rax
         push 1
         pop rsi
-        mov rdx, r12
-        mov rcx, qword[rbp - 48]
+        mov rcx, r15
         call fwrite
-        xor r15d, r15d
-        cmp rax, r12
-        sete r15b
+        cmp rax, qword[rbp - 48]
+        sete al
         jmp lua64_LBB625_8
 lua64_LBB625_4:
-        xor r15d, r15d
+        xor eax, eax
 lua64_LBB625_8:
+        movzx r13d, al
         inc r14d
         jmp lua64_LBB625_1
 lua64_LBB625_9:
-        test r15d, r15d
+        test r13d, r13d
         je lua64_LBB625_11
         push 1
         pop rax
@@ -31408,7 +31473,7 @@ lua64_LBB625_11:
         xor edx, edx
         call luaL_fileresult
 lua64_LBB625_12:
-        add rsp, 24
+        add rsp, 8
         pop rbx
         pop r12
         pop r13
@@ -31477,7 +31542,7 @@ f_seek:
         mov rbx, rdi
         call tofile
         mov r14, rax
-        lea rdx, [lua64_L_str_466]
+        lea rdx, [lua64_L_str_462]
         lea rcx, [f_seek.modenames]
         push 2
         pop rsi
@@ -31531,7 +31596,7 @@ lua64_LBB629_5:
         pop rbp
         ret
 lua64_LBB629_6:
-        lea rdx, [lua64_L_str_468]
+        lea rdx, [lua64_L_str_464]
         push 3
         pop rsi
         mov rdi, rbx
@@ -31555,9 +31620,12 @@ f_setvbuf:
         mov edx, 1024
         mov rdi, rbx
         call luaL_optinteger
-        add r14d, -3
+        movsxd rax, r14d
+        mov rcx, 4611686018427387903
+        and rcx, rax
+        add rcx, -3
         xor esi, esi
-        cmp r14d, -2
+        cmp rcx, -2
         setb sil
         mov rdi, rbx
         xor edx, edx
@@ -31591,7 +31659,7 @@ f_gc:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdx, [lua64_L_str_444]
+        lea rdx, [lua64_L_str_440]
         push 1
         pop rsi
         call luaL_checkudata
@@ -31613,20 +31681,20 @@ f_tostring:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdx, [lua64_L_str_444]
+        lea rdx, [lua64_L_str_440]
         push 1
         pop rsi
         call luaL_checkudata
         cmp qword[rax + 8], 0
         je lua64_LBB633_1
         mov rdx, qword[rax]
-        lea rsi, [lua64_L_str_472]
+        lea rsi, [lua64_L_str_468]
         mov rdi, rbx
         xor eax, eax
         call lua_pushfstring
         jmp lua64_LBB633_3
 lua64_LBB633_1:
-        lea rsi, [lua64_L_str_471]
+        lea rsi, [lua64_L_str_467]
         push 13
         pop rdx
         mov rdi, rbx
@@ -31644,7 +31712,7 @@ io_noclose:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdx, [lua64_L_str_444]
+        lea rdx, [lua64_L_str_440]
         push 1
         pop rsi
         call luaL_checkudata
@@ -31653,7 +31721,7 @@ io_noclose:
         mov rax, qword[rbx + 16]
         and dword[rax + 8], 0
         add qword[rbx + 16], 16
-        lea rsi, [lua64_L_str_473]
+        lea rsi, [lua64_L_str_469]
         push 26
         pop rdx
         mov rdi, rbx
@@ -31703,7 +31771,7 @@ lua64_LBB635_4:
         pop rbp
         ret
 lua64_LBB635_5:
-        lea rsi, [lua64_L_str_500]
+        lea rsi, [lua64_L_str_496]
         xor edx, edx
         call lexerror
 inclinenumber:
@@ -31757,7 +31825,7 @@ lua64_LBB636_10:
         pop rbp
         ret
 lua64_LBB636_12:
-        lea rsi, [lua64_L_str_502]
+        lea rsi, [lua64_L_str_498]
         mov rdi, rbx
         call luaX_syntaxerror
 skip_sep:
@@ -31941,8 +32009,8 @@ lua64_LBB638_18:
         ret
 lua64_LBB638_11:
         test rbx, rbx
-        lea rax, [lua64_L_str_504]
-        lea rsi, [lua64_L_str_503]
+        lea rax, [lua64_L_str_500]
+        lea rsi, [lua64_L_str_499]
         cmove rsi, rax
         mov rdi, r14
         mov edx, 286
@@ -32673,50 +32741,49 @@ math_random:
         mov rbp, rsp
         push rbx
         sub rsp, 24
-        mov rbx, rdi
         mov rax, 6364136223846793005
         imul rax, qword[seed]
         inc rax
         mov qword[seed], rax
         shr rax, 33
-        xorpd xmm0, xmm0
+        xor ecx, ecx
         cmp rax, 2147483647
-        je lua64_LBB663_2
-        cvtsi2sd xmm0, eax
+        cmovne ecx, eax
+        cvtsi2sd xmm0, ecx
         divsd xmm0, qword[lua64_LCPI663_0]
-lua64_LBB663_2:
-        mov rax, qword[rbx + 16]
-        mov rcx, qword[rbx + 32]
+        mov rbx, rdi
+        mov rax, qword[rdi + 16]
+        mov rcx, qword[rdi + 32]
         mov rcx, qword[rcx]
         neg rcx
         add rcx, rax
         add rcx, -16
         shr rcx, 4
         cmp ecx, 2
-        je lua64_LBB663_8
-        cmp ecx, 1
         je lua64_LBB663_6
+        cmp ecx, 1
+        je lua64_LBB663_4
         test ecx, ecx
-        je lua64_LBB663_11
-        lea rsi, [lua64_L_str_541]
+        je lua64_LBB663_9
+        lea rsi, [lua64_L_str_537]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
-lua64_LBB663_6:
+lua64_LBB663_4:
         movsd qword[rbp - 16], xmm0
         push 1
         pop rsi
         mov rdi, rbx
         call luaL_checknumber
         ucomisd xmm0, qword[lua64_LCPI663_1]
-        jb lua64_LBB663_12
+        jb lua64_LBB663_10
         movsd xmm1, qword[rbp - 16]
         mulsd xmm1, xmm0
         movapd xmm0, xmm1
         call floor
         addsd xmm0, qword[lua64_LCPI663_1]
-        jmp lua64_LBB663_10
-lua64_LBB663_8:
+        jmp lua64_LBB663_8
+lua64_LBB663_6:
         movsd qword[rbp - 16], xmm0
         push 1
         pop rsi
@@ -32729,7 +32796,7 @@ lua64_LBB663_8:
         call luaL_checknumber
         movsd xmm2, qword[rbp - 24]
         ucomisd xmm0, xmm2
-        jb lua64_LBB663_14
+        jb lua64_LBB663_12
         subsd xmm0, xmm2
         addsd xmm0, qword[lua64_LCPI663_1]
         movsd xmm1, qword[rbp - 16]
@@ -32737,9 +32804,9 @@ lua64_LBB663_8:
         movapd xmm0, xmm1
         call floor
         addsd xmm0, qword[rbp - 24]
-lua64_LBB663_10:
+lua64_LBB663_8:
         mov rax, qword[rbx + 16]
-lua64_LBB663_11:
+lua64_LBB663_9:
         movsd qword[rax], xmm0
         mov dword[rax + 8], 3
         add qword[rbx + 16], 16
@@ -32749,14 +32816,14 @@ lua64_LBB663_11:
         pop rbx
         pop rbp
         ret
-lua64_LBB663_12:
-        lea rdx, [lua64_L_str_540]
+lua64_LBB663_10:
+        lea rdx, [lua64_L_str_536]
         push 1
-        jmp lua64_LBB663_13
-lua64_LBB663_14:
-        lea rdx, [lua64_L_str_540]
+        jmp lua64_LBB663_11
+lua64_LBB663_12:
+        lea rdx, [lua64_L_str_536]
         push 2
-lua64_LBB663_13:
+lua64_LBB663_11:
         pop rsi
         mov rdi, rbx
         call luaL_argerror
@@ -33051,8 +33118,8 @@ ll_loadlib:
         mov rdi, rbx
         call lua_insert
         cmp r15d, 1
-        lea rax, [lua64_L_str_545]
-        lea rsi, [lua64_L_str_546]
+        lea rax, [lua64_L_str_541]
+        lea rsi, [lua64_L_str_542]
         cmove rsi, rax
         mov rdi, rbx
         call lua_pushstring
@@ -33088,14 +33155,14 @@ ll_searchpath:
         xor edx, edx
         call luaL_checklstring
         mov r13, rax
-        lea rdx, [lua64_L_str_251]
+        lea rdx, [lua64_L_str_247]
         push 3
         pop rsi
         mov rdi, rbx
         xor ecx, ecx
         call luaL_optlstring
         mov r15, rax
-        lea rdx, [lua64_L_str_550]
+        lea rdx, [lua64_L_str_546]
         push 4
         pop rsi
         mov rdi, rbx
@@ -33162,7 +33229,7 @@ lua64_LBB676_2:
         mov rdi, rbx
         mov esi, -1001000
         call lua_rawgeti
-        lea rdx, [lua64_L_str_164]
+        lea rdx, [lua64_L_str_163]
         push -2
         pop rsi
         mov rdi, rbx
@@ -33182,8 +33249,8 @@ ll_loadfunc:
         mov r14, rdx
         mov r15, rsi
         mov rbx, rdi
-        lea rsi, [lua64_L_str_547]
-        lea rdx, [lua64_L_str_548]
+        lea rsi, [lua64_L_str_543]
+        lea rdx, [lua64_L_str_544]
         mov rcx, r15
         xor eax, eax
         call lua_pushfstring
@@ -33213,8 +33280,8 @@ lua64_LBB677_2:
         lea rsi, [lua64_L_str_86]
         mov rdi, rbx
         call luaL_setmetatable
-        lea rsi, [lua64_L_str_547]
-        lea rdx, [lua64_L_str_548]
+        lea rsi, [lua64_L_str_543]
+        lea rdx, [lua64_L_str_544]
         mov rdi, rbx
         mov rcx, r15
         xor eax, eax
@@ -33240,7 +33307,7 @@ lua64_LBB677_3:
         xor eax, eax
         jmp lua64_LBB677_9
 lua64_LBB677_6:
-        lea rsi, [lua64_L_str_549]
+        lea rsi, [lua64_L_str_545]
         push 58
         pop rdx
         mov rdi, rbx
@@ -33249,7 +33316,7 @@ lua64_LBB677_6:
         push 1
         jmp lua64_LBB677_8
 lua64_LBB677_7:
-        lea rsi, [lua64_L_str_549]
+        lea rsi, [lua64_L_str_545]
         push 58
         pop rdx
         mov rdi, rbx
@@ -33291,30 +33358,32 @@ searchpath:
         mov r14, rax
 lua64_LBB678_2:
         push -2
-        pop r15
+        pop r12
 lua64_LBB678_3:
         movzx eax, byte[r13]
         cmp eax, 59
-        je lua64_LBB678_12
+        je lua64_LBB678_13
         test eax, eax
-        je lua64_LBB678_10
+        je lua64_LBB678_11
         mov rdi, r13
         push 59
         pop rsi
         call strchr
-        mov r12, rax
+        mov r15, rax
         test rax, rax
         jne lua64_LBB678_7
         mov rdi, r13
         call strlen
-        mov r12, rax
-        add r12, r13
+        mov r15, rax
+        add r15, r13
 lua64_LBB678_7:
-        mov rdx, r12
+        mov rdx, r15
         sub rdx, r13
         mov rdi, rbx
         mov rsi, r13
         call lua_pushlstring
+        test r15, r15
+        je lua64_LBB678_11
         mov rdi, rbx
         push -1
         pop rsi
@@ -33327,37 +33396,37 @@ lua64_LBB678_7:
         call luaL_gsub
         mov r13, rax
         mov rdi, rbx
-        mov esi, r15d
+        mov esi, r12d
         call lua_remove
         mov rdi, r13
         lea rsi, [lua64_L_str_40]
         call fopen
         test rax, rax
-        jne lua64_LBB678_8
+        jne lua64_LBB678_9
         mov rdi, rbx
-        lea rsi, [lua64_L_str_551]
+        lea rsi, [lua64_L_str_547]
         mov rdx, r13
         xor eax, eax
         call lua_pushfstring
         mov rdi, rbx
-        mov esi, r15d
+        mov esi, r12d
         call lua_remove
         lea rdi, [rbp - 1096]
         call luaL_addvalue
-        mov r13, r12
+        mov r13, r15
         jmp lua64_LBB678_3
-lua64_LBB678_12:
+lua64_LBB678_13:
         inc r13
         jmp lua64_LBB678_3
-lua64_LBB678_10:
+lua64_LBB678_11:
         lea rdi, [rbp - 1096]
         call luaL_pushresult
         xor r13d, r13d
-        jmp lua64_LBB678_11
-lua64_LBB678_8:
+        jmp lua64_LBB678_12
+lua64_LBB678_9:
         mov rdi, rax
         call fclose
-lua64_LBB678_11:
+lua64_LBB678_12:
         mov rax, r13
         add rsp, 1064
         pop rbx
@@ -33395,7 +33464,7 @@ searcher_preload:
         call lua_type
         test eax, eax
         jne lua64_LBB679_2
-        lea rsi, [lua64_L_str_553]
+        lea rsi, [lua64_L_str_549]
         mov rdi, rbx
         mov rdx, r14
         xor eax, eax
@@ -33536,7 +33605,7 @@ searcher_Croot:
         je lua64_LBB682_7
         cmp eax, 2
         jne lua64_LBB682_5
-        lea rsi, [lua64_L_str_559]
+        lea rsi, [lua64_L_str_555]
         mov rdi, rbx
         mov rdx, r15
         mov rcx, r12
@@ -33585,8 +33654,8 @@ findfile:
         call lua_tolstring
         test rax, rax
         je lua64_LBB683_1
-        lea rcx, [lua64_L_str_251]
-        lea r8, [lua64_L_str_550]
+        lea rcx, [lua64_L_str_247]
+        lea r8, [lua64_L_str_546]
         mov rdi, rbx
         mov rsi, r15
         mov rdx, rax
@@ -33597,7 +33666,7 @@ findfile:
         pop rbp
         jmp searchpath
 lua64_LBB683_1:
-        lea rsi, [lua64_L_str_554]
+        lea rsi, [lua64_L_str_550]
         mov rdi, rbx
         mov rdx, r14
         xor eax, eax
@@ -33633,7 +33702,7 @@ lua64_LBB684_2:
         mov rdi, r14
         xor edx, edx
         call lua_tolstring
-        lea rsi, [lua64_L_str_555]
+        lea rsi, [lua64_L_str_551]
         mov rdi, r14
         mov rdx, r15
         mov rcx, rbx
@@ -33649,8 +33718,8 @@ loadfunc:
         push rbx
         mov rbx, rsi
         mov r14, rdi
-        lea rax, [lua64_L_str_251]
-        lea rcx, [lua64_L_str_556]
+        lea rax, [lua64_L_str_247]
+        lea rcx, [lua64_L_str_552]
         mov rsi, rdx
         mov rdx, rax
         call luaL_gsub
@@ -33667,7 +33736,7 @@ loadfunc:
         mov rdi, r14
         mov rsi, r12
         call lua_pushlstring
-        lea rsi, [lua64_L_str_558]
+        lea rsi, [lua64_L_str_554]
         mov rdi, r14
         mov rdx, rax
         xor eax, eax
@@ -33681,7 +33750,7 @@ loadfunc:
         inc r15
         mov r12, r15
 lua64_LBB685_3:
-        lea rsi, [lua64_L_str_558]
+        lea rsi, [lua64_L_str_554]
         mov rdi, r14
         mov rdx, r12
         xor eax, eax
@@ -33724,7 +33793,7 @@ ll_module:
         mov rsi, r14
         mov edx, r15d
         call luaL_pushmodule
-        lea rdx, [lua64_L_str_566]
+        lea rdx, [lua64_L_str_562]
         push -1
         pop r15
         mov rdi, rbx
@@ -33740,7 +33809,7 @@ ll_module:
         pop rsi
         mov rdi, rbx
         call lua_pushvalue
-        lea rdx, [lua64_L_str_567]
+        lea rdx, [lua64_L_str_563]
         push -2
         pop r15
         mov rdi, rbx
@@ -33749,7 +33818,7 @@ ll_module:
         mov rdi, rbx
         mov rsi, r14
         call lua_pushstring
-        lea rdx, [lua64_L_str_566]
+        lea rdx, [lua64_L_str_562]
         mov rdi, rbx
         mov esi, r15d
         call lua_setfield
@@ -33764,7 +33833,7 @@ ll_module:
         mov rdi, rbx
         mov rsi, r14
         call lua_pushlstring
-        lea rdx, [lua64_L_str_568]
+        lea rdx, [lua64_L_str_564]
         mov rdi, rbx
         mov esi, r15d
         call lua_setfield
@@ -33780,7 +33849,7 @@ lua64_LBB686_2:
         call lua_getstack
         test eax, eax
         je lua64_LBB686_11
-        lea rsi, [lua64_L_str_250]
+        lea rsi, [lua64_L_str_246]
         lea rdx, [rbp - 160]
         mov rdi, rbx
         call lua_getinfo
@@ -33841,7 +33910,7 @@ lua64_LBB686_10:
         pop rbp
         ret
 lua64_LBB686_11:
-        lea rsi, [lua64_L_str_569]
+        lea rsi, [lua64_L_str_565]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -34013,14 +34082,14 @@ lua64_LBB687_15:
         mov rdi, rbx
         xor edx, edx
         call lua_tolstring
-        lea rsi, [lua64_L_str_571]
+        lea rsi, [lua64_L_str_567]
         mov rdi, rbx
         mov rdx, r13
         mov rcx, rax
         xor eax, eax
         call luaL_error
 lua64_LBB687_14:
-        lea rsi, [lua64_L_str_570]
+        lea rsi, [lua64_L_str_566]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -34094,7 +34163,7 @@ os_date:
         push rbx
         sub rsp, 1288
         mov r12, rdi
-        lea rdx, [lua64_L_str_582]
+        lea rdx, [lua64_L_str_578]
         push 1
         pop rsi
         xor ecx, ecx
@@ -34126,7 +34195,7 @@ lua64_LBB690_3:
         je lua64_LBB690_4
         mov bl, r14b
         add r15, rbx
-        lea rsi, [lua64_L_str_583]
+        lea rsi, [lua64_L_str_579]
         mov rdi, r15
         call strcmp
         test eax, eax
@@ -34141,7 +34210,7 @@ lua64_LBB690_3:
         mov qword[rax - 24], 1024
         push 2
         pop rbx
-        lea r13, [checkoption.options.rel]
+        lea r13, [reltable.os_date]
 lua64_LBB690_9:
         movzx eax, byte[r15]
         cmp eax, 37
@@ -34216,39 +34285,39 @@ lua64_LBB690_6:
         call lua_createtable
         mov rbx, qword[rbp - 56]
         mov edx, dword[rbx]
-        lea rsi, [lua64_L_str_584]
+        lea rsi, [lua64_L_str_580]
         mov rdi, r12
         call setfield
         mov edx, dword[rbx + 4]
-        lea rsi, [lua64_L_str_529]
+        lea rsi, [lua64_L_str_525]
         mov rdi, r12
         call setfield
         mov edx, dword[rbx + 8]
-        lea rsi, [lua64_L_str_585]
+        lea rsi, [lua64_L_str_581]
         mov rdi, r12
         call setfield
         mov edx, dword[rbx + 12]
-        lea rsi, [lua64_L_str_586]
+        lea rsi, [lua64_L_str_582]
         mov rdi, r12
         call setfield
         mov edx, dword[rbx + 16]
         inc edx
-        lea rsi, [lua64_L_str_587]
+        lea rsi, [lua64_L_str_583]
         mov rdi, r12
         call setfield
         mov edx, 1900
         add edx, dword[rbx + 20]
-        lea rsi, [lua64_L_str_588]
+        lea rsi, [lua64_L_str_584]
         mov rdi, r12
         call setfield
         mov edx, dword[rbx + 24]
         inc edx
-        lea rsi, [lua64_L_str_589]
+        lea rsi, [lua64_L_str_585]
         mov rdi, r12
         call setfield
         mov edx, dword[rbx + 28]
         inc edx
-        lea rsi, [lua64_L_str_590]
+        lea rsi, [lua64_L_str_586]
         mov rdi, r12
         call setfield
         cmp dword[rbx + 32], 0
@@ -34259,7 +34328,7 @@ lua64_LBB690_6:
         mov dword[rax], ecx
         mov dword[rax + 8], 1
         add qword[r12 + 16], 16
-        lea rdx, [lua64_L_str_591]
+        lea rdx, [lua64_L_str_587]
         push -2
         pop rsi
         mov rdi, r12
@@ -34276,7 +34345,7 @@ lua64_LBB690_20:
         pop rbp
         ret
 lua64_LBB690_21:
-        lea rsi, [lua64_L_str_593]
+        lea rsi, [lua64_L_str_589]
         mov rbx, qword[rbp - 64]
         mov rdi, rbx
         mov rdx, r12
@@ -34544,18 +34613,18 @@ os_setlocale:
         xor ecx, ecx
         call luaL_optlstring
         mov r14, rax
-        lea rdx, [lua64_L_str_594]
+        lea rdx, [lua64_L_str_590]
         lea rcx, [os_setlocale.catnames]
         push 2
         pop rsi
         mov rdi, rbx
         call luaL_checkoption
-        lea rsi, [lua64_L_str_413]
+        lea rsi, [lua64_L_str_409]
         test r14, r14
         je lua64_LBB697_3
         cmp byte[r14], 0
         je lua64_LBB697_3
-        lea r15, [lua64_L_str_413]
+        lea r15, [lua64_L_str_409]
         mov rdi, r14
         mov rsi, r15
         call strcmp
@@ -34595,42 +34664,42 @@ os_time:
         mov rdi, rbx
         mov esi, r14d
         call lua_settop
-        lea rsi, [lua64_L_str_584]
+        lea rsi, [lua64_L_str_580]
         mov rdi, rbx
         xor edx, edx
         call getfield
         mov dword[rbp - 52], eax
-        lea rsi, [lua64_L_str_529]
+        lea rsi, [lua64_L_str_525]
         mov rdi, rbx
         xor edx, edx
         call getfield
         mov dword[rbp - 48], eax
-        lea rsi, [lua64_L_str_585]
+        lea rsi, [lua64_L_str_581]
         push 12
         pop rdx
         mov rdi, rbx
         call getfield
         mov dword[rbp - 44], eax
-        lea rsi, [lua64_L_str_586]
+        lea rsi, [lua64_L_str_582]
         push -1
         pop r14
         mov rdi, rbx
         mov edx, r14d
         call getfield
         mov dword[rbp - 40], eax
-        lea rsi, [lua64_L_str_587]
+        lea rsi, [lua64_L_str_583]
         mov rdi, rbx
         mov edx, r14d
         call getfield
         dec eax
         mov dword[rbp - 36], eax
-        lea rsi, [lua64_L_str_588]
+        lea rsi, [lua64_L_str_584]
         mov rdi, rbx
         mov edx, r14d
         call getfield
         add eax, -1900
         mov dword[rbp - 32], eax
-        lea rdx, [lua64_L_str_591]
+        lea rdx, [lua64_L_str_587]
         mov rdi, rbx
         mov esi, r14d
         call lua_getfield
@@ -34657,14 +34726,18 @@ lua64_LBB698_5:
         je lua64_LBB698_6
         cvtsi2sd xmm0, rax
         mov rax, qword[rbx + 16]
+        add rbx, 16
         movsd qword[rax], xmm0
-        mov dword[rax + 8], 3
+        push 3
+        pop rcx
         jmp lua64_LBB698_8
 lua64_LBB698_6:
         mov rax, qword[rbx + 16]
-        and dword[rax + 8], 0
+        add rbx, 16
+        xor ecx, ecx
 lua64_LBB698_8:
-        add qword[rbx + 16], 16
+        mov dword[rax + 8], ecx
+        add qword[rbx], 16
         push 1
         pop rax
         add rsp, 48
@@ -34692,7 +34765,7 @@ os_tmpname:
         pop rbp
         ret
 lua64_LBB699_2:
-        lea rsi, [lua64_L_str_600]
+        lea rsi, [lua64_L_str_596]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -34882,17 +34955,11 @@ lua64_LBB703_3:
         pop rbp
         ret
 lua64_LBB703_4:
-        lea rsi, [lua64_L_str_599]
+        lea rsi, [lua64_L_str_595]
         mov rdi, rbx
         mov rdx, r14
         xor eax, eax
         call luaL_error
-        align 16
-lua64_LCPI704_0:
-        dd 0
-        dd 0
-        dd 4294967295
-        dd 0
 open_func:
         push rbp
         mov rbp, rsp
@@ -34907,10 +34974,10 @@ open_func:
         mov qword[rsi + 16], rax
         mov qword[rsi + 24], rdi
         mov qword[rdi + 48], rsi
+        and qword[rsi + 40], 0
+        or dword[rsi + 48], -1
         mov byte[rsi + 68], 0
-        movaps xmm0, dqword[lua64_LCPI704_0]
-        movups dqword[rsi + 40], xmm0
-        and dword[rsi + 56], 0
+        and qword[rsi + 52], 0
         and dword[rsi + 64], 0
         mov r15, rdx
         mov rax, qword[rdi + 80]
@@ -34980,7 +35047,7 @@ newupvalue:
         movsxd r14, dword[r15 + 80]
         movzx esi, byte[rdi + 67]
         inc esi
-        lea rcx, [lua64_L_str_601]
+        lea rcx, [lua64_L_str_597]
         mov edx, 255
         call checklimit
         movzx eax, byte[rbx + 67]
@@ -34989,7 +35056,7 @@ newupvalue:
         mov rax, qword[rbx + 24]
         mov rdi, qword[rax + 56]
         mov rsi, qword[r15 + 56]
-        lea r9, [lua64_L_str_601]
+        lea r9, [lua64_L_str_597]
         push 16
         pop rcx
         mov rdx, r13
@@ -35090,16 +35157,16 @@ errorlimit:
         mov edx, dword[rax + 104]
         test edx, edx
         jne lua64_LBB708_2
-        lea r8, [lua64_L_str_602]
+        lea r8, [lua64_L_str_598]
         jmp lua64_LBB708_3
 lua64_LBB708_2:
-        lea rsi, [lua64_L_str_603]
+        lea rsi, [lua64_L_str_599]
         mov rdi, r12
         xor eax, eax
         call luaO_pushfstring
         mov r8, rax
 lua64_LBB708_3:
-        lea rsi, [lua64_L_str_604]
+        lea rsi, [lua64_L_str_600]
         mov rdi, r12
         mov rdx, r15
         mov ecx, r14d
@@ -35150,14 +35217,14 @@ statement:
         jne lua64_LBB709_54
         mov rdi, rbx
         call luaX_next
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_13:
         mov rdi, qword[rbx + 48]
         call luaK_jump
         mov rdi, rbx
         mov esi, eax
         call gotostat
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_14:
         mov rdi, rbx
         call luaX_next
@@ -35238,7 +35305,7 @@ lua64_LBB709_21:
         mov esi, r14d
         mov edx, dword[rbp - 44]
         call luaK_patchlist
-        jmp lua64_LBB709_86
+        jmp lua64_LBB709_87
 lua64_LBB709_22:
         mov dword[rbp - 44], r14d
         mov rax, qword[rbx + 48]
@@ -35375,7 +35442,7 @@ lua64_LBB709_40:
         pop rsi
         mov rdi, rbx
         call testnext
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_41:
         mov r15, qword[rbx + 48]
         mov rdi, rbx
@@ -35421,7 +35488,7 @@ lua64_LBB709_41:
         mov esi, r12d
 lua64_LBB709_36:
         call luaK_patchtohere
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_42:
         mov rdi, rbx
         call luaX_next
@@ -35442,14 +35509,14 @@ lua64_LBB709_43:
         jge lua64_LBB709_56
         lea rsi, [rdx + 24]
         mov r8, qword[r15]
-        cmp r12, qword[r8 + rdx]
+        cmp qword[r8 + rdx], r12
         mov rdx, rsi
         jne lua64_LBB709_43
         mov rax, qword[r13 + 24]
         mov rdi, qword[rax + 56]
         add r12, 24
         mov ecx, dword[r8 + rsi - 12]
-        lea rsi, [lua64_L_str_627]
+        lea rsi, [lua64_L_str_623]
         mov rdx, r12
         xor eax, eax
         call luaO_pushfstring
@@ -35485,7 +35552,7 @@ lua64_LBB709_46:
         mov rdi, r14
         call getlocvar
         mov dword[rax + 8], r12d
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_48:
         mov r15, qword[rbx + 48]
         lea rax, [rbp - 80]
@@ -35513,22 +35580,22 @@ lua64_LBB709_48:
         cmp eax, 268
         je lua64_LBB709_64
         cmp eax, 61
-        jne lua64_LBB709_91
+        jne lua64_LBB709_92
         mov rax, qword[rbx + 48]
         mov qword[rbp - 56], rax
         movzx eax, byte[rax + 68]
         mov dword[rbp - 44], eax
-        lea rsi, [lua64_L_str_621]
+        lea rsi, [lua64_L_str_617]
         push 11
         pop r13
         mov rdi, rbx
         mov rdx, r13
         call new_localvarliteral_
-        lea rsi, [lua64_L_str_622]
+        lea rsi, [lua64_L_str_618]
         mov rdi, rbx
         mov rdx, r13
         call new_localvarliteral_
-        lea rsi, [lua64_L_str_623]
+        lea rsi, [lua64_L_str_619]
         push 10
         pop rdx
         mov rdi, rbx
@@ -35553,10 +35620,10 @@ lua64_LBB709_48:
         mov esi, r12d
         call testnext
         test eax, eax
-        je lua64_LBB709_83
+        je lua64_LBB709_84
         mov rdi, rbx
         call exp1
-        jmp lua64_LBB709_84
+        jmp lua64_LBB709_85
 lua64_LBB709_53:
         mov rdi, rbx
         call luaX_next
@@ -35567,7 +35634,7 @@ lua64_LBB709_53:
         mov edx, 259
         mov ecx, r14d
         call check_match
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_54:
         mov r15, qword[rbx + 48]
         lea r14, [rbp - 112]
@@ -35583,7 +35650,7 @@ lua64_LBB709_54:
         and edx, dword[rax + 4*rcx]
         or edx, 16384
         mov dword[rax + 4*rcx], edx
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_56:
         mov rdi, rbx
         mov esi, 285
@@ -35610,7 +35677,7 @@ lua64_LBB709_60:
         cmp ecx, 3
         jb lua64_LBB709_62
         cmp eax, 286
-        jne lua64_LBB709_80
+        jne lua64_LBB709_81
 lua64_LBB709_62:
         mov rax, qword[r13 + 32]
         mov cl, byte[rax + 12]
@@ -35623,23 +35690,23 @@ lua64_LBB709_63:
         add rsi, qword[r15]
         mov rdi, rbx
         call findgotos
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_64:
         mov rax, qword[rbx + 48]
         mov qword[rbp - 56], rax
         movzx eax, byte[rax + 68]
         mov dword[rbp - 44], eax
-        lea rsi, [lua64_L_str_624]
+        lea rsi, [lua64_L_str_620]
         push 15
         pop rdx
         mov rdi, rbx
         call new_localvarliteral_
-        lea rsi, [lua64_L_str_625]
+        lea rsi, [lua64_L_str_621]
         push 11
         pop rdx
         mov rdi, rbx
         call new_localvarliteral_
-        lea rsi, [lua64_L_str_626]
+        lea rsi, [lua64_L_str_622]
         push 13
         pop rdx
         mov rdi, rbx
@@ -35687,7 +35754,7 @@ lua64_LBB709_67:
         mov edx, dword[rbp - 124]
         mov ecx, r12d
         xor r8d, r8d
-        jmp lua64_LBB709_85
+        jmp lua64_LBB709_86
 lua64_LBB709_68:
         xor edx, edx
 lua64_LBB709_69:
@@ -35707,7 +35774,7 @@ lua64_LBB709_69:
         dec eax
         cdqe
         mov dword[rcx + 4*rax], r14d
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_70:
         lea rsi, [rbp - 120]
         and qword[rsi], 0
@@ -35715,7 +35782,7 @@ lua64_LBB709_70:
         pop rdx
         mov rdi, rbx
         call assignment
-        jmp lua64_LBB709_87
+        jmp lua64_LBB709_88
 lua64_LBB709_71:
         xor r14d, r14d
         push 44
@@ -35737,12 +35804,12 @@ lua64_LBB709_72:
         mov rdi, rbx
         call testnext
         test eax, eax
-        je lua64_LBB709_81
+        je lua64_LBB709_82
         lea rsi, [rbp - 120]
         mov rdi, rbx
         call explist
         mov edx, eax
-        jmp lua64_LBB709_82
+        jmp lua64_LBB709_83
 lua64_LBB709_75:
         mov r15d, 0
         cmp eax, 59
@@ -35752,21 +35819,21 @@ lua64_LBB709_75:
         mov rsi, r15
         call explist
         mov r12d, eax
-        mov r13d, dword[r15]
-        mov eax, r13d
+        mov eax, dword[r15]
         and eax, -2
-        lea rsi, [rbp - 120]
         cmp eax, 12
-        jne lua64_LBB709_88
+        jne lua64_LBB709_89
+        lea r13, [rbp - 120]
         push -1
         pop r15
         mov rdi, r14
+        mov rsi, r13
         mov edx, r15d
         call luaK_setreturns
-        xor r13d, 12
-        xor r12d, 1
-        or r12d, r13d
-        jne lua64_LBB709_79
+        cmp dword[r13], 12
+        jne lua64_LBB709_80
+        cmp r12d, 1
+        jne lua64_LBB709_80
         mov rax, qword[r14]
         mov rax, qword[rax + 24]
         movsxd rcx, dword[rbp - 112]
@@ -35774,16 +35841,16 @@ lua64_LBB709_75:
         and edx, -64
         or edx, 30
         mov dword[rax + 4*rcx], edx
-lua64_LBB709_79:
+lua64_LBB709_80:
         movzx esi, byte[r14 + 66]
         jmp lua64_LBB709_40
-lua64_LBB709_80:
+lua64_LBB709_81:
         movsxd rax, r14d
         jmp lua64_LBB709_63
-lua64_LBB709_81:
+lua64_LBB709_82:
         and dword[rbp - 120], 0
         xor edx, edx
-lua64_LBB709_82:
+lua64_LBB709_83:
         lea rcx, [rbp - 120]
         mov rdi, rbx
         mov esi, r14d
@@ -35791,8 +35858,8 @@ lua64_LBB709_82:
         mov rdi, rbx
         mov esi, r14d
         call adjustlocalvars
-        jmp lua64_LBB709_87
-lua64_LBB709_83:
+        jmp lua64_LBB709_88
+lua64_LBB709_84:
         mov r13, qword[rbp - 56]
         movzx r12d, byte[r13 + 68]
         movsd xmm0, qword[lua64_LCPI709_0]
@@ -35806,24 +35873,24 @@ lua64_LBB709_83:
         pop rsi
         mov rdi, r13
         call luaK_reserveregs
-lua64_LBB709_84:
+lua64_LBB709_85:
         push 1
         pop rcx
         mov rdi, rbx
         mov esi, dword[rbp - 44]
         mov edx, r14d
         mov r8d, ecx
-lua64_LBB709_85:
+lua64_LBB709_86:
         call forbody
         mov rdi, rbx
         mov esi, 262
         mov edx, 264
         mov ecx, r14d
         call check_match
-lua64_LBB709_86:
+lua64_LBB709_87:
         mov rdi, r15
         call leaveblock
-lua64_LBB709_87:
+lua64_LBB709_88:
         mov rax, qword[rbx + 48]
         mov cl, byte[rax + 66]
         mov byte[rax + 68], cl
@@ -35837,22 +35904,23 @@ lua64_LBB709_87:
         pop r15
         pop rbp
         ret
-lua64_LBB709_88:
+lua64_LBB709_89:
+        lea rsi, [rbp - 120]
         mov rdi, r14
         cmp r12d, 1
-        jne lua64_LBB709_90
+        jne lua64_LBB709_91
         call luaK_exp2anyreg
         mov esi, eax
         push 1
         pop r15
         jmp lua64_LBB709_40
-lua64_LBB709_90:
+lua64_LBB709_91:
         call luaK_exp2nextreg
         movzx esi, byte[r14 + 66]
         mov r15d, r12d
         jmp lua64_LBB709_40
-lua64_LBB709_91:
-        lea rsi, [lua64_L_str_620]
+lua64_LBB709_92:
+        lea rsi, [lua64_L_str_616]
         mov rdi, rbx
         call luaX_syntaxerror
 enterlevel:
@@ -35864,7 +35932,7 @@ enterlevel:
         mov word[rax + 70], cx
         mov rdi, qword[rdi + 48]
         movzx esi, cx
-        lea rcx, [lua64_L_str_605]
+        lea rcx, [lua64_L_str_601]
         mov edx, 200
         pop rbp
         jmp checklimit
@@ -35921,7 +35989,7 @@ check_match:
         pop rbp
         ret
 lua64_LBB712_1:
-        cmp r14d, dword[rbx + 4]
+        cmp dword[rbx + 4], r14d
         jne lua64_LBB712_2
         mov rdi, rbx
         mov esi, r12d
@@ -35935,7 +36003,7 @@ lua64_LBB712_2:
         mov rdi, rbx
         mov esi, r15d
         call luaX_token2str
-        lea rsi, [lua64_L_str_618]
+        lea rsi, [lua64_L_str_614]
         mov rdi, r13
         mov rdx, r12
         mov rcx, rax
@@ -35993,7 +36061,7 @@ gotostat:
 lua64_LBB715_2:
         call luaX_next
         mov rdi, qword[rbx + 56]
-        lea rsi, [lua64_L_str_475]
+        lea rsi, [lua64_L_str_471]
         call luaS_new
 lua64_LBB715_3:
         mov rsi, qword[rbx + 80]
@@ -36037,29 +36105,32 @@ leaveblock:
         push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 24
         mov rbx, rdi
         mov r14, qword[rdi + 24]
-        mov r12, qword[rdi + 32]
-        cmp qword[r12], 0
+        mov r15, qword[rdi + 32]
+        cmp qword[r15], 0
+        mov qword[rbp - 48], r15
         je lua64_LBB718_3
-        cmp byte[r12 + 13], 0
+        cmp byte[r15 + 13], 0
         je lua64_LBB718_3
         mov rdi, rbx
         call luaK_jump
         mov r15d, eax
-        movzx edx, byte[r12 + 12]
+        mov rax, qword[rbp - 48]
+        movzx edx, byte[rax + 12]
         mov rdi, rbx
-        mov esi, eax
+        mov esi, r15d
         call luaK_patchclose
         mov rdi, rbx
         mov esi, r15d
+        mov r15, qword[rbp - 48]
         call luaK_patchtohere
 lua64_LBB718_3:
-        cmp byte[r12 + 14], 0
+        cmp byte[r15 + 14], 0
         je lua64_LBB718_5
         mov rdi, qword[r14 + 56]
-        lea rsi, [lua64_L_str_475]
+        lea rsi, [lua64_L_str_471]
         call luaS_new
         mov rcx, qword[r14 + 48]
         mov rsi, qword[r14 + 80]
@@ -36076,9 +36147,9 @@ lua64_LBB718_3:
         mov rdi, r14
         call findgotos
 lua64_LBB718_5:
-        mov rax, qword[r12]
+        mov rax, qword[r15]
         mov qword[rbx + 32], rax
-        movzx r15d, byte[r12 + 12]
+        movzx r15d, byte[r15 + 12]
         movzx eax, byte[rbx + 66]
         mov ecx, r15d
         sub ecx, eax
@@ -36089,56 +36160,62 @@ lua64_LBB718_6:
         mov al, byte[rbx + 66]
         cmp al, r15b
         jbe lua64_LBB718_8
-        mov r13d, dword[rbx + 40]
+        mov r12d, dword[rbx + 40]
         dec al
         mov byte[rbx + 66], al
         movzx esi, al
         mov rdi, rbx
         call getlocvar
-        mov dword[rax + 12], r13d
+        mov dword[rax + 12], r12d
         jmp lua64_LBB718_6
 lua64_LBB718_8:
         mov byte[rbx + 68], al
-        movsx eax, word[r12 + 8]
+        mov rdx, qword[rbp - 48]
+        movsx eax, word[rdx + 8]
         mov rcx, qword[r14 + 80]
         mov dword[rcx + 40], eax
-        cmp qword[r12], 0
-        movsx r15d, word[r12 + 10]
+        cmp qword[rdx], 0
+        movsx r15d, word[rdx + 10]
         je lua64_LBB718_16
         mov rax, qword[rbx + 24]
         mov r14, qword[rax + 80]
+        mov qword[rbp - 56], r14
 lua64_LBB718_10:
         cmp r15d, dword[r14 + 24]
         jge lua64_LBB718_17
         mov r13, qword[r14 + 16]
         movsxd rax, r15d
-        imul rcx, rax, 24
-        mov al, byte[r12 + 12]
-        cmp byte[r13 + rcx + 16], al
+        imul r12, rax, 24
+        mov rax, qword[rbp - 48]
+        mov al, byte[rax + 12]
+        cmp byte[r13 + r12 + 16], al
         jbe lua64_LBB718_15
-        add r13, rcx
-        cmp byte[r12 + 13], 0
+        mov r14, qword[rbp - 48]
+        cmp byte[r14 + 13], 0
         je lua64_LBB718_14
         movzx edx, al
-        mov esi, dword[r13 + 8]
+        mov esi, dword[r13 + r12 + 8]
         mov rdi, rbx
         call luaK_patchclose
-        mov al, byte[r12 + 12]
+        mov al, byte[r14 + 12]
 lua64_LBB718_14:
-        mov byte[r13 + 16], al
+        lea rcx, [r12 + r13]
+        add rcx, 16
+        mov byte[rcx], al
+        mov r14, qword[rbp - 56]
 lua64_LBB718_15:
         mov rdi, qword[rbx + 24]
         mov esi, r15d
         call findlabel
-        xor eax, 1
-        add r15d, eax
+        cmp eax, 1
+        adc r15d, 0
         jmp lua64_LBB718_10
 lua64_LBB718_16:
         mov rax, qword[r14 + 80]
         cmp dword[rax + 24], r15d
         jg lua64_LBB718_18
 lua64_LBB718_17:
-        add rsp, 8
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -36366,9 +36443,9 @@ lua64_LBB719_61:
         lea rbx, [priority]
         je lua64_LBB719_64
         mov r12d, r15d
-        mov eax, dword[rbp - 52]
-        cmp byte[rbx + 2*r12], al
-        jbe lua64_LBB719_64
+        movzx eax, byte[rbx + 2*r12]
+        cmp eax, dword[rbp - 52]
+        jle lua64_LBB719_64
         mov eax, dword[r14 + 4]
         mov dword[rbp - 56], eax
         mov rdi, r14
@@ -36405,7 +36482,7 @@ lua64_LBB719_64:
         pop rbp
         ret
 lua64_LBB719_65:
-        lea rsi, [lua64_L_str_606]
+        lea rsi, [lua64_L_str_602]
         mov rdi, rbx
         call luaX_syntaxerror
 codestring:
@@ -36539,13 +36616,11 @@ lua64_LBB721_13:
         call luaK_setreturns
         mov rax, qword[r14 + 24]
         mov esi, dword[rax + 8]
-        mov r12d, dword[r14 + 36]
+        mov edx, dword[r14 + 36]
         mov rdi, rbx
-        mov edx, r12d
         mov ecx, r15d
         call luaK_setlist
-        dec r12d
-        mov dword[r14 + 36], r12d
+        dec dword[r14 + 36]
         jmp lua64_LBB721_18
 lua64_LBB721_15:
         test eax, eax
@@ -36616,7 +36691,7 @@ body:
         call checknext
         test r14d, r14d
         je lua64_LBB722_2
-        lea rsi, [lua64_L_str_608]
+        lea rsi, [lua64_L_str_604]
         push 4
         pop rdx
         mov rdi, rbx
@@ -36699,7 +36774,7 @@ lua64_LBB722_12:
         jle lua64_LBB722_15
         mov rdi, qword[rbx + 56]
         mov rsi, qword[r13 + 32]
-        lea r9, [lua64_L_str_611]
+        lea r9, [lua64_L_str_607]
         push 8
         pop rcx
         mov rdx, r14
@@ -36755,7 +36830,7 @@ lua64_LBB722_21:
         pop rbp
         ret
 lua64_LBB722_8:
-        lea rsi, [lua64_L_str_610]
+        lea rsi, [lua64_L_str_606]
         mov rdi, rbx
         call luaX_syntaxerror
 primaryexp:
@@ -36859,7 +36934,7 @@ lua64_LBB723_5:
         pop rbp
         ret
 lua64_LBB723_3:
-        lea rsi, [lua64_L_str_612]
+        lea rsi, [lua64_L_str_608]
         mov rdi, rbx
         call luaX_syntaxerror
 listfield:
@@ -36872,7 +36947,7 @@ listfield:
         call expr
         mov rdi, qword[r14 + 48]
         mov esi, dword[rbx + 36]
-        lea rcx, [lua64_L_str_607]
+        lea rcx, [lua64_L_str_603]
         mov edx, 2147483645
         call checklimit
         movq xmm0, qword[rbx + 36]
@@ -36900,7 +36975,7 @@ recfield:
         cmp dword[rdi + 16], 288
         jne lua64_LBB725_2
         mov esi, dword[r14 + 32]
-        lea rcx, [lua64_L_str_607]
+        lea rcx, [lua64_L_str_603]
         mov rdi, rbx
         mov edx, 2147483645
         call checklimit
@@ -37048,7 +37123,7 @@ new_localvar:
         mov rax, qword[rbp - 48]
         mov rdi, qword[rax + 56]
         mov rsi, qword[r12 + 48]
-        lea r9, [lua64_L_str_609]
+        lea r9, [lua64_L_str_605]
         push 16
         pop rcx
         mov r8d, 32767
@@ -37087,7 +37162,7 @@ lua64_LBB730_8:
         mov esi, dword[r13 + 8]
         sub esi, dword[r14 + 60]
         inc esi
-        lea rcx, [lua64_L_str_609]
+        lea rcx, [lua64_L_str_605]
         mov rdi, r14
         mov edx, 200
         call checklimit
@@ -37099,7 +37174,7 @@ lua64_LBB730_8:
         lea rdx, [r13 + 12]
         mov rcx, qword[rbp - 48]
         mov rdi, qword[rcx + 56]
-        lea r9, [lua64_L_str_609]
+        lea r9, [lua64_L_str_605]
         push 2
         pop rcx
         mov rsi, rax
@@ -37269,7 +37344,7 @@ lua64_LBB733_14:
         pop rbp
         ret
 lua64_LBB733_8:
-        lea rsi, [lua64_L_str_613]
+        lea rsi, [lua64_L_str_609]
         mov rdi, r12
         call luaX_syntaxerror
 singlevar:
@@ -37329,71 +37404,75 @@ singlevaraux:
         test rdi, rdi
         je lua64_LBB735_1
         mov r12d, ecx
-        mov rbx, rdx
+        mov r14, rdx
         mov r15, rsi
-        mov r14, rdi
+        mov rbx, rdi
         movzx r13d, byte[rdi + 66]
 lua64_LBB735_3:
         test r13d, r13d
         jle lua64_LBB735_9
         dec r13d
-        mov rdi, r14
+        mov rdi, rbx
         mov esi, r13d
         call getlocvar
-        cmp r15, qword[rax]
+        cmp qword[rax], r15
         jne lua64_LBB735_3
-        or qword[rbx + 16], -1
-        mov dword[rbx], 7
-        mov dword[rbx + 8], r13d
+        or qword[r14 + 16], -1
+        mov dword[r14], 7
+        mov dword[r14 + 8], r13d
         mov eax, r12d
         push 7
         pop r12
         test eax, eax
-        jne lua64_LBB735_16
-        add r14, 32
+        jne lua64_LBB735_17
+        inc r13d
+        add rbx, 32
 lua64_LBB735_7:
-        mov r14, qword[r14]
-        movzx eax, byte[r14 + 12]
+        mov rbx, qword[rbx]
+        movzx eax, byte[rbx + 12]
         cmp r13d, eax
-        jb lua64_LBB735_7
-        mov byte[r14 + 13], 1
-        jmp lua64_LBB735_16
+        jle lua64_LBB735_7
+        mov byte[rbx + 13], 1
+        jmp lua64_LBB735_17
 lua64_LBB735_1:
         xor r12d, r12d
-        jmp lua64_LBB735_16
+        jmp lua64_LBB735_17
 lua64_LBB735_9:
-        mov rax, qword[r14]
+        mov rax, qword[rbx]
         mov rcx, qword[rax + 56]
-        movzx edx, byte[r14 + 67]
+        movzx edx, byte[rbx + 67]
         xor eax, eax
 lua64_LBB735_10:
         cmp rdx, rax
-        je lua64_LBB735_13
+        je lua64_LBB735_14
         cmp qword[rcx], r15
-        je lua64_LBB735_15
+        je lua64_LBB735_13
         inc rax
         add rcx, 16
         jmp lua64_LBB735_10
 lua64_LBB735_13:
-        mov rdi, qword[r14 + 16]
+        test eax, eax
+        jns lua64_LBB735_16
+lua64_LBB735_14:
+        mov rdi, qword[rbx + 16]
         xor r12d, r12d
         mov rsi, r15
-        mov rdx, rbx
+        mov rdx, r14
         xor ecx, ecx
         call singlevaraux
         test eax, eax
-        je lua64_LBB735_16
-        mov rdi, r14
+        je lua64_LBB735_17
+        mov rdi, rbx
         mov rsi, r15
-        mov rdx, rbx
+        mov rdx, r14
         call newupvalue
-lua64_LBB735_15:
-        or qword[rbx + 16], -1
-        mov dword[rbx], 8
-        mov dword[rbx + 8], eax
+lua64_LBB735_16:
+        or qword[r14 + 16], -1
+        mov dword[r14], 8
+        mov dword[r14 + 8], eax
         push 8
         pop r12
-lua64_LBB735_16:
+lua64_LBB735_17:
         mov eax, r12d
         add rsp, 8
         pop rbx
@@ -37446,8 +37525,8 @@ undefgoto:
         push rax
         mov rdx, qword[rsi]
         cmp byte[rdx + 10], 0
-        lea rcx, [lua64_L_str_617]
-        lea rax, [lua64_L_str_616]
+        lea rcx, [lua64_L_str_613]
+        lea rax, [lua64_L_str_612]
         cmove rax, rcx
         mov rbx, rdi
         mov rdi, qword[rdi + 56]
@@ -37480,7 +37559,7 @@ newlabelentry:
         lea rdx, [r14 + 12]
         mov rdi, qword[r13 + 56]
         mov dword[rbp - 44], ecx
-        lea r9, [lua64_L_str_614]
+        lea r9, [lua64_L_str_610]
         push 24
         pop rcx
         mov rsi, rax
@@ -37569,10 +37648,9 @@ closegoto:
         movsxd r15, esi
         imul r12, r15, 24
         movzx esi, byte[r13 + r12 + 16]
-        add r13, r12
         cmp sil, byte[rdx + 16]
         jb lua64_LBB740_5
-        mov esi, dword[r13 + 8]
+        mov esi, dword[r13 + r12 + 8]
         mov edx, dword[rdx + 8]
         call luaK_patchlist
 lua64_LBB740_2:
@@ -37600,14 +37678,15 @@ lua64_LBB740_4:
         pop rbp
         ret
 lua64_LBB740_5:
+        imul r14, r15, 24
         call getlocvar
         mov r8, qword[rax]
         mov rdi, qword[rbx + 56]
-        mov rdx, qword[r13]
+        mov rdx, qword[r13 + r14]
         add rdx, 24
-        mov ecx, dword[r13 + 12]
+        mov ecx, dword[r13 + r14 + 12]
         add r8, 24
-        lea rsi, [lua64_L_str_615]
+        lea rsi, [lua64_L_str_611]
         xor eax, eax
         call luaO_pushfstring
         mov rdi, rbx
@@ -37623,41 +37702,44 @@ findlabel:
         mov rbp, rsp
         push r15
         push r14
+        push r13
+        push r12
         push rbx
         push rax
         mov ebx, esi
         mov r14, rdi
         mov rdi, qword[rdi + 48]
         mov rdx, qword[r14 + 80]
-        mov rcx, qword[rdi + 32]
-        movsxd rax, esi
-        imul rax, rax, 24
-        add rax, qword[rdx + 16]
-        movsx rsi, word[rcx + 8]
-        movsxd r8, dword[rdx + 40]
-        imul r9, rsi, 24
-        add r9, -24
-        mov r10, rsi
-        dec r10
+        mov rsi, qword[rdi + 32]
+        mov rax, qword[rdx + 16]
+        movsxd rcx, ebx
+        imul rcx, rcx, 24
+        lea r10, [rax + rcx]
+        movsx r8, word[rsi + 8]
+        movsxd r9, dword[rdx + 40]
+        imul r11, r8, 24
+        add r11, -24
+        mov r15, r8
+        dec r15
 lua64_LBB742_1:
-        inc r10
-        cmp r10, r8
+        inc r15
+        cmp r15, r9
         jge lua64_LBB742_2
-        mov r11, qword[rdx + 32]
-        mov r15, qword[r11 + r9 + 24]
-        add r9, 24
-        cmp r15, qword[rax]
+        mov r12, qword[rdx + 32]
+        mov r13, qword[r12 + r11 + 24]
+        add r11, 24
+        cmp r13, qword[r10]
         jne lua64_LBB742_1
-        lea r15, [r11 + r9]
-        movzx edx, byte[r11 + r9 + 16]
-        cmp byte[rax + 16], dl
+        lea r15, [r12 + r11]
+        movzx edx, byte[r12 + r11 + 16]
+        cmp byte[rax + rcx + 16], dl
         jbe lua64_LBB742_8
-        cmp byte[rcx + 13], 0
+        cmp byte[rsi + 13], 0
         jne lua64_LBB742_7
-        cmp r8d, esi
+        cmp r9d, r8d
         jle lua64_LBB742_8
 lua64_LBB742_7:
-        mov esi, dword[rax + 8]
+        mov esi, dword[rax + rcx + 8]
         call luaK_patchclose
 lua64_LBB742_8:
         mov rdi, r14
@@ -37672,6 +37754,8 @@ lua64_LBB742_2:
 lua64_LBB742_9:
         add rsp, 8
         pop rbx
+        pop r12
+        pop r13
         pop r14
         pop r15
         pop rbp
@@ -37686,16 +37770,15 @@ cond:
         lea r14, [rbp - 40]
         mov rsi, r14
         call expr
-        mov eax, dword[r14]
-        cmp eax, 1
-        push 3
-        pop rcx
-        cmovne ecx, eax
-        mov dword[r14], ecx
+        cmp dword[r14], 1
+        jne lua64_LBB743_2
+        mov dword[rbp - 40], 3
+lua64_LBB743_2:
         mov rdi, qword[rbx + 48]
-        mov rsi, r14
+        lea rbx, [rbp - 40]
+        mov rsi, rbx
         call luaK_goiftrue
-        mov eax, dword[r14 + 20]
+        mov eax, dword[rbx + 20]
         add rsp, 32
         pop rbx
         pop r14
@@ -37709,7 +37792,7 @@ error_expected:
         mov rbx, rdi
         mov r14, qword[rdi + 56]
         call luaX_token2str
-        lea rsi, [lua64_L_str_619]
+        lea rsi, [lua64_L_str_615]
         mov rdi, r14
         mov rdx, rax
         xor eax, eax
@@ -38011,7 +38094,7 @@ lua64_LBB748_15:
         mov rax, qword[r14 + 56]
         movzx esi, word[rax + 70]
         add esi, r15d
-        lea rcx, [lua64_L_str_605]
+        lea rcx, [lua64_L_str_601]
         mov edx, 200
         call checklimit
         inc r15d
@@ -38051,7 +38134,7 @@ lua64_LBB748_17:
         add byte[rax + 68], r15b
         jmp lua64_LBB748_19
 lua64_LBB748_21:
-        lea rsi, [lua64_L_str_628]
+        lea rsi, [lua64_L_str_624]
         mov rdi, r14
         call luaX_syntaxerror
 str_byte:
@@ -38059,15 +38142,13 @@ str_byte:
         mov rbp, rsp
         push r15
         push r14
-        push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 16
         mov rbx, rdi
         push 1
         pop rsi
-        lea r12, [rbp - 48]
-        mov rdx, r12
+        lea rdx, [rbp - 40]
         call luaL_checklstring
         mov r14, rax
         push 2
@@ -38077,17 +38158,17 @@ str_byte:
         mov rdi, rbx
         call luaL_optinteger
         mov r15, rax
-        mov r13, qword[r12]
         test rax, rax
         jns lua64_LBB749_4
-        mov rax, r15
-        neg rax
-        cmp r13, rax
+        mov rax, qword[rbp - 40]
+        mov rcx, r15
+        neg rcx
+        cmp rax, rcx
         jae lua64_LBB749_3
         xor r15d, r15d
         jmp lua64_LBB749_4
 lua64_LBB749_3:
-        add r15, r13
+        add r15, rax
         inc r15
 lua64_LBB749_4:
         push 3
@@ -38095,44 +38176,44 @@ lua64_LBB749_4:
         mov rdi, rbx
         mov rdx, r15
         call luaL_optinteger
+        mov rcx, qword[rbp - 40]
         test rax, rax
         jns lua64_LBB749_8
-        mov rcx, rax
-        neg rcx
-        cmp r13, rcx
+        mov rdx, rax
+        neg rdx
+        cmp rcx, rdx
         jae lua64_LBB749_7
         xor eax, eax
         jmp lua64_LBB749_8
 lua64_LBB749_7:
-        add rax, r13
+        add rax, rcx
         inc rax
 lua64_LBB749_8:
         cmp r15, 1
         adc r15, 0
-        cmp rax, r13
-        cmovb r13, rax
+        cmp rax, rcx
+        cmovb rcx, rax
         xor r12d, r12d
-        cmp r13, r15
+        cmp rcx, r15
         jae lua64_LBB749_9
 lua64_LBB749_13:
         mov eax, r12d
-        add rsp, 8
+        add rsp, 16
         pop rbx
         pop r12
-        pop r13
         pop r14
         pop r15
         pop rbp
         ret
 lua64_LBB749_9:
-        mov r12d, r13d
+        mov r12d, ecx
         sub r12d, r15d
         inc r12d
         movsxd rax, r12d
         add rax, r15
-        cmp rax, r13
+        cmp rax, rcx
         jbe lua64_LBB749_14
-        lea rdx, [lua64_L_str_644]
+        lea rdx, [lua64_L_str_640]
         mov rdi, rbx
         mov esi, r12d
         call luaL_checkstack
@@ -38154,7 +38235,7 @@ lua64_LBB749_11:
         inc rcx
         jmp lua64_LBB749_11
 lua64_LBB749_14:
-        lea rsi, [lua64_L_str_644]
+        lea rsi, [lua64_L_str_640]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -38208,7 +38289,7 @@ lua64_LBB750_4:
         pop rbp
         ret
 lua64_LBB750_5:
-        lea rdx, [lua64_L_str_645]
+        lea rdx, [lua64_L_str_641]
         mov rdi, rbx
         mov esi, r15d
         call luaL_argerror
@@ -38249,7 +38330,7 @@ str_dump:
         pop rbp
         ret
 lua64_LBB751_2:
-        lea rsi, [lua64_L_str_646]
+        lea rsi, [lua64_L_str_642]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -38265,10 +38346,10 @@ lua64_LCPI753_0:
         dq 0x43f0000000000000
 lua64_LCPI753_1:
         dq 0x43e0000000000000
-        align 16
 lua64_LCPI753_2:
-        dq 0x7fffffffffffffff
-        dq 0x7fffffffffffffff
+        dq 0xc3e0000000000000
+lua64_LCPI753_3:
+        dq 0x0000000000000000
 str_format:
         push rbp
         mov rbp, rsp
@@ -38277,88 +38358,88 @@ str_format:
         push r13
         push r12
         push rbx
-        sub rsp, 1176
-        mov r12, rdi
+        sub rsp, 1160
+        mov r14, rdi
         mov rcx, qword[rdi + 16]
         mov rax, qword[rdi + 32]
         sub rcx, qword[rax]
         add rcx, -16
         shr rcx, 4
-        mov qword[rbp - 136], rcx
+        mov qword[rbp - 120], rcx
         push 1
-        pop r14
-        lea rbx, [rbp - 152]
-        mov esi, r14d
+        pop r12
+        lea rbx, [rbp - 136]
+        mov esi, r12d
         mov rdx, rbx
         call luaL_checklstring
         mov r15, rax
         mov r13, rax
-        lea rax, [rbp - 1176]
-        mov qword[rax - 8], r12
+        lea rax, [rbp - 1160]
+        mov qword[rax - 8], r14
         mov qword[rax - 32], rax
         and qword[rax - 16], 0
         add r13, qword[rbx]
         mov qword[rax - 24], 1024
 lua64_LBB753_1:
         cmp r15, r13
-        jae lua64_LBB753_69
+        jae lua64_LBB753_71
         mov al, byte[r15]
         cmp al, 37
         jne lua64_LBB753_7
         lea rbx, [r15 + 1]
         cmp byte[r15 + 1], 37
         jne lua64_LBB753_10
-        mov rax, qword[rbp - 1192]
+        mov rax, qword[rbp - 1176]
         mov cl, 37
-        cmp rax, qword[rbp - 1200]
+        cmp rax, qword[rbp - 1184]
         jb lua64_LBB753_6
-        lea rdi, [rbp - 1208]
+        lea rdi, [rbp - 1192]
         push 1
         pop rsi
         call luaL_prepbuffsize
         mov cl, byte[rbx]
-        mov rax, qword[rbp - 1192]
+        mov rax, qword[rbp - 1176]
 lua64_LBB753_6:
         add r15, 2
-        mov rdx, qword[rbp - 1208]
+        mov rdx, qword[rbp - 1192]
         lea rsi, [rax + 1]
-        mov qword[rbp - 1192], rsi
+        mov qword[rbp - 1176], rsi
         mov byte[rdx + rax], cl
         jmp lua64_LBB753_1
 lua64_LBB753_7:
-        mov rcx, qword[rbp - 1192]
-        cmp rcx, qword[rbp - 1200]
+        mov rcx, qword[rbp - 1176]
+        cmp rcx, qword[rbp - 1184]
         jb lua64_LBB753_9
-        lea rdi, [rbp - 1208]
+        lea rdi, [rbp - 1192]
         push 1
         pop rsi
         call luaL_prepbuffsize
         mov al, byte[r15]
-        mov rcx, qword[rbp - 1192]
+        mov rcx, qword[rbp - 1176]
 lua64_LBB753_9:
         inc r15
-        mov rdx, qword[rbp - 1208]
+        mov rdx, qword[rbp - 1192]
         lea rsi, [rcx + 1]
-        mov qword[rbp - 1192], rsi
+        mov qword[rbp - 1176], rsi
         mov byte[rdx + rcx], al
         jmp lua64_LBB753_1
 lua64_LBB753_10:
-        mov qword[rbp - 88], r12
+        mov qword[rbp - 48], r14
         mov esi, 512
-        lea rdi, [rbp - 1208]
+        lea rdi, [rbp - 1192]
         call luaL_prepbuffsize
         mov qword[rbp - 56], rax
-        inc r14d
-        mov dword[rbp - 44], r14d
-        cmp r14d, dword[rbp - 136]
-        jg lua64_LBB753_70
+        inc r12d
+        mov dword[rbp - 60], r12d
+        cmp r12d, dword[rbp - 120]
+        jg lua64_LBB753_72
         xor r12d, r12d
         mov r15, rbx
 lua64_LBB753_12:
         movsx r14d, byte[r15]
         test r14d, r14d
         je lua64_LBB753_15
-        lea rdi, [lua64_L_str_661]
+        lea rdi, [lua64_L_str_657]
         mov esi, r14d
         call strchr
         test rax, rax
@@ -38368,7 +38449,7 @@ lua64_LBB753_12:
         jmp lua64_LBB753_12
 lua64_LBB753_15:
         cmp r12, 6
-        jae lua64_LBB753_71
+        jae lua64_LBB753_73
         movzx eax, r14b
         lea rsi, [__is]
         movzx ecx, word[rsi + 2*rax + 2]
@@ -38381,7 +38462,7 @@ lua64_LBB753_15:
         add rax, rcx
         mov cl, byte[r15 + rax]
         cmp cl, 46
-        mov r12, qword[rbp - 88]
+        mov r12d, dword[rbp - 60]
         jne lua64_LBB753_18
         lea rcx, [r15 + rax]
         inc rcx
@@ -38400,7 +38481,7 @@ lua64_LBB753_18:
 lua64_LBB753_19:
         movzx eax, cl
         test byte[rsi + 2*rax + 2], 8
-        jne lua64_LBB753_72
+        jne lua64_LBB753_74
         mov byte[rbp - 80], 37
         mov r14, r15
         sub r14, rbx
@@ -38418,7 +38499,7 @@ lua64_LBB753_19:
         cmp eax, 71
         je lua64_LBB753_33
         cmp eax, 88
-        mov r14d, dword[rbp - 44]
+        mov r14, qword[rbp - 48]
         je lua64_LBB753_34
         cmp eax, 120
         je lua64_LBB753_34
@@ -38429,50 +38510,49 @@ lua64_LBB753_19:
         cmp eax, 111
         je lua64_LBB753_34
         cmp eax, 113
-        je lua64_LBB753_41
+        je lua64_LBB753_42
         cmp eax, 115
-        je lua64_LBB753_65
+        je lua64_LBB753_67
         cmp eax, 117
         je lua64_LBB753_34
         cmp eax, 99
-        jne lua64_LBB753_77
-        mov rdi, r12
-        mov esi, r14d
+        jne lua64_LBB753_79
+        mov rdi, r14
+        mov esi, r12d
         call luaL_checkinteger
         mov rdi, qword[rbp - 56]
         lea rsi, [rbp - 80]
         mov edx, eax
         xor eax, eax
         call sprintf
-        jmp lua64_LBB753_40
+        jmp lua64_LBB753_41
 lua64_LBB753_33:
         lea rbx, [rbp - 80]
         mov rdi, rbx
         lea rsi, [lua64_L_str]
         call addlenmod
-        mov rdi, r12
-        mov r14d, dword[rbp - 44]
-        mov esi, r14d
+        mov r14, qword[rbp - 48]
+        mov rdi, r14
+        mov esi, r12d
         call luaL_checknumber
         mov rdi, qword[rbp - 56]
         mov rsi, rbx
         mov al, 1
         call sprintf
-        jmp lua64_LBB753_40
+        jmp lua64_LBB753_41
 lua64_LBB753_34:
-        mov rdi, r12
-        mov esi, r14d
+        mov rdi, r14
+        mov esi, r12d
         call luaL_checknumber
+        ucomisd xmm0, qword[lua64_LCPI753_3]
+        jb lua64_LBB753_76
         movapd xmm1, xmm0
-        xorpd xmm0, xmm0
-        ucomisd xmm1, xmm0
-        jb lua64_LBB753_74
         movsd xmm0, qword[lua64_LCPI753_0]
         ucomisd xmm0, xmm1
-        jbe lua64_LBB753_74
+        jbe lua64_LBB753_76
         lea rbx, [rbp - 80]
         mov rdi, rbx
-        lea rsi, [lua64_L_str_658]
+        lea rsi, [lua64_L_str_654]
         movapd dqword[rbp - 112], xmm1
         call addlenmod
         movapd xmm0, dqword[rbp - 112]
@@ -38483,158 +38563,149 @@ lua64_LBB753_34:
         cvttsd2si rdx, xmm0
         and rdx, rcx
         or rdx, rax
-        jmp lua64_LBB753_39
+        jmp lua64_LBB753_40
 lua64_LBB753_37:
-        mov rdi, r12
-        mov esi, r14d
+        mov rdi, r14
+        mov esi, r12d
         call luaL_checknumber
-        movapd dqword[rbp - 112], xmm0
-        andpd xmm0, dqword[lua64_LCPI753_2]
-        movsd xmm1, qword[lua64_LCPI753_1]
-        ucomisd xmm1, xmm0
-        jbe lua64_LBB753_75
+        ucomisd xmm0, qword[lua64_LCPI753_2]
+        jbe lua64_LBB753_77
+        movapd xmm1, xmm0
+        movsd xmm0, qword[lua64_LCPI753_1]
+        ucomisd xmm0, xmm1
+        jbe lua64_LBB753_77
         lea rbx, [rbp - 80]
         mov rdi, rbx
-        lea rsi, [lua64_L_str_658]
+        lea rsi, [lua64_L_str_654]
+        movsd qword[rbp - 112], xmm1
         call addlenmod
         cvttsd2si rdx, qword[rbp - 112]
-lua64_LBB753_39:
+lua64_LBB753_40:
         mov rdi, qword[rbp - 56]
         mov rsi, rbx
         xor eax, eax
         call sprintf
-lua64_LBB753_40:
-        inc r15
-        cdqe
-        add qword[rbp - 1192], rax
-        jmp lua64_LBB753_1
-lua64_LBB753_41:
-        mov rdi, r12
-        mov esi, r14d
-        lea rdx, [rbp - 144]
+        jmp lua64_LBB753_41
+lua64_LBB753_42:
+        mov rdi, r14
+        mov esi, r12d
+        lea rdx, [rbp - 128]
         call luaL_checklstring
         mov rbx, rax
-        mov rax, qword[rbp - 1192]
-        cmp rax, qword[rbp - 1200]
-        jb lua64_LBB753_43
-        lea rdi, [rbp - 1208]
+        mov rax, qword[rbp - 1176]
+        cmp rax, qword[rbp - 1184]
+        jb lua64_LBB753_44
+        lea rdi, [rbp - 1192]
         push 1
         pop rsi
         call luaL_prepbuffsize
-        mov rax, qword[rbp - 1192]
-lua64_LBB753_43:
-        mov rcx, qword[rbp - 1208]
-        lea rdx, [rax + 1]
-        mov qword[rbp - 1192], rdx
-        mov byte[rcx + rax], 34
-        mov rax, qword[rbp - 144]
-        mov qword[rbp - 56], rax
-        xor r14d, r14d
-        mov qword[rbp - 112], rbx
+        mov rax, qword[rbp - 1176]
 lua64_LBB753_44:
-        cmp qword[rbp - 56], r14
-        je lua64_LBB753_62
-        movzx edx, byte[rbx + r14]
-        test rdx, rdx
-        je lua64_LBB753_58
-        cmp edx, 10
-        je lua64_LBB753_49
-        cmp edx, 92
-        je lua64_LBB753_49
-        cmp edx, 34
-        jne lua64_LBB753_54
-lua64_LBB753_49:
-        mov rax, qword[rbp - 1192]
-        cmp rax, qword[rbp - 1200]
-        jb lua64_LBB753_51
-        lea rdi, [rbp - 1208]
-        push 1
-        pop rsi
-        call luaL_prepbuffsize
-        mov rax, qword[rbp - 1192]
-lua64_LBB753_51:
-        mov rcx, qword[rbp - 1208]
+        mov rcx, qword[rbp - 1192]
         lea rdx, [rax + 1]
-        mov qword[rbp - 1192], rdx
-        mov byte[rcx + rax], 92
-        mov rax, qword[rbp - 1192]
-        cmp rax, qword[rbp - 1200]
-        jb lua64_LBB753_53
-        lea rdi, [rbp - 1208]
+        mov qword[rbp - 1176], rdx
+        mov byte[rcx + rax], 34
+lua64_LBB753_45:
+        sub qword[rbp - 128], 1
+        jb lua64_LBB753_63
+        movzx edx, byte[rbx]
+        test rdx, rdx
+        je lua64_LBB753_59
+        cmp edx, 10
+        je lua64_LBB753_50
+        cmp edx, 92
+        je lua64_LBB753_50
+        cmp edx, 34
+        jne lua64_LBB753_55
+lua64_LBB753_50:
+        mov rax, qword[rbp - 1176]
+        cmp rax, qword[rbp - 1184]
+        jb lua64_LBB753_52
+        lea rdi, [rbp - 1192]
         push 1
         pop rsi
         call luaL_prepbuffsize
-        mov rax, qword[rbp - 1192]
-lua64_LBB753_53:
-        mov cl, byte[rbx + r14]
-        mov rdx, qword[rbp - 1208]
-        lea rsi, [rax + 1]
-        mov qword[rbp - 1192], rsi
-        mov byte[rdx + rax], cl
-        jmp lua64_LBB753_61
+        mov rax, qword[rbp - 1176]
+lua64_LBB753_52:
+        mov rcx, qword[rbp - 1192]
+        lea rdx, [rax + 1]
+        mov qword[rbp - 1176], rdx
+        mov byte[rcx + rax], 92
+        mov rax, qword[rbp - 1176]
+        cmp rax, qword[rbp - 1184]
+        jb lua64_LBB753_54
+        lea rdi, [rbp - 1192]
+        push 1
+        pop rsi
+        call luaL_prepbuffsize
+        mov rax, qword[rbp - 1176]
 lua64_LBB753_54:
+        mov cl, byte[rbx]
+        mov rdx, qword[rbp - 1192]
+        lea rsi, [rax + 1]
+        mov qword[rbp - 1176], rsi
+        mov byte[rdx + rax], cl
+        jmp lua64_LBB753_62
+lua64_LBB753_55:
         lea rax, [__is]
         test byte[rax + 2*rdx + 2], 4
-        jne lua64_LBB753_58
-        mov rax, qword[rbp - 1192]
-        cmp rax, qword[rbp - 1200]
-        jb lua64_LBB753_57
-        lea rdi, [rbp - 1208]
+        jne lua64_LBB753_59
+        mov rax, qword[rbp - 1176]
+        cmp rax, qword[rbp - 1184]
+        jb lua64_LBB753_58
+        lea rdi, [rbp - 1192]
         push 1
         pop rsi
         call luaL_prepbuffsize
-        mov dl, byte[rbx + r14]
-        mov rax, qword[rbp - 1192]
-lua64_LBB753_57:
-        mov rcx, qword[rbp - 1208]
-        lea rsi, [rax + 1]
-        mov qword[rbp - 1192], rsi
-        mov byte[rcx + rax], dl
-        jmp lua64_LBB753_61
+        mov dl, byte[rbx]
+        mov rax, qword[rbp - 1176]
 lua64_LBB753_58:
-        mov rax, rbx
-        mov rbx, r12
-        movzx eax, byte[rax + r14 + 1]
+        mov rcx, qword[rbp - 1192]
+        lea rsi, [rax + 1]
+        mov qword[rbp - 1176], rsi
+        mov byte[rcx + rax], dl
+        jmp lua64_LBB753_62
+lua64_LBB753_59:
+        mov r14d, r12d
+        movzx eax, byte[rbx + 1]
         lea rcx, [__is]
         movzx eax, word[rcx + 2*rax + 2]
-        lea rsi, [lua64_L_str_664]
+        lea rsi, [lua64_L_str_660]
         test al, 8
-        je lua64_LBB753_60
-        lea rsi, [lua64_L_str_665]
-lua64_LBB753_60:
-        lea r12, [rbp - 128]
+        je lua64_LBB753_61
+        lea rsi, [lua64_L_str_661]
+lua64_LBB753_61:
+        lea r12, [rbp - 96]
         mov rdi, r12
         xor eax, eax
         call sprintf
-        lea rdi, [rbp - 1208]
+        lea rdi, [rbp - 1192]
         mov rsi, r12
         call luaL_addstring
-        mov r12, rbx
-        mov rbx, qword[rbp - 112]
-lua64_LBB753_61:
-        inc r14
-        jmp lua64_LBB753_44
+        mov r12d, r14d
+        mov r14, qword[rbp - 48]
 lua64_LBB753_62:
-        mov rax, qword[rbp - 1192]
-        cmp rax, qword[rbp - 1200]
-        jb lua64_LBB753_64
-        lea rdi, [rbp - 1208]
+        inc rbx
+        jmp lua64_LBB753_45
+lua64_LBB753_63:
+        mov rax, qword[rbp - 1176]
+        cmp rax, qword[rbp - 1184]
+        jb lua64_LBB753_65
+        lea rdi, [rbp - 1192]
         push 1
         pop rsi
         call luaL_prepbuffsize
-        mov rax, qword[rbp - 1192]
-lua64_LBB753_64:
-        mov rcx, qword[rbp - 1208]
-        lea rdx, [rax + 1]
-        mov qword[rbp - 1192], rdx
-        mov byte[rcx + rax], 34
-        xor eax, eax
-        mov r14d, dword[rbp - 44]
-        jmp lua64_LBB753_40
+        mov rax, qword[rbp - 1176]
 lua64_LBB753_65:
-        mov rdi, r12
-        mov esi, r14d
-        lea rdx, [rbp - 128]
+        mov rcx, qword[rbp - 1192]
+        lea rdx, [rax + 1]
+        mov qword[rbp - 1176], rdx
+        mov byte[rcx + rax], 34
+        jmp lua64_LBB753_66
+lua64_LBB753_67:
+        mov rdi, r14
+        mov esi, r12d
+        lea rdx, [rbp - 96]
         call luaL_tolstring
         mov rbx, rax
         lea rdi, [rbp - 80]
@@ -38642,27 +38713,32 @@ lua64_LBB753_65:
         pop rsi
         call strchr
         test rax, rax
-        jne lua64_LBB753_68
-        cmp qword[rbp - 128], 100
-        jb lua64_LBB753_68
-        lea rdi, [rbp - 1208]
+        jne lua64_LBB753_70
+        cmp qword[rbp - 96], 100
+        jb lua64_LBB753_70
+        lea rdi, [rbp - 1192]
         call luaL_addvalue
+lua64_LBB753_66:
         xor eax, eax
-        jmp lua64_LBB753_40
-lua64_LBB753_68:
+        jmp lua64_LBB753_41
+lua64_LBB753_70:
         mov rdi, qword[rbp - 56]
         lea rsi, [rbp - 80]
         mov rdx, rbx
         xor eax, eax
         call sprintf
-        add qword[r12 + 16], -16
-        jmp lua64_LBB753_40
-lua64_LBB753_69:
-        lea rdi, [rbp - 1208]
+        add qword[r14 + 16], -16
+lua64_LBB753_41:
+        inc r15
+        cdqe
+        add qword[rbp - 1176], rax
+        jmp lua64_LBB753_1
+lua64_LBB753_71:
+        lea rdi, [rbp - 1192]
         call luaL_pushresult
         push 1
         pop rax
-        add rsp, 1176
+        add rsp, 1160
         pop rbx
         pop r12
         pop r13
@@ -38670,34 +38746,33 @@ lua64_LBB753_69:
         pop r15
         pop rbp
         ret
-lua64_LBB753_70:
-        lea rdx, [lua64_L_str_155]
-        mov rdi, qword[rbp - 88]
-        mov esi, dword[rbp - 44]
-        call luaL_argerror
-lua64_LBB753_71:
-        lea rsi, [lua64_L_str_662]
-        mov rdi, qword[rbp - 88]
-        jmp lua64_LBB753_73
 lua64_LBB753_72:
-        lea rsi, [lua64_L_str_663]
-        mov rdi, r12
+        lea rdx, [lua64_L_str_154]
+        mov rdi, qword[rbp - 48]
+        mov esi, dword[rbp - 60]
+        call luaL_argerror
 lua64_LBB753_73:
+        lea rsi, [lua64_L_str_658]
+        jmp lua64_LBB753_75
+lua64_LBB753_74:
+        lea rsi, [lua64_L_str_659]
+lua64_LBB753_75:
+        mov rdi, qword[rbp - 48]
         xor eax, eax
         call luaL_error
-lua64_LBB753_74:
-        lea rdx, [lua64_L_str_659]
-        jmp lua64_LBB753_76
-lua64_LBB753_75:
-        lea rdx, [lua64_L_str_657]
 lua64_LBB753_76:
-        mov rdi, r12
-        mov esi, r14d
-        call luaL_argerror
+        lea rdx, [lua64_L_str_655]
+        jmp lua64_LBB753_78
 lua64_LBB753_77:
+        lea rdx, [lua64_L_str_653]
+lua64_LBB753_78:
+        mov rdi, r14
+        mov esi, r12d
+        call luaL_argerror
+lua64_LBB753_79:
         movsx edx, al
-        lea rsi, [lua64_L_str_660]
-        mov rdi, r12
+        lea rsi, [lua64_L_str_656]
+        mov rdi, r14
         xor eax, eax
         call luaL_error
 gmatch:
@@ -38746,78 +38821,78 @@ str_gsub:
         push r13
         push r12
         push rbx
-        sub rsp, 1704
+        sub rsp, 1688
         mov r15, rdi
         push 1
         pop rsi
-        lea rbx, [rbp - 128]
+        lea rbx, [rbp - 112]
         mov rdx, rbx
         call luaL_checklstring
         mov r14, rax
         push 2
         pop rsi
-        lea rdx, [rbp - 72]
+        lea rdx, [rbp - 64]
         mov rdi, r15
         call luaL_checklstring
-        mov r12, rax
+        mov r13, rax
         push 3
         pop rsi
         mov rdi, r15
         call lua_type
-        mov r13d, eax
-        mov rbx, qword[rbx]
-        lea rdx, [rbx + 1]
+        mov r12d, eax
+        mov rdx, qword[rbx]
+        inc rdx
         push 4
         pop rsi
         mov rdi, r15
         call luaL_optinteger
-        mov qword[rbp - 104], rax
-        lea eax, [r13 - 3]
+        mov qword[rbp - 96], rax
+        lea eax, [r12 - 3]
         cmp eax, 4
         jae lua64_LBB755_40
-        mov cl, byte[r12]
-        lea rax, [rbp - 1152]
+        mov cl, byte[r13]
+        lea rax, [rbp - 1144]
         and qword[rax - 16], 0
         mov qword[rax - 8], r15
         mov qword[rax - 32], rax
         mov qword[rax - 24], 1024
-        mov rax, qword[rbp - 72]
+        mov rax, qword[rbp - 64]
         mov byte[rbp - 41], cl
         cmp cl, 94
-        mov qword[rbp - 88], r13
+        mov qword[rbp - 80], r12
         jne lua64_LBB755_3
-        inc r12
+        inc r13
         dec rax
-        mov qword[rbp - 72], rax
+        mov qword[rbp - 64], rax
 lua64_LBB755_3:
-        lea rdx, [rbp - 1736]
-        mov qword[rbp - 80], r15
+        lea rdx, [rbp - 1728]
+        mov qword[rbp - 72], r15
         mov qword[rdx + 24], r15
         mov qword[rdx], r14
-        mov rcx, r14
-        add rcx, rbx
+        mov rcx, qword[rbp - 112]
+        add rcx, r14
         mov qword[rdx + 8], rcx
-        add rax, r12
+        add rax, r13
         mov qword[rdx + 16], rax
         xor ebx, ebx
         push -1
         pop rdi
-        mov qword[rbp - 56], r12
+        mov qword[rbp - 56], r13
 lua64_LBB755_4:
-        cmp rbx, qword[rbp - 104]
+        cmp rbx, qword[rbp - 96]
         jae lua64_LBB755_5
-        mov r15d, edi
-        and dword[rbp - 1704], 0
-        lea rdi, [rbp - 1736]
+        mov r12d, edi
+        and dword[rbp - 1696], 0
+        lea rdi, [rbp - 1728]
         mov rsi, r14
-        mov rdx, r12
+        mov rdx, r13
         call lua_pattern_match
         test rax, rax
         je lua64_LBB755_7
-        mov r13, rax
-        mov qword[rbp - 112], rbx
-        mov rbx, qword[rbp - 1712]
-        mov rax, qword[rbp - 88]
+        mov r15, rax
+        mov qword[rbp - 104], rbx
+        mov rbx, qword[rbp - 1704]
+        mov rax, qword[rbp - 80]
         cmp eax, 5
         je lua64_LBB755_28
         cmp eax, 6
@@ -38826,10 +38901,9 @@ lua64_LBB755_4:
         push 3
         pop rsi
         call lua_pushvalue
-        lea rdi, [rbp - 1736]
+        lea rdi, [rbp - 1728]
         mov rsi, r14
-        mov r12, r13
-        mov rdx, r13
+        mov rdx, r15
         call push_captures
         mov rdi, rbx
         mov esi, eax
@@ -38840,14 +38914,13 @@ lua64_LBB755_4:
         call lua_callk
         jmp lua64_LBB755_29
 lua64_LBB755_7:
-        mov edi, r15d
+        mov edi, r12d
         jmp lua64_LBB755_34
 lua64_LBB755_28:
-        lea rdi, [rbp - 1736]
+        lea rdi, [rbp - 1728]
         xor esi, esi
         mov rdx, r14
-        mov r12, r13
-        mov rcx, r13
+        mov rcx, r15
         call push_onecapture
         mov rdi, rbx
         push 3
@@ -38855,8 +38928,8 @@ lua64_LBB755_28:
         call lua_gettable
 lua64_LBB755_29:
         mov rdi, rbx
-        mov r13d, r15d
-        mov esi, r15d
+        mov r13d, r12d
+        mov esi, r12d
         call lua_toboolean
         test eax, eax
         je lua64_LBB755_30
@@ -38864,9 +38937,9 @@ lua64_LBB755_29:
         mov esi, r13d
         call lua_isstring
         test eax, eax
-        mov r13, r12
-        je lua64_LBB755_42
-        jmp lua64_LBB755_32
+        mov r13, qword[rbp - 56]
+        jne lua64_LBB755_32
+        jmp lua64_LBB755_42
 lua64_LBB755_11:
         mov rdi, rbx
         push 3
@@ -38874,142 +38947,138 @@ lua64_LBB755_11:
         lea rdx, [rbp - 120]
         call lua_tolstring
         mov rbx, rax
-        mov rax, r13
-        mov r13, qword[rbp - 120]
-        mov qword[rbp - 64], rax
+        mov rax, r15
         sub rax, r14
-        mov qword[rbp - 96], rax
-        xor r12d, r12d
-        mov edi, r15d
+        mov qword[rbp - 88], rax
+        xor r13d, r13d
+        mov edi, r12d
 lua64_LBB755_12:
-        cmp r12, r13
+        cmp r13, qword[rbp - 120]
         jae lua64_LBB755_27
-        mov al, byte[rbx + r12]
+        mov al, byte[rbx + r13]
         cmp al, 37
         jne lua64_LBB755_14
-        movzx eax, byte[rbx + r12 + 1]
-        inc r12
+        movzx eax, byte[rbx + r13 + 1]
+        inc r13
         lea rcx, [__is]
         test byte[rcx + 2*rax + 2], 8
         jne lua64_LBB755_22
         cmp al, 37
         jne lua64_LBB755_41
-        mov rax, qword[rbp - 1168]
+        mov rax, qword[rbp - 1160]
         mov cl, 37
-        cmp rax, qword[rbp - 1176]
+        cmp rax, qword[rbp - 1168]
         jb lua64_LBB755_21
-        lea rdi, [rbp - 1184]
+        lea rdi, [rbp - 1176]
         push 1
         pop rsi
         call luaL_prepbuffsize
-        mov edi, r15d
-        mov cl, byte[rbx + r12]
-        mov rax, qword[rbp - 1168]
+        mov edi, r12d
+        mov cl, byte[rbx + r13]
+        mov rax, qword[rbp - 1160]
 lua64_LBB755_21:
-        mov rdx, qword[rbp - 1184]
+        mov rdx, qword[rbp - 1176]
         lea rsi, [rax + 1]
-        mov qword[rbp - 1168], rsi
+        mov qword[rbp - 1160], rsi
         mov byte[rdx + rax], cl
         jmp lua64_LBB755_26
 lua64_LBB755_14:
-        mov rcx, qword[rbp - 1168]
-        cmp rcx, qword[rbp - 1176]
+        mov rcx, qword[rbp - 1160]
+        cmp rcx, qword[rbp - 1168]
         jb lua64_LBB755_16
-        lea rdi, [rbp - 1184]
+        lea rdi, [rbp - 1176]
         push 1
         pop rsi
         call luaL_prepbuffsize
-        mov edi, r15d
-        mov al, byte[rbx + r12]
-        mov rcx, qword[rbp - 1168]
+        mov edi, r12d
+        mov al, byte[rbx + r13]
+        mov rcx, qword[rbp - 1160]
 lua64_LBB755_16:
-        mov rdx, qword[rbp - 1184]
+        mov rdx, qword[rbp - 1176]
         lea rsi, [rcx + 1]
-        mov qword[rbp - 1168], rsi
+        mov qword[rbp - 1160], rsi
         mov byte[rdx + rcx], al
         jmp lua64_LBB755_26
 lua64_LBB755_22:
         cmp al, 48
         jne lua64_LBB755_24
-        lea rdi, [rbp - 1184]
+        lea rdi, [rbp - 1176]
         mov rsi, r14
-        mov rdx, qword[rbp - 96]
+        mov rdx, qword[rbp - 88]
         call luaL_addlstring
         jmp lua64_LBB755_25
 lua64_LBB755_24:
         movsx esi, al
         add esi, -49
-        lea rdi, [rbp - 1736]
+        lea rdi, [rbp - 1728]
         mov rdx, r14
-        mov rcx, qword[rbp - 64]
+        mov rcx, r15
         call push_onecapture
-        lea rdi, [rbp - 1184]
+        lea rdi, [rbp - 1176]
         call luaL_addvalue
 lua64_LBB755_25:
-        mov edi, r15d
+        mov edi, r12d
 lua64_LBB755_26:
-        inc r12
+        inc r13
         jmp lua64_LBB755_12
 lua64_LBB755_27:
-        mov r12, qword[rbp - 56]
-        mov r13, qword[rbp - 64]
+        mov r13, qword[rbp - 56]
         jmp lua64_LBB755_33
 lua64_LBB755_30:
         add qword[rbx + 16], -16
-        mov r13, r12
-        mov rdx, r12
+        mov rdx, r15
         sub rdx, r14
         mov rdi, rbx
         mov rsi, r14
         call lua_pushlstring
+        mov r13, qword[rbp - 56]
 lua64_LBB755_32:
-        lea rdi, [rbp - 1184]
+        lea rdi, [rbp - 1176]
         call luaL_addvalue
-        mov edi, r15d
-        mov r12, qword[rbp - 56]
+        mov edi, r12d
 lua64_LBB755_33:
-        mov rbx, qword[rbp - 112]
+        mov rbx, qword[rbp - 104]
         inc rbx
-        cmp r13, r14
+        cmp r15, r14
         ja lua64_LBB755_38
 lua64_LBB755_34:
-        cmp r14, qword[rbp - 1728]
+        cmp r14, qword[rbp - 1720]
         jae lua64_LBB755_5
-        mov rax, qword[rbp - 1168]
-        cmp rax, qword[rbp - 1176]
+        mov rax, qword[rbp - 1160]
+        cmp rax, qword[rbp - 1168]
         jb lua64_LBB755_37
-        lea rdi, [rbp - 1184]
+        lea rdi, [rbp - 1176]
         push 1
         pop rsi
         call luaL_prepbuffsize
-        mov edi, r15d
-        mov rax, qword[rbp - 1168]
+        mov edi, r12d
+        mov rax, qword[rbp - 1160]
 lua64_LBB755_37:
         mov cl, byte[r14]
         inc r14
-        mov rdx, qword[rbp - 1184]
+        mov rdx, qword[rbp - 1176]
         lea rsi, [rax + 1]
-        mov qword[rbp - 1168], rsi
+        mov qword[rbp - 1160], rsi
         mov byte[rdx + rax], cl
-        mov r13, r14
+        mov r15, r14
 lua64_LBB755_38:
-        mov r14, r13
+        mov r14, r15
         cmp byte[rbp - 41], 94
         jne lua64_LBB755_4
         jmp lua64_LBB755_39
 lua64_LBB755_5:
-        mov r13, r14
+        mov r15, r14
 lua64_LBB755_39:
-        mov rdx, qword[rbp - 1728]
-        sub rdx, r13
+        mov rdx, qword[rbp - 1720]
+        sub rdx, r15
         mov r14, rbx
-        lea rbx, [rbp - 1184]
+        lea rbx, [rbp - 1176]
         mov rdi, rbx
-        mov rsi, r13
+        mov rsi, r15
         call luaL_addlstring
         mov rdi, rbx
         call luaL_pushresult
-        mov rcx, qword[rbp - 80]
+        mov rcx, qword[rbp - 72]
         mov rax, qword[rcx + 16]
         cvtsi2sd xmm0, r14
         movsd qword[rax], xmm0
@@ -39017,7 +39086,7 @@ lua64_LBB755_39:
         add qword[rcx + 16], 16
         push 2
         pop rax
-        add rsp, 1704
+        add rsp, 1688
         pop rbx
         pop r12
         pop r13
@@ -39026,8 +39095,8 @@ lua64_LBB755_39:
         pop rbp
         ret
 lua64_LBB755_41:
-        mov rdi, qword[rbp - 1712]
-        lea rsi, [lua64_L_str_668]
+        mov rdi, qword[rbp - 1704]
+        lea rsi, [lua64_L_str_664]
         push 37
         pop rdx
         xor eax, eax
@@ -39040,12 +39109,12 @@ lua64_LBB755_42:
         inc eax
         lea rcx, [luaT_typenames_]
         mov rdx, qword[rcx + 8*rax]
-        lea rsi, [lua64_L_str_667]
+        lea rsi, [lua64_L_str_663]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
 lua64_LBB755_40:
-        lea rdx, [lua64_L_str_666]
+        lea rdx, [lua64_L_str_662]
         push 3
         pop rsi
         mov rdi, r15
@@ -39081,40 +39150,37 @@ str_lower:
         mov rbp, rsp
         push r15
         push r14
-        push r12
         push rbx
-        sub rsp, 1072
-        mov r15, rdi
+        sub rsp, 1064
+        mov r14, rdi
         push 1
         pop rsi
-        lea rbx, [rbp - 40]
-        mov rdx, rbx
+        lea r15, [rbp - 32]
+        mov rdx, r15
         call luaL_checklstring
-        mov r14, rax
-        mov rbx, qword[rbx]
-        lea rsi, [rbp - 1096]
-        mov rdi, r15
-        mov rdx, rbx
+        mov rbx, rax
+        mov rdx, qword[r15]
+        lea rsi, [rbp - 1088]
+        mov rdi, r14
         call luaL_buffinitsize
-        mov r15, rax
-        xor r12d, r12d
+        mov r14, rax
+        xor r15d, r15d
 lua64_LBB757_1:
-        cmp rbx, r12
-        je lua64_LBB757_3
-        movzx edi, byte[r14 + r12]
+        mov rsi, qword[rbp - 32]
+        cmp r15, rsi
+        jae lua64_LBB757_3
+        movzx edi, byte[rbx + r15]
         call tolower
-        mov byte[r15 + r12], al
-        inc r12
+        mov byte[r14 + r15], al
+        inc r15
         jmp lua64_LBB757_1
 lua64_LBB757_3:
-        lea rdi, [rbp - 1096]
-        mov rsi, rbx
+        lea rdi, [rbp - 1088]
         call luaL_pushresultsize
         push 1
         pop rax
-        add rsp, 1072
+        add rsp, 1064
         pop rbx
-        pop r12
         pop r14
         pop r15
         pop rbp
@@ -39133,84 +39199,81 @@ str_rep:
         push r13
         push r12
         push rbx
-        sub rsp, 1096
-        mov rbx, rdi
+        sub rsp, 1080
+        mov r13, rdi
         push 1
         pop rsi
         lea rdx, [rbp - 48]
         call luaL_checklstring
-        mov qword[rbp - 56], rax
+        mov rbx, rax
         push 2
         pop rsi
-        mov rdi, rbx
+        mov rdi, r13
         call luaL_checkinteger
         mov r14, rax
         lea rdx, [lua64_L_str]
         push 3
         pop rsi
-        lea rcx, [rbp - 64]
-        mov rdi, rbx
+        lea rcx, [rbp - 56]
+        mov rdi, r13
         call luaL_optlstring
         test r14d, r14d
         jle lua64_LBB759_1
         mov rcx, qword[rbp - 48]
-        mov r13, qword[rbp - 64]
-        mov rsi, r13
+        mov r15, qword[rbp - 56]
+        mov rsi, r15
         add rsi, rcx
         jb lua64_LBB759_9
-        mov r15, rax
+        mov r12, rax
         mov edi, r14d
-        and edi, 2147483647
         mov rax, 9223372036854775807
         xor edx, edx
         div rdi
         cmp rsi, rax
         jae lua64_LBB759_9
         imul rcx, rdi
-        mov edx, r14d
-        dec edx
-        imul rdx, r13
-        add rdx, rcx
-        lea rsi, [rbp - 1128]
-        mov rdi, rbx
-        mov qword[rbp - 72], rdx
+        mov eax, r14d
+        dec eax
+        imul r15, rax
+        add r15, rcx
+        lea rsi, [rbp - 1112]
+        mov rdi, r13
+        mov rdx, r15
         call luaL_buffinitsize
-        mov r12, rax
+        mov r13, rax
 lua64_LBB759_5:
         cmp r14d, 2
         jl lua64_LBB759_7
         dec r14d
-        mov rbx, qword[rbp - 48]
-        mov rdi, r12
-        mov rsi, qword[rbp - 56]
-        mov rdx, rbx
+        mov rdx, qword[rbp - 48]
+        mov rdi, r13
+        mov rsi, rbx
         call memcpy
-        add r12, rbx
-        mov rdi, r12
-        mov rsi, r15
-        mov rdx, r13
+        add r13, qword[rbp - 48]
+        mov rdx, qword[rbp - 56]
+        mov rdi, r13
+        mov rsi, r12
         call memcpy
-        mov r13, qword[rbp - 64]
-        add r12, r13
+        add r13, qword[rbp - 56]
         jmp lua64_LBB759_5
 lua64_LBB759_7:
         mov rdx, qword[rbp - 48]
-        mov rdi, r12
-        mov rsi, qword[rbp - 56]
+        mov rdi, r13
+        mov rsi, rbx
         call memcpy
-        lea rdi, [rbp - 1128]
-        mov rsi, qword[rbp - 72]
+        lea rdi, [rbp - 1112]
+        mov rsi, r15
         call luaL_pushresultsize
         jmp lua64_LBB759_8
 lua64_LBB759_1:
         lea rsi, [lua64_L_str]
-        mov rdi, rbx
+        mov rdi, r13
         xor edx, edx
         call lua_pushlstring
 lua64_LBB759_8:
         push 1
         pop rax
-        add rsp, 1096
+        add rsp, 1080
         pop rbx
         pop r12
         pop r13
@@ -39219,8 +39282,8 @@ lua64_LBB759_8:
         pop rbp
         ret
 lua64_LBB759_9:
-        lea rsi, [lua64_L_str_669]
-        mov rdi, rbx
+        lea rsi, [lua64_L_str_665]
+        mov rdi, r13
         xor eax, eax
         call luaL_error
 str_reverse:
@@ -39230,31 +39293,30 @@ str_reverse:
         push r14
         push rbx
         sub rsp, 1064
-        mov r15, rdi
+        mov r14, rdi
         push 1
         pop rsi
-        lea rbx, [rbp - 32]
-        mov rdx, rbx
+        lea r15, [rbp - 32]
+        mov rdx, r15
         call luaL_checklstring
-        mov r14, rax
-        mov rbx, qword[rbx]
+        mov rbx, rax
+        mov rdx, qword[r15]
         lea rsi, [rbp - 1088]
-        mov rdi, r15
-        mov rdx, rbx
+        mov rdi, r14
         call luaL_buffinitsize
-        mov rdx, rbx
-        mov rcx, rbx
+        dec rbx
+        xor ecx, ecx
 lua64_LBB760_1:
-        sub rcx, 1
-        jb lua64_LBB760_3
-        mov dl, byte[r14 + rdx - 1]
-        mov byte[rax], dl
-        inc rax
-        mov rdx, rcx
+        mov rsi, qword[rbp - 32]
+        cmp rcx, rsi
+        jae lua64_LBB760_3
+        mov dl, byte[rbx + rsi]
+        mov byte[rax + rcx], dl
+        inc rcx
+        dec rbx
         jmp lua64_LBB760_1
 lua64_LBB760_3:
         lea rdi, [rbp - 1088]
-        mov rsi, rbx
         call luaL_pushresultsize
         push 1
         pop rax
@@ -39269,33 +39331,31 @@ str_sub:
         mov rbp, rsp
         push r15
         push r14
-        push r12
         push rbx
-        sub rsp, 16
+        push rax
         mov rbx, rdi
         push 1
         pop rsi
-        lea r15, [rbp - 40]
-        mov rdx, r15
+        lea rdx, [rbp - 32]
         call luaL_checklstring
         mov r14, rax
         push 2
         pop rsi
         mov rdi, rbx
         call luaL_checkinteger
-        mov r12, rax
-        mov r15, qword[r15]
+        mov r15, rax
         test rax, rax
         jns lua64_LBB761_4
-        mov rax, r12
-        neg rax
-        cmp r15, rax
+        mov rax, qword[rbp - 32]
+        mov rcx, r15
+        neg rcx
+        cmp rax, rcx
         jae lua64_LBB761_3
-        xor r12d, r12d
+        xor r15d, r15d
         jmp lua64_LBB761_4
 lua64_LBB761_3:
-        add r12, r15
-        inc r12
+        add r15, rax
+        inc r15
 lua64_LBB761_4:
         push 3
         pop rsi
@@ -39303,41 +39363,40 @@ lua64_LBB761_4:
         pop rdx
         mov rdi, rbx
         call luaL_optinteger
+        mov rdx, qword[rbp - 32]
         test rax, rax
         jns lua64_LBB761_8
         mov rcx, rax
         neg rcx
-        cmp r15, rcx
+        cmp rdx, rcx
         jae lua64_LBB761_7
         xor eax, eax
         jmp lua64_LBB761_8
 lua64_LBB761_7:
-        add rax, r15
+        add rax, rdx
         inc rax
 lua64_LBB761_8:
-        cmp r12, 1
-        adc r12, 0
-        cmp rax, r15
-        cmovb r15, rax
-        sub r15, r12
+        cmp r15, 1
+        adc r15, 0
+        cmp rax, rdx
+        cmovb rdx, rax
+        sub rdx, r15
         jae lua64_LBB761_9
         lea rsi, [lua64_L_str]
         mov rdi, rbx
         xor edx, edx
         jmp lua64_LBB761_11
 lua64_LBB761_9:
-        lea rsi, [r14 + r12]
+        lea rsi, [r14 + r15]
         dec rsi
-        inc r15
+        inc rdx
         mov rdi, rbx
-        mov rdx, r15
 lua64_LBB761_11:
         call lua_pushlstring
         push 1
         pop rax
-        add rsp, 16
+        add rsp, 8
         pop rbx
-        pop r12
         pop r14
         pop r15
         pop rbp
@@ -39347,40 +39406,37 @@ str_upper:
         mov rbp, rsp
         push r15
         push r14
-        push r12
         push rbx
-        sub rsp, 1072
-        mov r15, rdi
+        sub rsp, 1064
+        mov r14, rdi
         push 1
         pop rsi
-        lea rbx, [rbp - 40]
-        mov rdx, rbx
+        lea r15, [rbp - 32]
+        mov rdx, r15
         call luaL_checklstring
-        mov r14, rax
-        mov rbx, qword[rbx]
-        lea rsi, [rbp - 1096]
-        mov rdi, r15
-        mov rdx, rbx
+        mov rbx, rax
+        mov rdx, qword[r15]
+        lea rsi, [rbp - 1088]
+        mov rdi, r14
         call luaL_buffinitsize
-        mov r15, rax
-        xor r12d, r12d
+        mov r14, rax
+        xor r15d, r15d
 lua64_LBB762_1:
-        cmp rbx, r12
-        je lua64_LBB762_3
-        movzx edi, byte[r14 + r12]
+        mov rsi, qword[rbp - 32]
+        cmp r15, rsi
+        jae lua64_LBB762_3
+        movzx edi, byte[rbx + r15]
         call toupper
-        mov byte[r15 + r12], al
-        inc r12
+        mov byte[r14 + r15], al
+        inc r15
         jmp lua64_LBB762_1
 lua64_LBB762_3:
-        lea rdi, [rbp - 1096]
-        mov rsi, rbx
+        lea rdi, [rbp - 1088]
         call luaL_pushresultsize
         push 1
         pop rax
-        add rsp, 1072
+        add rsp, 1064
         pop rbx
-        pop r12
         pop r14
         pop r15
         pop rbp
@@ -39402,21 +39458,21 @@ str_find_aux:
         push r12
         push rbx
         sub rsp, 616
-        mov dword[rbp - 72], esi
+        mov dword[rbp - 64], esi
         mov r14, rdi
         push 1
-        pop r15
+        pop r13
         lea rbx, [rbp - 96]
-        mov esi, r15d
+        mov esi, r13d
         mov rdx, rbx
         call luaL_checklstring
         mov qword[rbp - 56], rax
         push 2
         pop rsi
-        lea rdx, [rbp - 88]
+        lea rdx, [rbp - 80]
         mov rdi, r14
         call luaL_checklstring
-        mov qword[rbp - 80], rax
+        mov qword[rbp - 72], rax
         push 3
         pop rsi
         push 1
@@ -39425,135 +39481,134 @@ str_find_aux:
         mov rdi, r14
         mov rdx, r12
         call luaL_optinteger
-        mov r13, qword[rbx]
+        mov r15, qword[rbx]
         test rax, rax
         jns lua64_LBB764_3
         mov rcx, rax
         neg rcx
-        cmp r13, rcx
+        cmp r15, rcx
         jb lua64_LBB764_6
-        add rax, r13
+        add rax, r15
         inc rax
 lua64_LBB764_3:
         test rax, rax
         je lua64_LBB764_6
-        lea rcx, [r13 + 1]
+        lea rcx, [r15 + 1]
         mov r12, rax
         cmp rax, rcx
-        jbe lua64_LBB764_6
-        mov rcx, qword[rbp - 48]
-        mov rax, qword[rcx + 16]
-        and dword[rax + 8], 0
-        add qword[rcx + 16], 16
-        jmp lua64_LBB764_29
+        ja lua64_LBB764_5
 lua64_LBB764_6:
-        mov rax, qword[rbp - 88]
-        mov qword[rbp - 64], rax
-        cmp dword[rbp - 72], 0
-        je lua64_LBB764_18
+        mov rbx, qword[rbp - 80]
+        cmp dword[rbp - 64], 0
+        je lua64_LBB764_21
         push 4
         pop rsi
         mov rdi, qword[rbp - 48]
         call lua_toboolean
         test eax, eax
         jne lua64_LBB764_11
-        xor r15d, r15d
-        lea rbx, [lua64_L_str_647]
+        xor r13d, r13d
 lua64_LBB764_9:
-        mov rax, qword[rbp - 80]
-        lea r14, [rax + r15]
+        mov rax, qword[rbp - 72]
+        lea r14, [rax + r13]
         mov rdi, r14
-        mov rsi, rbx
+        lea rsi, [lua64_L_str_643]
         call strpbrk
         test rax, rax
-        jne lua64_LBB764_18
+        jne lua64_LBB764_21
         mov rdi, r14
         call strlen
-        add r15, rax
-        inc r15
-        cmp r15, qword[rbp - 64]
+        add r13, rax
+        inc r13
+        cmp r13, rbx
         jbe lua64_LBB764_9
 lua64_LBB764_11:
         mov rax, qword[rbp - 56]
-        lea r15, [rax + r12]
-        dec r15
-        mov rdi, qword[rbp - 64]
-        test rdi, rdi
-        je lua64_LBB764_27
-        sub r13, r12
-        inc r13
-        cmp rdi, r13
-        ja lua64_LBB764_22
-        mov rax, qword[rbp - 64]
-        dec rax
-        mov qword[rbp - 72], rax
-        sub r13, rax
-        mov r12, qword[rbp - 80]
-        inc r12
+        lea r14, [rax + r12]
+        dec r14
+        test rbx, rbx
+        push 1
+        pop r13
+        mov rax, qword[rbp - 72]
+        je lua64_LBB764_19
+        mov rcx, rbx
+        sub r15, r12
+        inc r15
+        cmp rbx, r15
+        ja lua64_LBB764_5
+        dec rbx
+        mov qword[rbp - 64], rbx
+        sub r15, rbx
+        mov rcx, rax
+        inc rcx
+        mov qword[rbp - 88], rcx
 lua64_LBB764_14:
-        test r13, r13
-        je lua64_LBB764_22
-        mov rax, qword[rbp - 80]
+        test r15, r15
+        je lua64_LBB764_5
         movsx esi, byte[rax]
-        mov rdi, r15
-        mov rdx, r13
+        mov rdi, r14
+        mov rdx, r15
         call memchr
         test rax, rax
-        je lua64_LBB764_22
+        je lua64_LBB764_5
         mov rbx, rax
+        mov r12, r14
         lea r14, [rax + 1]
         mov rdi, r14
-        mov rsi, r12
-        mov rdx, qword[rbp - 72]
+        mov rsi, qword[rbp - 88]
+        mov rdx, qword[rbp - 64]
         call memcmp
         test eax, eax
-        je lua64_LBB764_26
-        add r13, r15
-        sub r13, r14
-        mov r15, r14
+        je lua64_LBB764_17
+        add r15, r12
+        sub r15, r14
+        mov rax, qword[rbp - 72]
         jmp lua64_LBB764_14
-lua64_LBB764_18:
-        mov rcx, qword[rbp - 80]
-        mov bl, byte[rcx]
-        xor r14d, r14d
-        cmp bl, 94
-        sete r14b
-        add r14, rcx
+lua64_LBB764_21:
+        mov rcx, qword[rbp - 72]
+        mov r13b, byte[rcx]
+        cmp r13b, 94
+        je lua64_LBB764_23
+        mov rdx, rbx
+        jmp lua64_LBB764_24
+lua64_LBB764_23:
+        inc rcx
+        mov rdx, rbx
+        dec rdx
+        mov qword[rbp - 80], rdx
+lua64_LBB764_24:
         lea rsi, [rbp - 648]
         mov rax, qword[rbp - 48]
         mov qword[rsi + 24], rax
         mov rax, qword[rbp - 56]
         mov qword[rsi], rax
-        add r13, rax
-        mov qword[rsi + 8], r13
-        mov rdx, qword[rbp - 64]
+        add r15, rax
+        mov qword[rsi + 8], r15
+        mov rbx, rcx
         add rdx, rcx
         mov qword[rsi + 16], rdx
-        lea r13, [rax - 1]
-lua64_LBB764_19:
-        lea r15, [r12 + r13]
+        lea r15, [rax - 1]
+lua64_LBB764_25:
+        lea r14, [r15 + r12]
         and dword[rbp - 616], 0
         lea rdi, [rbp - 648]
-        mov rsi, r15
-        mov rdx, r14
+        mov rsi, r14
+        mov rdx, rbx
         call lua_pattern_match
         test rax, rax
-        jne lua64_LBB764_23
-        cmp bl, 94
-        je lua64_LBB764_22
+        jne lua64_LBB764_26
+        cmp r13b, 94
+        je lua64_LBB764_30
         inc r12
-        cmp r15, qword[rbp - 640]
-        jb lua64_LBB764_19
-lua64_LBB764_22:
-        mov rcx, qword[rbp - 48]
-        mov rax, qword[rcx + 16]
-        and dword[rax + 8], 0
-        add qword[rcx + 16], 16
+        cmp r14, qword[rbp - 640]
+        jb lua64_LBB764_25
+lua64_LBB764_30:
         push 1
-        jmp lua64_LBB764_28
-lua64_LBB764_23:
-        cmp dword[rbp - 72], 0
-        je lua64_LBB764_25
+        pop r13
+        jmp lua64_LBB764_5
+lua64_LBB764_26:
+        cmp dword[rbp - 64], 0
+        je lua64_LBB764_31
         mov rsi, qword[rbp - 48]
         mov rcx, qword[rsi + 16]
         cvtsi2sd xmm0, r12
@@ -39573,44 +39628,19 @@ lua64_LBB764_23:
         xor esi, esi
         xor edx, edx
         call push_captures
-        mov r15d, eax
-        add r15d, 2
-        jmp lua64_LBB764_29
-lua64_LBB764_25:
-        mov rcx, qword[rbp - 56]
-        lea rsi, [rcx + r12]
-        dec rsi
-        lea rdi, [rbp - 648]
-        mov rdx, rax
-        call push_captures
-        mov r15d, eax
-        jmp lua64_LBB764_29
-lua64_LBB764_26:
-        mov r15, rbx
-        mov rdi, qword[rbp - 64]
-lua64_LBB764_27:
-        sub r15, qword[rbp - 56]
-        lea rax, [r15 + 1]
-        mov rdx, qword[rbp - 48]
-        mov rcx, qword[rdx + 16]
-        cvtsi2sd xmm0, rax
-        movsd qword[rcx], xmm0
-        push 3
-        pop rsi
-        mov dword[rcx + 8], esi
-        mov rax, qword[rdx + 16]
-        lea rcx, [rax + 16]
-        mov qword[rdx + 16], rcx
-        add r15, rdi
-        cvtsi2sd xmm0, r15
-        movsd qword[rax + 16], xmm0
-        mov dword[rax + 24], esi
-        add qword[rdx + 16], 16
-        push 2
-lua64_LBB764_28:
-        pop r15
-lua64_LBB764_29:
-        mov eax, r15d
+        mov r13d, eax
+        add r13d, 2
+        jmp lua64_LBB764_32
+lua64_LBB764_19:
+        test r14, r14
+        jne lua64_LBB764_20
+lua64_LBB764_5:
+        mov rcx, qword[rbp - 48]
+        mov rax, qword[rcx + 16]
+        and dword[rax + 8], 0
+        add qword[rcx + 16], 16
+lua64_LBB764_32:
+        mov eax, r13d
         add rsp, 616
         pop rbx
         pop r12
@@ -39619,6 +39649,38 @@ lua64_LBB764_29:
         pop r15
         pop rbp
         ret
+lua64_LBB764_31:
+        mov rcx, qword[rbp - 56]
+        lea rsi, [rcx + r12]
+        dec rsi
+        lea rdi, [rbp - 648]
+        mov rdx, rax
+        call push_captures
+        mov r13d, eax
+        jmp lua64_LBB764_32
+lua64_LBB764_17:
+        mov r14, rbx
+lua64_LBB764_20:
+        sub r14, qword[rbp - 56]
+        lea rax, [r14 + 1]
+        cvtsi2sd xmm0, rax
+        mov rdx, qword[rbp - 48]
+        mov rax, qword[rdx + 16]
+        movsd qword[rax], xmm0
+        push 3
+        pop rsi
+        mov dword[rax + 8], esi
+        mov rax, qword[rdx + 16]
+        lea rcx, [rax + 16]
+        mov qword[rdx + 16], rcx
+        add r14, qword[rbp - 80]
+        cvtsi2sd xmm0, r14
+        movsd qword[rax + 16], xmm0
+        mov dword[rax + 24], esi
+        add qword[rdx + 16], 16
+        push 2
+        pop r13
+        jmp lua64_LBB764_32
 lua_pattern_match:
         push rbp
         mov rbp, rsp
@@ -39631,9 +39693,8 @@ lua_pattern_match:
         mov r15, rdx
         mov rbx, rsi
         mov r14, rdi
-        lea r13, [rdi + 40]
-        mov qword[rbp - 48], 0
-        mov qword[rbp - 64], r13
+        xor eax, eax
+        mov qword[rbp - 48], rax
 lua64_LBB765_1:
         lea rax, [rbx + 1]
         mov qword[rbp - 56], rax
@@ -39642,7 +39703,7 @@ lua64_LBB765_2:
 lua64_LBB765_3:
         mov rax, qword[r14 + 16]
         cmp r12, rax
-        je lua64_LBB765_46
+        je lua64_LBB765_47
         movzx ecx, byte[r12]
         cmp ecx, 37
         jne lua64_LBB765_14
@@ -39650,7 +39711,7 @@ lua64_LBB765_3:
         cmp ecx, 102
         jne lua64_LBB765_12
         cmp byte[r12 + 2], 91
-        jne lua64_LBB765_70
+        jne lua64_LBB765_71
         add r12, 2
         mov rdi, r14
         mov rsi, r12
@@ -39658,26 +39719,26 @@ lua64_LBB765_3:
         mov r15, rax
         cmp rbx, qword[r14]
         je lua64_LBB765_9
-        movzx edi, byte[rbx - 1]
+        mov al, byte[rbx - 1]
         jmp lua64_LBB765_10
 lua64_LBB765_9:
-        xor edi, edi
+        xor eax, eax
 lua64_LBB765_10:
+        movzx edi, al
         lea r13, [r15 - 1]
         mov rsi, r12
         mov rdx, r13
         call matchbracketclass
         test eax, eax
-        jne lua64_LBB765_59
+        jne lua64_LBB765_55
         movzx edi, byte[rbx]
         mov rsi, r12
         mov rdx, r13
         call matchbracketclass
         mov r12, r15
         test eax, eax
-        mov r13, qword[rbp - 64]
         jne lua64_LBB765_3
-        jmp lua64_LBB765_59
+        jmp lua64_LBB765_55
 lua64_LBB765_12:
         lea edx, [rcx - 48]
         cmp edx, 10
@@ -39689,14 +39750,14 @@ lua64_LBB765_14:
         cmp ecx, 36
         je lua64_LBB765_17
         cmp ecx, 41
-        je lua64_LBB765_47
+        je lua64_LBB765_48
         cmp ecx, 40
-        jne lua64_LBB765_18
-        jmp lua64_LBB765_52
+        je lua64_LBB765_56
+        jmp lua64_LBB765_18
 lua64_LBB765_17:
         lea rcx, [r12 + 1]
         cmp rcx, rax
-        je lua64_LBB765_67
+        je lua64_LBB765_68
 lua64_LBB765_18:
         mov rdi, r14
         mov rsi, r12
@@ -39724,45 +39785,44 @@ lua64_LBB765_21:
         mov rsi, qword[rbp - 56]
         call lua_pattern_match
         test rax, rax
-        jne lua64_LBB765_51
+        jne lua64_LBB765_54
 lua64_LBB765_24:
         inc r15
         jmp lua64_LBB765_2
 lua64_LBB765_25:
         cmp cl, 49
-        jb lua64_LBB765_71
+        jb lua64_LBB765_72
         add ecx, -49
         cmp ecx, dword[r14 + 32]
-        jge lua64_LBB765_71
+        jge lua64_LBB765_72
         mov eax, ecx
         shl rax, 4
         mov r15, qword[r14 + rax + 48]
         cmp r15, -1
-        je lua64_LBB765_71
+        je lua64_LBB765_72
         mov rcx, qword[r14 + 8]
         sub rcx, rbx
         cmp rcx, r15
-        jb lua64_LBB765_59
-        mov rdi, qword[r13 + rax]
+        jb lua64_LBB765_55
+        mov rdi, qword[r14 + rax + 40]
         mov rsi, rbx
         mov rdx, r15
         call memcmp
         test eax, eax
-        jne lua64_LBB765_59
-        test rbx, rbx
-        je lua64_LBB765_59
+        jne lua64_LBB765_55
         add rbx, r15
+        je lua64_LBB765_55
         add r12, 2
         mov r15, r12
         jmp lua64_LBB765_1
 lua64_LBB765_32:
         lea rcx, [r12 + 2]
         dec rax
-        cmp rcx, rax
-        jae lua64_LBB765_72
+        cmp rax, rcx
+        jbe lua64_LBB765_73
         mov al, byte[rbx]
         cmp al, byte[rcx]
-        jne lua64_LBB765_59
+        jne lua64_LBB765_55
         mov cl, byte[r12 + 3]
         mov rdx, qword[r14 + 8]
         inc rbx
@@ -39770,7 +39830,7 @@ lua64_LBB765_32:
         pop rsi
 lua64_LBB765_35:
         cmp rbx, rdx
-        jae lua64_LBB765_59
+        jae lua64_LBB765_55
         mov dil, byte[rbx]
         cmp dil, cl
         jne lua64_LBB765_38
@@ -39787,64 +39847,75 @@ lua64_LBB765_39:
         jmp lua64_LBB765_35
 lua64_LBB765_40:
         cmp ecx, 42
-        je lua64_LBB765_66
+        je lua64_LBB765_63
         cmp ecx, 43
-        je lua64_LBB765_64
+        je lua64_LBB765_61
         cmp ecx, 45
-        je lua64_LBB765_60
+        je lua64_LBB765_64
         test al, al
-        je lua64_LBB765_59
+        je lua64_LBB765_55
         mov rbx, qword[rbp - 56]
         jmp lua64_LBB765_1
 lua64_LBB765_45:
         inc rbx
+        je lua64_LBB765_55
         add r12, 4
         mov r15, r12
         jmp lua64_LBB765_1
-lua64_LBB765_46:
-        mov qword[rbp - 48], rbx
-        jmp lua64_LBB765_59
 lua64_LBB765_47:
-        inc r12
-        mov r15d, dword[r14 + 32]
-        mov rax, r15
-        shl rax, 4
-        add rax, -16
-        mov rcx, 34359738352
+        mov qword[rbp - 48], rbx
+        jmp lua64_LBB765_55
 lua64_LBB765_48:
-        mov edx, r15d
-        dec edx
-        js lua64_LBB765_68
-        mov rdx, rax
-        and rdx, rcx
-        add rax, -16
-        dec r15
-        cmp qword[r14 + rdx + 48], -1
-        jne lua64_LBB765_48
-        and r15d, 2147483647
-        shl r15, 4
+        inc r12
+        mov eax, dword[r14 + 32]
+        dec rax
+lua64_LBB765_49:
+        test eax, eax
+        js lua64_LBB765_69
+        mov ecx, eax
+        and ecx, 2147483647
+        shl rcx, 4
+        dec rax
+        cmp qword[r14 + rcx + 48], -1
+        jne lua64_LBB765_49
+        lea r15, [r14 + rcx]
+        add r15, 48
         mov rax, rbx
-        sub rax, qword[r13 + r15]
-        mov qword[r13 + r15 + 8], rax
+        sub rax, qword[r15 - 8]
+        mov qword[r15], rax
         mov rdi, r14
         mov rsi, rbx
         mov rdx, r12
         call lua_pattern_match
-        test rax, rax
-        je lua64_LBB765_57
-lua64_LBB765_51:
+        mov rcx, rax
         mov qword[rbp - 48], rax
-        jmp lua64_LBB765_59
-lua64_LBB765_52:
+        test rax, rax
+        jne lua64_LBB765_55
+        or qword[r15], -1
+lua64_LBB765_53:
+        xor eax, eax
+lua64_LBB765_54:
+        mov qword[rbp - 48], rax
+lua64_LBB765_55:
+        mov rax, qword[rbp - 48]
+        add rsp, 24
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+lua64_LBB765_56:
         cmp byte[r12 + 1], 41
-        jne lua64_LBB765_54
+        jne lua64_LBB765_58
         add r12, 2
         push -2
-        jmp lua64_LBB765_55
-lua64_LBB765_54:
+        jmp lua64_LBB765_59
+lua64_LBB765_58:
         inc r12
         push -1
-lua64_LBB765_55:
+lua64_LBB765_59:
         pop rcx
         mov rdi, r14
         mov rsi, rbx
@@ -39857,46 +39928,11 @@ lua64_LBB765_55:
         pop r15
         pop rbp
         jmp start_capture
-lua64_LBB765_57:
-        add r13, r15
-        or qword[r13 + 8], -1
-lua64_LBB765_58:
-        mov qword[rbp - 48], 0
-lua64_LBB765_59:
-        mov rax, qword[rbp - 48]
-        add rsp, 24
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        ret
-lua64_LBB765_60:
-        mov r13, r15
-        inc r13
 lua64_LBB765_61:
-        mov rdi, r14
-        mov rsi, rbx
-        mov rdx, r13
-        call lua_pattern_match
-        test rax, rax
-        jne lua64_LBB765_51
-        cmp rbx, qword[r14 + 8]
-        jae lua64_LBB765_58
-        movzx edi, byte[rbx]
-        mov rsi, r12
-        mov rdx, r15
-        call singlematch
-        inc rbx
-        test eax, eax
-        jne lua64_LBB765_61
-        jmp lua64_LBB765_58
-lua64_LBB765_64:
         test al, al
-        je lua64_LBB765_58
+        je lua64_LBB765_53
         inc rbx
-lua64_LBB765_66:
+lua64_LBB765_63:
         mov rdi, r14
         mov rsi, rbx
         mov rdx, r12
@@ -39909,30 +39945,52 @@ lua64_LBB765_66:
         pop r15
         pop rbp
         jmp max_expand
-lua64_LBB765_67:
+lua64_LBB765_64:
+        mov r13, r15
+        inc r13
+        xor eax, eax
+        mov qword[rbp - 48], rax
+lua64_LBB765_65:
+        mov rdi, r14
+        mov rsi, rbx
+        mov rdx, r13
+        call lua_pattern_match
+        test rax, rax
+        jne lua64_LBB765_54
+        cmp rbx, qword[r14 + 8]
+        jae lua64_LBB765_55
+        movzx edi, byte[rbx]
+        mov rsi, r12
+        mov rdx, r15
+        call singlematch
+        inc rbx
+        test eax, eax
+        jne lua64_LBB765_65
+        jmp lua64_LBB765_55
+lua64_LBB765_68:
         xor eax, eax
         cmp rbx, qword[r14 + 8]
         cmove rax, rbx
-        jmp lua64_LBB765_51
-lua64_LBB765_68:
-        mov rdi, qword[r14 + 24]
-        lea rsi, [lua64_L_str_650]
-        jmp lua64_LBB765_69
-lua64_LBB765_70:
-        mov rdi, qword[r14 + 24]
-        lea rsi, [lua64_L_str_648]
+        jmp lua64_LBB765_54
 lua64_LBB765_69:
-        xor eax, eax
-        call luaL_error
+        mov rdi, qword[r14 + 24]
+        lea rsi, [lua64_L_str_646]
+        jmp lua64_LBB765_70
 lua64_LBB765_71:
         mov rdi, qword[r14 + 24]
-        lea rsi, [lua64_L_str_654]
+        lea rsi, [lua64_L_str_644]
+lua64_LBB765_70:
         xor eax, eax
         call luaL_error
 lua64_LBB765_72:
         mov rdi, qword[r14 + 24]
-        lea rsi, [lua64_L_str_651]
-        jmp lua64_LBB765_69
+        lea rsi, [lua64_L_str_650]
+        xor eax, eax
+        call luaL_error
+lua64_LBB765_73:
+        mov rdi, qword[r14 + 24]
+        lea rsi, [lua64_L_str_647]
+        jmp lua64_LBB765_70
 push_captures:
         push rbp
         mov rbp, rsp
@@ -39953,7 +40011,7 @@ push_captures:
         test rsi, rsi
         cmove r12d, eax
         mov rdi, qword[rdi + 24]
-        lea rdx, [lua64_L_str_649]
+        lea rdx, [lua64_L_str_645]
         mov esi, r12d
         call luaL_checkstack
         xor r13d, r13d
@@ -40010,7 +40068,7 @@ lua64_LBB767_3:
         ret
 lua64_LBB767_4:
         mov rdi, qword[rbx + 24]
-        lea rsi, [lua64_L_str_649]
+        lea rsi, [lua64_L_str_645]
         xor eax, eax
         call luaL_error
 classend:
@@ -40055,13 +40113,13 @@ lua64_LBB768_10:
         ret
 lua64_LBB768_11:
         mov rdi, qword[rdi + 24]
-        lea rsi, [lua64_L_str_653]
+        lea rsi, [lua64_L_str_649]
 lua64_LBB768_13:
         xor eax, eax
         call luaL_error
 lua64_LBB768_12:
         mov rdi, qword[rdi + 24]
-        lea rsi, [lua64_L_str_652]
+        lea rsi, [lua64_L_str_648]
         jmp lua64_LBB768_13
 matchbracketclass:
         push rbp
@@ -40099,14 +40157,15 @@ lua64_LBB769_4:
         add r13, 3
         cmp r13, rbx
         jae lua64_LBB769_8
-        cmp r14d, ecx
-        jb lua64_LBB769_1
-        cmp byte[r13], r14b
+        cmp ecx, r14d
+        jg lua64_LBB769_1
+        movzx eax, byte[r13]
+        cmp eax, r14d
         jb lua64_LBB769_1
         jmp lua64_LBB769_9
 lua64_LBB769_8:
         mov r13, rax
-        cmp r14d, ecx
+        cmp ecx, r14d
         jne lua64_LBB769_1
 lua64_LBB769_9:
         mov r15d, r12d
@@ -40143,7 +40202,7 @@ lua64_LBB770_5:
         jmp matchbracketclass
 lua64_LBB770_6:
         xor eax, eax
-        cmp edi, ecx
+        cmp ecx, edi
         sete al
 lua64_LBB770_7:
         pop rbp
@@ -40210,114 +40269,152 @@ match_class:
         mov edi, esi
         call tolower
         cmp eax, 122
-        je lua64_LBB772_20
+        je lua64_LBB772_23
         cmp eax, 99
-        je lua64_LBB772_22
-        cmp eax, 100
-        je lua64_LBB772_12
-        cmp eax, 103
         je lua64_LBB772_13
+        cmp eax, 100
+        je lua64_LBB772_30
+        cmp eax, 103
+        je lua64_LBB772_21
         cmp eax, 108
-        je lua64_LBB772_14
+        je lua64_LBB772_19
         cmp eax, 112
-        je lua64_LBB772_15
+        je lua64_LBB772_28
         cmp eax, 115
-        je lua64_LBB772_16
+        je lua64_LBB772_15
         cmp eax, 117
         je lua64_LBB772_17
         cmp eax, 119
-        je lua64_LBB772_18
+        je lua64_LBB772_24
         cmp eax, 120
-        je lua64_LBB772_19
+        je lua64_LBB772_26
         cmp eax, 97
-        jne lua64_LBB772_21
+        jne lua64_LBB772_37
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 2
-        jmp lua64_LBB772_23
-lua64_LBB772_22:
+        jmp lua64_LBB772_32
+lua64_LBB772_13:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 4
-        jmp lua64_LBB772_23
-lua64_LBB772_16:
+        jmp lua64_LBB772_32
+lua64_LBB772_15:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 256
-        jmp lua64_LBB772_23
+        jmp lua64_LBB772_32
 lua64_LBB772_17:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 512
-        jmp lua64_LBB772_23
-lua64_LBB772_14:
+        jmp lua64_LBB772_32
+lua64_LBB772_19:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 32
-        jmp lua64_LBB772_23
-lua64_LBB772_13:
+        jmp lua64_LBB772_32
+lua64_LBB772_21:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 16
-        jmp lua64_LBB772_23
-lua64_LBB772_20:
+        jmp lua64_LBB772_32
+lua64_LBB772_23:
         xor ecx, ecx
         test r14d, r14d
         sete cl
-        jmp lua64_LBB772_23
-lua64_LBB772_18:
+        jmp lua64_LBB772_32
+lua64_LBB772_24:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 1
-        jmp lua64_LBB772_23
-lua64_LBB772_19:
+        jmp lua64_LBB772_32
+lua64_LBB772_26:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 1024
-        jmp lua64_LBB772_23
-lua64_LBB772_15:
+        jmp lua64_LBB772_32
+lua64_LBB772_28:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 128
-        jmp lua64_LBB772_23
-lua64_LBB772_12:
+        jmp lua64_LBB772_32
+lua64_LBB772_30:
+        xor ecx, ecx
+        cmp r14d, 255
+        ja lua64_LBB772_32
         mov eax, r14d
         lea rcx, [__is]
         movzx ecx, word[rcx + 2*rax + 2]
         and ecx, 8
-lua64_LBB772_23:
-        mov edx, ebx
-        lea rsi, [__is]
+lua64_LBB772_32:
+        cmp ebx, 256
+        jae lua64_LBB772_34
+        mov eax, ebx
+        lea rdx, [__is]
+        movzx edx, word[rdx + 2*rax + 2]
         xor eax, eax
         test ecx, ecx
         sete al
-        test byte[rsi + 2*rdx + 2], 32
+        test dl, 32
         cmovne eax, ecx
-lua64_LBB772_24:
+        jmp lua64_LBB772_36
+lua64_LBB772_34:
+        xor eax, eax
+        test ecx, ecx
+lua64_LBB772_35:
+        sete al
+lua64_LBB772_36:
         pop rbx
         pop r14
         pop rbp
         ret
-lua64_LBB772_21:
+lua64_LBB772_37:
         xor eax, eax
         cmp ebx, r14d
-        sete al
-        jmp lua64_LBB772_24
+        jmp lua64_LBB772_35
 push_onecapture:
         push rbp
         mov rbp, rsp
         mov rax, rdi
-        cmp esi, dword[rdi + 32]
-        jge lua64_LBB773_5
+        cmp dword[rdi + 32], esi
+        jle lua64_LBB773_5
         movsxd rcx, esi
         shl rcx, 4
         add rcx, rax
@@ -40352,10 +40449,10 @@ lua64_LBB773_7:
         pop rbp
         ret
 lua64_LBB773_8:
-        lea rsi, [lua64_L_str_655]
+        lea rsi, [lua64_L_str_651]
         jmp lua64_LBB773_9
 lua64_LBB773_10:
-        lea rsi, [lua64_L_str_656]
+        lea rsi, [lua64_L_str_652]
 lua64_LBB773_9:
         xor eax, eax
         call luaL_error
@@ -40523,14 +40620,14 @@ tconcat:
         push r13
         push r12
         push rbx
-        sub rsp, 1080
+        sub rsp, 1064
         mov rbx, rdi
         lea rdx, [lua64_L_str]
         push 2
         pop rsi
-        lea rcx, [rbp - 56]
+        lea rcx, [rbp - 48]
         call luaL_optlstring
-        mov qword[rbp - 48], rax
+        mov r14, rax
         push 1
         pop rsi
         push 5
@@ -40563,38 +40660,37 @@ lua64_LBB778_1:
         call luaL_len
         mov r12d, eax
 lua64_LBB778_3:
-        lea rax, [rbp - 1080]
+        lea rax, [rbp - 1072]
         mov qword[rax - 8], rbx
         mov qword[rax - 32], rax
         and qword[rax - 16], 0
         mov qword[rax - 24], 1024
-        mov r13, qword[rbp - 56]
-        lea r14, [rbp - 1112]
+        lea r13, [rbp - 1104]
 lua64_LBB778_4:
         cmp r15d, r12d
         jge lua64_LBB778_6
         mov rdi, rbx
-        mov rsi, r14
+        mov rsi, r13
         mov edx, r15d
         call addfield
-        mov rdi, r14
-        mov rsi, qword[rbp - 48]
-        mov rdx, r13
+        mov rdx, qword[rbp - 48]
+        mov rdi, r13
+        mov rsi, r14
         call luaL_addlstring
         inc r15d
         jmp lua64_LBB778_4
 lua64_LBB778_6:
         jne lua64_LBB778_8
-        lea rsi, [rbp - 1112]
+        lea rsi, [rbp - 1104]
         mov rdi, rbx
         mov edx, r12d
         call addfield
 lua64_LBB778_8:
-        lea rdi, [rbp - 1112]
+        lea rdi, [rbp - 1104]
         call luaL_pushresult
         push 1
         pop rax
-        add rsp, 1080
+        add rsp, 1064
         pop rbx
         pop r12
         pop r13
@@ -40728,7 +40824,7 @@ lua64_LBB780_5:
         pop rbp
         ret
 lua64_LBB780_7:
-        lea rsi, [lua64_L_str_679]
+        lea rsi, [lua64_L_str_674]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -40867,7 +40963,7 @@ lua64_LBB782_9:
         pop rbp
         ret
 lua64_LBB782_10:
-        lea rsi, [lua64_L_str_680]
+        lea rsi, [lua64_L_str_675]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -40897,22 +40993,20 @@ tremove:
         mov rdi, rbx
         call luaL_optinteger
         mov r12, rax
-        test r12d, r12d
-        setle al
-        cmp r14d, r12d
-        setl cl
         xor r15d, r15d
-        or cl, al
-        jne lua64_LBB783_5
+        test r12d, r12d
+        jle lua64_LBB783_6
+        cmp r14d, r12d
+        jl lua64_LBB783_6
         push 1
         pop r15
         mov rdi, rbx
         mov esi, r15d
         mov edx, r12d
         call lua_rawgeti
-lua64_LBB783_2:
+lua64_LBB783_3:
         cmp r14d, r12d
-        je lua64_LBB783_4
+        je lua64_LBB783_5
         lea r13d, [r12 + 1]
         mov rdi, rbx
         mov esi, r15d
@@ -40923,8 +41017,8 @@ lua64_LBB783_2:
         mov edx, r12d
         call lua_rawseti
         mov r12d, r13d
-        jmp lua64_LBB783_2
-lua64_LBB783_4:
+        jmp lua64_LBB783_3
+lua64_LBB783_5:
         mov rax, qword[rbx + 16]
         and dword[rax + 8], 0
         add qword[rbx + 16], 16
@@ -40932,7 +41026,7 @@ lua64_LBB783_4:
         mov esi, r15d
         mov edx, r14d
         call lua_rawseti
-lua64_LBB783_5:
+lua64_LBB783_6:
         mov eax, r15d
         add rsp, 8
         pop rbx
@@ -41024,7 +41118,7 @@ lua64_LBB785_1:
         inc eax
         lea rcx, [luaT_typenames_]
         mov rdx, qword[rcx + 8*rax]
-        lea rsi, [lua64_L_str_678]
+        lea rsi, [lua64_L_str_673]
         mov rdi, r14
         mov ecx, ebx
         xor eax, eax
@@ -41065,6 +41159,7 @@ lua64_LBB786_1:
         call sort_comp
         test eax, eax
         mov r14, r12
+        mov rax, r13
         mov qword[rbp - 56], r13
         je lua64_LBB786_4
         mov rdi, rbx
@@ -41079,6 +41174,7 @@ lua64_LBB786_5:
         mov rax, qword[rbp - 56]
         je lua64_LBB786_23
         mov r12, r14
+        mov r13d, r15d
         add eax, r14d
         cdq
         push 2
@@ -41187,13 +41283,13 @@ lua64_LBB786_15:
         test eax, eax
         jne lua64_LBB786_16
         cmp r13d, r12d
-        jl lua64_LBB786_22
+        jl lua64_LBB786_21
         mov rdi, rbx
         mov esi, r12d
         mov edx, r13d
         call set2
         jmp lua64_LBB786_14
-lua64_LBB786_22:
+lua64_LBB786_21:
         add qword[rbx + 16], -48
         mov rdi, rbx
         mov esi, r15d
@@ -41243,7 +41339,7 @@ lua64_LBB786_23:
         pop rbp
         ret
 lua64_LBB786_24:
-        lea rsi, [lua64_L_str_681]
+        lea rsi, [lua64_L_str_676]
         mov rdi, rbx
         xor eax, eax
         call luaL_error
@@ -41342,7 +41438,7 @@ LoadBlock:
         pop rbp
         ret
 lua64_LBB789_2:
-        lea rsi, [lua64_L_str_686]
+        lea rsi, [lua64_L_str_681]
         mov rdi, rbx
         call error
 error:
@@ -41354,7 +41450,7 @@ error:
         mov rbx, rdi
         mov rdi, qword[rdi]
         mov rdx, qword[rbx + 24]
-        lea rsi, [lua64_L_str_687]
+        lea rsi, [lua64_L_str_682]
         xor eax, eax
         call luaO_pushfstring
         mov rdi, qword[rbx]
@@ -41382,7 +41478,7 @@ LoadInt:
         pop rbp
         ret
 lua64_LBB791_2:
-        lea rsi, [lua64_L_str_685]
+        lea rsi, [lua64_L_str_680]
         mov rdi, rbx
         call error
 LoadChar:
@@ -41403,44 +41499,38 @@ LoadChar:
 LoadString:
         push rbp
         mov rbp, rsp
-        push r15
         push r14
         push rbx
-        push rax
+        sub rsp, 16
         mov rbx, rdi
-        lea r14, [rbp - 32]
+        lea r14, [rbp - 24]
         push 8
         pop rdx
         mov rsi, r14
         call LoadBlock
-        mov r14, qword[r14]
-        test r14, r14
+        mov rdx, qword[r14]
+        test rdx, rdx
         je lua64_LBB793_1
         mov rdi, qword[rbx]
         mov rsi, qword[rbx + 16]
-        mov rdx, r14
         call luaZ_openspace
-        mov r15, rax
+        mov r14, rax
+        mov rdx, qword[rbp - 24]
         mov rdi, rbx
         mov rsi, rax
-        mov rdx, r14
         call LoadBlock
         mov rdi, qword[rbx]
-        dec r14
-        mov rsi, r15
-        mov rdx, r14
-        add rsp, 8
-        pop rbx
-        pop r14
-        pop r15
-        pop rbp
-        jmp luaS_newlstr
+        mov rdx, qword[rbp - 24]
+        dec rdx
+        mov rsi, r14
+        call luaS_newlstr
+        jmp lua64_LBB793_3
 lua64_LBB793_1:
         xor eax, eax
-        add rsp, 8
+lua64_LBB793_3:
+        add rsp, 16
         pop rbx
         pop r14
-        pop r15
         pop rbp
         ret
 print_version:
@@ -41448,7 +41538,7 @@ print_version:
         mov rbp, rsp
         push r14
         push rbx
-        lea rbx, [lua64_L_str_692]
+        lea rbx, [lua64_L_str_687]
         mov rdi, rbx
         call strlen
         mov rcx, qword[stdout]
@@ -41459,7 +41549,7 @@ print_version:
         mov rdx, rax
         call fwrite
         mov rcx, qword[stdout]
-        lea rdi, [lua64_L_str_320]
+        lea rdi, [lua64_L_str_316]
         mov rsi, r14
         mov rdx, r14
         pop rbx
@@ -41515,7 +41605,7 @@ lua64_LBB795_2:
         jb lua64_LBB795_5
         lea rdi, [rax + rcx]
         add rdi, -5
-        lea rsi, [lua64_L_str_495]
+        lea rsi, [lua64_L_str_491]
         call strcmp
         test eax, eax
         jne lua64_LBB795_5
@@ -41526,7 +41616,7 @@ lua64_LBB795_2:
         test eax, eax
         je lua64_LBB795_10
         mov rdi, rbx
-        lea rsi, [lua64_L_str_320]
+        lea rsi, [lua64_L_str_316]
         push 1
         pop rdx
         call lua_pushlstring
@@ -41554,8 +41644,8 @@ lua64_LBB795_8:
         test r15d, r15d
         je lua64_LBB795_11
         cmp r15d, -1
-        je lua64_LBB795_10
-        jmp lua64_LBB795_12
+        jne lua64_LBB795_12
+        jmp lua64_LBB795_10
 lua64_LBB795_11:
         mov rdi, rbx
         xor esi, esi
@@ -41578,10 +41668,10 @@ lua64_LBB795_12:
         mov rdi, rbx
         push 20
         pop rsi
-        lea rdx, [lua64_L_str_701]
+        lea rdx, [lua64_L_str_696]
         call luaL_checkstack
         mov rdi, rbx
-        lea rsi, [lua64_L_str_270]
+        lea rsi, [lua64_L_str_266]
         call lua_getglobal
         mov rdi, rbx
         mov esi, r14d
@@ -41606,7 +41696,7 @@ lua64_LBB795_12:
         xor edx, edx
         call lua_tolstring
         mov rdi, rbx
-        lea rsi, [lua64_L_str_702]
+        lea rsi, [lua64_L_str_697]
         mov rdx, rax
         xor eax, eax
         call lua_pushfstring
@@ -41619,7 +41709,7 @@ lua64_LBB795_10:
         xor esi, esi
         call lua_settop
         mov rcx, qword[stdout]
-        lea rdi, [lua64_L_str_320]
+        lea rdi, [lua64_L_str_316]
         push 1
         pop rdx
         mov rsi, rdx
@@ -41695,7 +41785,7 @@ report:
         xor edx, edx
         call lua_tolstring
         test rax, rax
-        lea rsi, [lua64_L_str_696]
+        lea rsi, [lua64_L_str_691]
         cmovne rsi, rax
         mov rdi, qword[progname]
         call l_message
@@ -41750,7 +41840,7 @@ lua64_LBB798_2:
         call luaL_callmeta
         test eax, eax
         jne lua64_LBB798_5
-        lea rsi, [lua64_L_str_695]
+        lea rsi, [lua64_L_str_690]
         push 18
         pop rdx
         mov rdi, rbx
@@ -41767,11 +41857,11 @@ pushline:
         mov r14d, esi
         mov rbx, rdi
         test esi, esi
-        lea rax, [lua64_L_str_705]
-        lea rsi, [lua64_L_str_704]
+        lea rax, [lua64_L_str_700]
+        lea rsi, [lua64_L_str_699]
         cmove rsi, rax
-        lea rax, [lua64_L_str_707]
-        lea r12, [lua64_L_str_706]
+        lea rax, [lua64_L_str_702]
+        lea r12, [lua64_L_str_701]
         cmove r12, rax
         call lua_getglobal
         xor r15d, r15d
@@ -41805,7 +41895,7 @@ lua64_LBB799_4:
         cmp byte[rbp - 544], 61
         jne lua64_LBB799_7
         lea rdx, [rbp - 543]
-        lea rsi, [lua64_L_str_703]
+        lea rsi, [lua64_L_str_698]
         mov rdi, rbx
         xor eax, eax
         call lua_pushfstring
@@ -41840,7 +41930,7 @@ PrintFunction:
         mov rax, qword[rdi + 72]
         lea rcx, [rax + 24]
         test rax, rax
-        lea rdx, [lua64_L_str_414]
+        lea rdx, [lua64_L_str_410]
         cmovne rdx, rcx
         movzx eax, byte[rdx]
         cmp eax, 27
@@ -41853,26 +41943,26 @@ lua64_LBB800_4:
         inc rdx
         jmp lua64_LBB800_6
 lua64_LBB800_1:
-        lea rdx, [lua64_L_str_721]
+        lea rdx, [lua64_L_str_716]
         jmp lua64_LBB800_6
 lua64_LBB800_5:
-        lea rdx, [lua64_L_str_722]
+        lea rdx, [lua64_L_str_717]
 lua64_LBB800_6:
         mov eax, dword[r13 + 96]
-        mov qword[rbp - 128], rax
+        mov qword[rbp - 120], rax
         mov ecx, dword[r13 + 104]
         test ecx, ecx
-        lea rax, [lua64_L_str_415]
-        lea rsi, [lua64_L_str_160]
+        lea rax, [lua64_L_str_411]
+        lea rsi, [lua64_L_str_159]
         cmove rsi, rax
         mov r9d, dword[r13 + 88]
         mov r8d, dword[r13 + 108]
         cmp r9d, 1
         lea r14, [lua64_L_str]
-        lea rbx, [lua64_L_str_724]
+        lea rbx, [lua64_L_str_719]
         mov r10, rbx
         cmove r10, r14
-        lea rdi, [lua64_L_str_723]
+        lea rdi, [lua64_L_str_718]
         xor eax, eax
         push r13
         push r10
@@ -41881,7 +41971,7 @@ lua64_LBB800_6:
         pop rdx
         movzx esi, byte[r13 + 120]
         cmp byte[r13 + 121], 0
-        lea rdx, [lua64_L_str_726]
+        lea rdx, [lua64_L_str_721]
         cmove rdx, r14
         cmp esi, 1
         mov rcx, rbx
@@ -41894,7 +41984,7 @@ lua64_LBB800_6:
         cmp r10d, 1
         mov r11, rbx
         cmove r11, r14
-        lea rdi, [lua64_L_str_725]
+        lea rdi, [lua64_L_str_720]
         xor eax, eax
         push r11
         push r10
@@ -41913,22 +42003,22 @@ lua64_LBB800_6:
         cmp r9d, 1
         cmove rbx, r14
         sub rsp, 8
-        lea rdi, [lua64_L_str_727]
+        lea rdi, [lua64_L_str_722]
         xor eax, eax
         push rbx
         call printf
         pop rcx
         pop rdx
         mov rax, qword[r13 + 24]
-        mov qword[rbp - 104], rax
+        mov qword[rbp - 96], rax
         mov eax, dword[r13 + 88]
-        mov dword[rbp - 92], eax
-        xor r15d, r15d
+        mov dword[rbp - 84], eax
+        xor edx, edx
         mov qword[rbp - 56], r13
 lua64_LBB800_7:
-        cmp r15d, dword[rbp - 92]
-        jge lua64_LBB800_78
-        movsxd rax, r15d
+        cmp edx, dword[rbp - 84]
+        jge lua64_LBB800_77
+        movsxd rax, edx
         mov rcx, qword[r13 + 40]
         test rcx, rcx
         je lua64_LBB800_9
@@ -41937,367 +42027,337 @@ lua64_LBB800_7:
 lua64_LBB800_9:
         xor ebx, ebx
 lua64_LBB800_11:
-        mov rcx, qword[rbp - 104]
-        mov r13d, dword[rcx + 4*rax]
-        lea r14d, [r15 + 1]
-        lea rdi, [lua64_L_str_728]
+        mov rcx, qword[rbp - 96]
+        mov r15d, dword[rcx + 4*rax]
+        mov qword[rbp - 104], rdx
+        lea r14d, [rdx + 1]
+        lea rdi, [lua64_L_str_723]
         mov esi, r14d
         xor eax, eax
         call printf
         test ebx, ebx
         mov dword[rbp - 44], r14d
-        mov qword[rbp - 112], r15
         jle lua64_LBB800_13
-        lea rdi, [lua64_L_str_729]
+        lea rdi, [lua64_L_str_724]
         mov esi, ebx
         xor eax, eax
         call printf
         jmp lua64_LBB800_14
 lua64_LBB800_13:
-        lea rdi, [lua64_L_str_730]
+        lea rdi, [lua64_L_str_725]
         xor eax, eax
         call printf
 lua64_LBB800_14:
-        mov r12d, r13d
-        and r12d, 63
-        mov r15d, r13d
-        shr r15d, 6
-        movzx eax, r15b
+        mov r13d, r15d
+        and r13d, 63
+        mov r14d, r15d
+        shr r14d, 6
+        movzx eax, r14b
         mov qword[rbp - 80], rax
-        mov eax, r13d
+        mov eax, r15d
         shr eax, 23
         mov qword[rbp - 64], rax
-        mov ebx, r13d
-        shr ebx, 14
-        mov eax, ebx
+        mov r12d, r15d
+        shr r12d, 14
+        mov eax, r12d
         and eax, 511
         mov dword[rbp - 72], eax
-        lea eax, [rbx - 131071]
-        mov qword[rbp - 120], rax
+        lea eax, [r12 - 131071]
+        mov qword[rbp - 112], rax
         lea rax, [luaP_opnames]
-        mov rsi, qword[rax + 8*r12]
-        lea rdi, [lua64_L_str_731]
+        mov rsi, qword[rax + 8*r13]
+        lea rdi, [lua64_L_str_726]
         xor eax, eax
         call printf
         lea rax, [luaP_opmodes]
-        movzx eax, byte[r12 + rax]
+        movzx eax, byte[r13 + rax]
         and eax, 3
         cmp eax, 3
         je lua64_LBB800_26
-        mov r14d, ebx
-        not r14d
+        mov ebx, r12d
+        not ebx
         cmp eax, 1
         je lua64_LBB800_21
         cmp eax, 2
         jne lua64_LBB800_17
-        lea rdi, [lua64_L_str_733]
+        lea rdi, [lua64_L_str_728]
         mov rsi, qword[rbp - 80]
-        mov rdx, qword[rbp - 120]
+        mov rdx, qword[rbp - 112]
         xor eax, eax
         call printf
         jmp lua64_LBB800_28
 lua64_LBB800_21:
-        mov qword[rbp - 88], rbx
         lea rdi, [lua64_L_str_14]
         mov rsi, qword[rbp - 80]
         xor eax, eax
         call printf
-        push 1
-        pop rbx
-        mov ecx, r12d
-        shl rbx, cl
         mov eax, 117957890
-        bt rax, r12
+        bt rax, r13
         jae lua64_LBB800_23
-        lea rdi, [lua64_L_str_732]
-        mov esi, r14d
+        lea rdi, [lua64_L_str_727]
+        mov esi, ebx
         xor eax, eax
         call printf
 lua64_LBB800_23:
         mov rax, 1034550250104
-        test rbx, rax
-        mov rbx, qword[rbp - 88]
-        je lua64_LBB800_28
-        lea rdi, [lua64_L_str_732]
-        mov esi, ebx
+        bt rax, r13
+        jae lua64_LBB800_28
+        lea rdi, [lua64_L_str_727]
+        mov esi, r12d
         jmp lua64_LBB800_27
 lua64_LBB800_26:
-        mov esi, r15d
+        mov esi, r14d
         not esi
         lea rdi, [lua64_L_str_14]
         jmp lua64_LBB800_27
 lua64_LBB800_17:
-        mov qword[rbp - 88], rbx
         lea rdi, [lua64_L_str_14]
         mov rsi, qword[rbp - 80]
         xor eax, eax
         call printf
-        push 1
-        pop rbx
-        mov ecx, r12d
-        shl rbx, cl
         mov rax, 17314086916
-        bt rax, r12
+        bt rax, r13
         jb lua64_LBB800_19
         mov rax, qword[rbp - 64]
         mov esi, eax
         not esi
         or esi, -256
-        test r13d, r13d
+        test r15d, r15d
         cmovns esi, eax
-        lea rdi, [lua64_L_str_732]
+        lea rdi, [lua64_L_str_727]
         xor eax, eax
         call printf
 lua64_LBB800_19:
         mov rax, 461721043511
-        test rbx, rax
-        mov rbx, qword[rbp - 88]
-        jne lua64_LBB800_28
-        or r14d, -256
-        bt r13d, 22
-        cmovae r14d, dword[rbp - 72]
-        lea rdi, [lua64_L_str_732]
-        mov esi, r14d
+        bt rax, r13
+        jb lua64_LBB800_28
+        or ebx, -256
+        bt r15d, 22
+        cmovae ebx, dword[rbp - 72]
+        lea rdi, [lua64_L_str_727]
+        mov esi, ebx
 lua64_LBB800_27:
         xor eax, eax
         call printf
 lua64_LBB800_28:
-        lea eax, [r12 - 13]
+        lea eax, [r13 - 13]
         cmp eax, 4
-        jb lua64_LBB800_61
-        lea eax, [r12 - 24]
+        jb lua64_LBB800_59
+        lea eax, [r13 - 24]
         cmp eax, 3
-        jb lua64_LBB800_61
-        lea eax, [r12 - 32]
+        jb lua64_LBB800_59
+        lea eax, [r13 - 32]
         cmp eax, 2
-        jb lua64_LBB800_69
-        cmp r12d, 39
-        je lua64_LBB800_74
-        cmp r12d, 5
-        je lua64_LBB800_46
-        cmp r12d, 6
-        je lua64_LBB800_49
-        cmp r12d, 7
-        je lua64_LBB800_58
-        cmp r12d, 8
-        je lua64_LBB800_52
-        cmp r12d, 9
-        je lua64_LBB800_46
-        cmp r12d, 10
-        je lua64_LBB800_61
-        cmp r12d, 12
-        je lua64_LBB800_58
-        cmp r12d, 18
-        je lua64_LBB800_61
-        cmp r12d, 23
+        jb lua64_LBB800_67
+        cmp r13d, 39
+        je lua64_LBB800_73
+        cmp r13d, 5
+        je lua64_LBB800_47
+        cmp r13d, 6
+        je lua64_LBB800_50
+        cmp r13d, 7
+        je lua64_LBB800_57
+        cmp r13d, 8
+        je lua64_LBB800_53
+        cmp r13d, 9
+        je lua64_LBB800_47
+        cmp r13d, 10
+        je lua64_LBB800_59
+        cmp r13d, 12
+        je lua64_LBB800_57
+        cmp r13d, 18
+        je lua64_LBB800_59
+        cmp r13d, 23
+        je lua64_LBB800_67
+        cmp r13d, 35
+        je lua64_LBB800_67
+        cmp r13d, 36
         je lua64_LBB800_69
-        cmp r12d, 35
-        je lua64_LBB800_69
-        cmp r12d, 36
-        je lua64_LBB800_71
-        cmp r12d, 37
+        cmp r13d, 37
+        je lua64_LBB800_68
+        cmp r13d, 1
+        jne lua64_LBB800_45
+        lea rdi, [lua64_L_str_729]
+        xor eax, eax
+        call printf
         mov r13, qword[rbp - 56]
-        je lua64_LBB800_70
-        cmp r12d, 1
-        jne lua64_LBB800_76
-        lea rdi, [lua64_L_str_734]
-        xor eax, eax
-        call printf
         mov rdi, r13
-        mov esi, ebx
-        jmp lua64_LBB800_75
-lua64_LBB800_61:
-        mov r14, rbx
-        test r13d, -2143289344
-        mov ebx, dword[rbp - 44]
-        je lua64_LBB800_62
-        lea rdi, [lua64_L_str_734]
+        mov esi, r12d
+        jmp lua64_LBB800_74
+lua64_LBB800_59:
+        test r15d, -2143289344
+        je lua64_LBB800_45
+        lea rdi, [lua64_L_str_729]
         xor eax, eax
         call printf
-        test r13d, r13d
-        js lua64_LBB800_64
-        lea rdi, [lua64_L_str_557]
+        test r15d, r15d
+        mov r13, qword[rbp - 56]
+        js lua64_LBB800_61
+        lea rdi, [lua64_L_str_553]
         xor eax, eax
         call printf
-        jmp lua64_LBB800_66
-lua64_LBB800_69:
-        mov rax, qword[rbp - 112]
-        mov rcx, qword[rbp - 120]
+        jmp lua64_LBB800_63
+lua64_LBB800_67:
+        mov rax, qword[rbp - 104]
+        mov rcx, qword[rbp - 112]
         lea esi, [rax + rcx]
         add esi, 2
-        lea rdi, [lua64_L_str_737]
+        lea rdi, [lua64_L_str_732]
+lua64_LBB800_72:
         xor eax, eax
         call printf
-lua64_LBB800_59:
+lua64_LBB800_45:
         mov r13, qword[rbp - 56]
-        jmp lua64_LBB800_76
-lua64_LBB800_64:
-        movzx esi, byte[rbp - 64]
-        mov rdi, qword[rbp - 56]
-        call PrintConstant
-lua64_LBB800_66:
-        lea rdi, [lua64_L_str_736]
-        xor eax, eax
-        call printf
-        bt r13d, 22
-        jb lua64_LBB800_67
-        lea rdi, [lua64_L_str_557]
-        xor eax, eax
-        call printf
-lua64_LBB800_62:
-        mov r13, qword[rbp - 56]
-        jmp lua64_LBB800_77
-lua64_LBB800_58:
-        bt r13d, 22
-        jae lua64_LBB800_59
-        lea rdi, [lua64_L_str_734]
-        xor eax, eax
-        call printf
-        movzx esi, bl
-        mov r13, qword[rbp - 56]
-        mov rdi, r13
         jmp lua64_LBB800_75
-lua64_LBB800_46:
+lua64_LBB800_61:
+        movzx esi, byte[rbp - 64]
+        mov rdi, r13
+        call PrintConstant
+lua64_LBB800_63:
+        lea rdi, [lua64_L_str_731]
+        xor eax, eax
+        call printf
+        bt r15d, 22
+        jb lua64_LBB800_64
+        lea rdi, [lua64_L_str_553]
+        xor eax, eax
+        call printf
+        jmp lua64_LBB800_75
+lua64_LBB800_57:
+        bt r15d, 22
+        jae lua64_LBB800_45
+        lea rdi, [lua64_L_str_729]
+        xor eax, eax
+        call printf
+        movzx esi, r12b
+        mov r13, qword[rbp - 56]
+        jmp lua64_LBB800_65
+lua64_LBB800_47:
         mov r13, qword[rbp - 56]
         mov rax, qword[r13 + 56]
         mov rcx, qword[rbp - 64]
         shl ecx, 4
         mov rax, qword[rax + rcx]
-        lea rsi, [lua64_L_str_557]
+        lea rsi, [lua64_L_str_553]
         test rax, rax
         mov ebx, dword[rbp - 44]
-        je lua64_LBB800_48
+        je lua64_LBB800_49
         add rax, 24
         mov rsi, rax
-lua64_LBB800_48:
-        lea rdi, [lua64_L_str_735]
+lua64_LBB800_49:
+        lea rdi, [lua64_L_str_730]
         xor eax, eax
         call printf
-        jmp lua64_LBB800_77
-lua64_LBB800_74:
-        lea rdi, [lua64_L_str_734]
+        jmp lua64_LBB800_76
+lua64_LBB800_73:
+        lea rdi, [lua64_L_str_729]
         xor eax, eax
         call printf
         mov r13, qword[rbp - 56]
         mov rdi, r13
-        mov esi, r15d
-lua64_LBB800_75:
-        call PrintConstant
-        jmp lua64_LBB800_76
-lua64_LBB800_49:
-        mov r14, rbx
-        mov rbx, qword[rbp - 56]
-        mov rax, qword[rbx + 56]
+        mov esi, r14d
+        jmp lua64_LBB800_74
+lua64_LBB800_50:
+        mov r13, qword[rbp - 56]
+        mov rax, qword[r13 + 56]
         mov rcx, qword[rbp - 64]
         shl ecx, 4
         mov rax, qword[rax + rcx]
         lea rsi, [rax + 24]
         test rax, rax
-        lea rax, [lua64_L_str_557]
+        lea rax, [lua64_L_str_553]
         cmove rsi, rax
-        lea rdi, [lua64_L_str_735]
+        lea rdi, [lua64_L_str_730]
         xor eax, eax
         call printf
-        bt r13d, 22
-        jae lua64_LBB800_50
-        lea rdi, [lua64_L_str_736]
-        xor eax, eax
-        call printf
-        movzx esi, r14b
-        mov rdi, rbx
-        call PrintConstant
-lua64_LBB800_50:
-        mov r13, rbx
-        jmp lua64_LBB800_76
-lua64_LBB800_70:
+        jmp lua64_LBB800_51
+lua64_LBB800_68:
+        mov r13, qword[rbp - 56]
         mov rax, qword[r13 + 32]
-        mov rsi, qword[rax + 8*rbx]
-        lea rdi, [lua64_L_str_738]
+        mov rsi, qword[rax + 8*r12]
+        lea rdi, [lua64_L_str_733]
         xor eax, eax
         call printf
-        jmp lua64_LBB800_76
-lua64_LBB800_71:
+        jmp lua64_LBB800_75
+lua64_LBB800_69:
         mov esi, dword[rbp - 72]
         test esi, esi
+        je lua64_LBB800_70
+        lea rdi, [lua64_L_str_734]
+        jmp lua64_LBB800_72
+lua64_LBB800_53:
         mov r13, qword[rbp - 56]
-        je lua64_LBB800_72
-        lea rdi, [lua64_L_str_739]
-        xor eax, eax
-        call printf
-lua64_LBB800_76:
-        mov ebx, dword[rbp - 44]
-        jmp lua64_LBB800_77
-lua64_LBB800_52:
-        mov r14, rbx
-        mov rax, qword[rbp - 56]
-        mov rax, qword[rax + 56]
+        mov rax, qword[r13 + 56]
         mov rcx, qword[rbp - 80]
         shl ecx, 4
         mov rax, qword[rax + rcx]
-        lea rsi, [lua64_L_str_557]
+        lea rsi, [lua64_L_str_553]
         test rax, rax
-        je lua64_LBB800_54
+        je lua64_LBB800_55
         add rax, 24
         mov rsi, rax
-lua64_LBB800_54:
-        lea rdi, [lua64_L_str_735]
+lua64_LBB800_55:
+        lea rdi, [lua64_L_str_730]
         xor eax, eax
         call printf
-        test r13d, r13d
-        mov ebx, dword[rbp - 44]
-        jns lua64_LBB800_56
-        lea rdi, [lua64_L_str_736]
+        test r15d, r15d
+        jns lua64_LBB800_51
+        lea rdi, [lua64_L_str_731]
         xor eax, eax
         call printf
         movzx esi, byte[rbp - 64]
-        mov rdi, qword[rbp - 56]
-        call PrintConstant
-lua64_LBB800_56:
-        bt r13d, 22
-        jae lua64_LBB800_62
-        lea rdi, [lua64_L_str_736]
-        xor eax, eax
-        call printf
-lua64_LBB800_67:
-        movzx esi, r14b
-        mov r13, qword[rbp - 56]
         mov rdi, r13
         call PrintConstant
-lua64_LBB800_77:
-        lea rdi, [lua64_L_str_320]
+lua64_LBB800_51:
+        bt r15d, 22
+        jae lua64_LBB800_75
+        lea rdi, [lua64_L_str_731]
         xor eax, eax
         call printf
-        mov r15d, ebx
+lua64_LBB800_64:
+        movzx esi, r12b
+lua64_LBB800_65:
+        mov rdi, r13
+lua64_LBB800_74:
+        call PrintConstant
+lua64_LBB800_75:
+        mov ebx, dword[rbp - 44]
+lua64_LBB800_76:
+        lea rdi, [lua64_L_str_316]
+        xor eax, eax
+        call printf
+        mov edx, ebx
         jmp lua64_LBB800_7
-lua64_LBB800_72:
+lua64_LBB800_70:
         movsxd rax, dword[rbp - 44]
-        mov rcx, qword[rbp - 104]
+        mov rcx, qword[rbp - 96]
         mov esi, dword[rcx + 4*rax]
-        lea rdi, [lua64_L_str_739]
+        lea rdi, [lua64_L_str_734]
         xor eax, eax
         call printf
-        mov rax, qword[rbp - 112]
+        mov rax, qword[rbp - 104]
         add eax, 2
         mov ebx, eax
-        jmp lua64_LBB800_77
-lua64_LBB800_78:
+        mov r13, qword[rbp - 56]
+        jmp lua64_LBB800_76
+lua64_LBB800_77:
         cmp dword[rbp - 68], 0
-        je lua64_LBB800_88
+        je lua64_LBB800_87
         mov rdx, qword[rbp - 56]
         mov ebx, dword[rdx + 84]
-        lea rdi, [lua64_L_str_750]
+        lea rdi, [lua64_L_str_745]
         xor r14d, r14d
         mov esi, ebx
         xor eax, eax
         call printf
         test ebx, ebx
         cmovle ebx, r14d
-        lea r14, [lua64_L_str_728]
-        lea r15, [lua64_L_str_320]
+        lea r14, [lua64_L_str_723]
+        lea r15, [lua64_L_str_316]
         xor r12d, r12d
-lua64_LBB800_80:
+lua64_LBB800_79:
         sub ebx, 1
-        jb lua64_LBB800_82
+        jb lua64_LBB800_81
         lea r13d, [r12 + 1]
         mov rdi, r14
         mov esi, r13d
@@ -42310,11 +42370,11 @@ lua64_LBB800_80:
         xor eax, eax
         call printf
         mov r12d, r13d
-        jmp lua64_LBB800_80
-lua64_LBB800_82:
+        jmp lua64_LBB800_79
+lua64_LBB800_81:
         mov r13, qword[rbp - 56]
         mov ebx, dword[r13 + 100]
-        lea rdi, [lua64_L_str_751]
+        lea rdi, [lua64_L_str_746]
         xor r14d, r14d
         mov esi, ebx
         mov rdx, r13
@@ -42324,11 +42384,11 @@ lua64_LBB800_82:
         cmovle ebx, r14d
         push 12
         pop r12
-        lea r14, [lua64_L_str_752]
+        lea r14, [lua64_L_str_747]
         xor r15d, r15d
-lua64_LBB800_83:
+lua64_LBB800_82:
         cmp rbx, r15
-        je lua64_LBB800_85
+        je lua64_LBB800_84
         mov rax, qword[r13 + 48]
         mov rdx, qword[rax + r12 - 12]
         add rdx, 24
@@ -42342,10 +42402,10 @@ lua64_LBB800_83:
         call printf
         inc r15
         add r12, 16
-        jmp lua64_LBB800_83
-lua64_LBB800_85:
+        jmp lua64_LBB800_82
+lua64_LBB800_84:
         mov ebx, dword[r13 + 80]
-        lea rdi, [lua64_L_str_753]
+        lea rdi, [lua64_L_str_748]
         xor r14d, r14d
         mov esi, ebx
         mov rdx, r13
@@ -42355,12 +42415,12 @@ lua64_LBB800_85:
         cmovle ebx, r14d
         push 9
         pop r12
-        lea r13, [lua64_L_str_557]
-        lea r14, [lua64_L_str_752]
+        lea r13, [lua64_L_str_553]
+        lea r14, [lua64_L_str_747]
         xor r15d, r15d
-lua64_LBB800_86:
+lua64_LBB800_85:
         cmp rbx, r15
-        je lua64_LBB800_88
+        je lua64_LBB800_87
         mov rax, qword[rbp - 56]
         mov rax, qword[rax + 56]
         mov rcx, qword[rax + r12 - 9]
@@ -42375,23 +42435,23 @@ lua64_LBB800_86:
         call printf
         inc r15
         add r12, 16
-        jmp lua64_LBB800_86
-lua64_LBB800_88:
+        jmp lua64_LBB800_85
+lua64_LBB800_87:
         xor ebx, ebx
-        mov r15, qword[rbp - 128]
+        mov r15, qword[rbp - 120]
         test r15d, r15d
         cmovle r15d, ebx
         mov r14, qword[rbp - 56]
-lua64_LBB800_89:
+lua64_LBB800_88:
         cmp r15, rbx
-        je lua64_LBB800_91
+        je lua64_LBB800_90
         mov rax, qword[r14 + 32]
         mov rdi, qword[rax + 8*rbx]
         mov esi, dword[rbp - 68]
         call PrintFunction
         inc rbx
-        jmp lua64_LBB800_89
-lua64_LBB800_91:
+        jmp lua64_LBB800_88
+lua64_LBB800_90:
         add rsp, 88
         pop rbx
         pop r12
@@ -42408,10 +42468,10 @@ cannot:
         mov rdx, qword[compiler_name]
         mov r8, qword[output]
         cmp dword[errno], 34
-        lea rax, [lua64_L_str_252]
-        lea r9, [lua64_L_str_253]
+        lea rax, [lua64_L_str_248]
+        lea r9, [lua64_L_str_249]
         cmove r9, rax
-        lea rsi, [lua64_L_str_754]
+        lea rsi, [lua64_L_str_749]
         xor eax, eax
         call fprintf
         push 1
@@ -42446,7 +42506,7 @@ reader:
         push 18
         pop rsi
         cmovb rsi, rcx
-        lea rax, [lua64_L_str_720]
+        lea rax, [lua64_L_str_715]
         cmovb rax, rcx
         mov qword[rdx], rsi
         pop rbp
@@ -42478,7 +42538,7 @@ lua64_LBB804_5:
         jmp printf
 lua64_LBB804_7:
         movsd xmm0, qword[rax]
-        lea rdi, [lua64_L_str_184]
+        lea rdi, [lua64_L_str_183]
         mov al, 1
         jmp printf
 lua64_LBB804_8:
@@ -42492,12 +42552,12 @@ lua64_LBB804_8:
         push rax
         mov rbx, qword[rax]
         mov r14, qword[rbx + 16]
-        lea rdi, [lua64_L_str_582]
+        lea rdi, [lua64_L_str_578]
         push 34
         pop rsi
         xor eax, eax
         call printf
-        lea r13, [lua64_L_str_741]
+        lea r13, [lua64_L_str_736]
         lea r15, [__is]
         xor r12d, r12d
 lua64_LBB804_9:
@@ -42525,28 +42585,28 @@ lua64_LBB804_9:
         mov rdi, r13
         jmp lua64_LBB804_28
 lua64_LBB804_20:
-        lea rdi, [lua64_L_str_746]
+        lea rdi, [lua64_L_str_741]
         jmp lua64_LBB804_28
 lua64_LBB804_21:
-        lea rdi, [lua64_L_str_742]
+        lea rdi, [lua64_L_str_737]
         jmp lua64_LBB804_28
 lua64_LBB804_22:
-        lea rdi, [lua64_L_str_749]
+        lea rdi, [lua64_L_str_744]
         jmp lua64_LBB804_28
 lua64_LBB804_23:
-        lea rdi, [lua64_L_str_743]
+        lea rdi, [lua64_L_str_738]
         jmp lua64_LBB804_28
 lua64_LBB804_24:
-        lea rdi, [lua64_L_str_747]
+        lea rdi, [lua64_L_str_742]
         jmp lua64_LBB804_28
 lua64_LBB804_25:
-        lea rdi, [lua64_L_str_745]
+        lea rdi, [lua64_L_str_740]
         jmp lua64_LBB804_28
 lua64_LBB804_26:
-        lea rdi, [lua64_L_str_748]
+        lea rdi, [lua64_L_str_743]
         jmp lua64_LBB804_28
 lua64_LBB804_27:
-        lea rdi, [lua64_L_str_744]
+        lea rdi, [lua64_L_str_739]
 lua64_LBB804_28:
         xor eax, eax
         call printf
@@ -42556,16 +42616,16 @@ lua64_LBB804_29:
 lua64_LBB804_30:
         test byte[r15 + 2*rsi + 2], 64
         jne lua64_LBB804_32
-        lea rdi, [lua64_L_str_665]
+        lea rdi, [lua64_L_str_661]
         jmp lua64_LBB804_33
 lua64_LBB804_32:
-        lea rdi, [lua64_L_str_582]
+        lea rdi, [lua64_L_str_578]
 lua64_LBB804_33:
         xor eax, eax
         call printf
         jmp lua64_LBB804_29
 lua64_LBB804_34:
-        lea rdi, [lua64_L_str_582]
+        lea rdi, [lua64_L_str_578]
         push 34
         pop rsi
         xor eax, eax
@@ -42578,7 +42638,7 @@ lua64_LBB804_34:
         pop rbp
         jmp printf
 lua64_LBB804_35:
-        lea rdi, [lua64_L_str_740]
+        lea rdi, [lua64_L_str_735]
         xor eax, eax
         jmp printf
 lua64_L_str:
@@ -42617,20 +42677,23 @@ lua_ident:
         align 8
 lua_version.version:
         dq 0x407f600000000000
+        align 8
+luaO_nilobject_:
+        db 16 dup 0
         align 16
 luaT_typenames_:
-        dq lua64_L_str_155
+        dq lua64_L_str_154
         dq lua64_L_str_50
-        dq lua64_L_str_156
+        dq lua64_L_str_155
         dq udatatypename
+        dq lua64_L_str_156
         dq lua64_L_str_157
         dq lua64_L_str_158
         dq lua64_L_str_159
-        dq lua64_L_str_160
         dq udatatypename
+        dq lua64_L_str_160
         dq lua64_L_str_161
         dq lua64_L_str_162
-        dq lua64_L_str_163
 lua64_L_str_15:
         db 37,115,10,0
 lua64_L_str_16:
@@ -42721,87 +42784,87 @@ lua64_L_str_58:
         db 95,71,0
         align 16
 base_funcs:
-        dq lua64_L_str_258
+        dq lua64_L_str_254
         dq luaB_assert
-        dq lua64_L_str_259
+        dq lua64_L_str_255
         dq luaB_collectgarbage
-        dq lua64_L_str_260
+        dq lua64_L_str_256
         dq luaB_dofile
-        dq lua64_L_str_261
+        dq lua64_L_str_257
         dq luaB_error
-        dq lua64_L_str_262
+        dq lua64_L_str_258
         dq luaB_getmetatable
-        dq lua64_L_str_263
+        dq lua64_L_str_259
         dq luaB_ipairs
-        dq lua64_L_str_264
+        dq lua64_L_str_260
         dq luaB_loadfile
-        dq lua64_L_str_265
+        dq lua64_L_str_261
         dq luaB_load
-        dq lua64_L_str_266
+        dq lua64_L_str_262
         dq luaB_load
-        dq lua64_L_str_267
+        dq lua64_L_str_263
         dq luaB_next
-        dq lua64_L_str_268
+        dq lua64_L_str_264
         dq luaB_pairs
-        dq lua64_L_str_269
+        dq lua64_L_str_265
         dq luaB_pcall
-        dq lua64_L_str_270
+        dq lua64_L_str_266
         dq luaB_print
-        dq lua64_L_str_271
+        dq lua64_L_str_267
         dq luaB_rawequal
-        dq lua64_L_str_272
+        dq lua64_L_str_268
         dq luaB_rawlen
-        dq lua64_L_str_273
+        dq lua64_L_str_269
         dq luaB_rawget
-        dq lua64_L_str_274
+        dq lua64_L_str_270
         dq luaB_rawset
-        dq lua64_L_str_275
+        dq lua64_L_str_271
         dq luaB_select
-        dq lua64_L_str_276
+        dq lua64_L_str_272
         dq luaB_setmetatable
-        dq lua64_L_str_277
+        dq lua64_L_str_273
         dq luaB_tonumber
-        dq lua64_L_str_278
+        dq lua64_L_str_274
         dq luaB_tostring
-        dq lua64_L_str_279
+        dq lua64_L_str_275
         dq luaB_type
-        dq lua64_L_str_280
+        dq lua64_L_str_276
         dq luaB_xpcall
-        dq lua64_L_str_281
+        dq lua64_L_str_277
         dq luaB__sysexit
-        dq lua64_L_str_282
+        dq lua64_L_str_278
         dq luaB__paintstart
-        dq lua64_L_str_283
+        dq lua64_L_str_279
         dq luaB__paintend
-        dq lua64_L_str_284
+        dq lua64_L_str_280
         dq luaB__window
-        dq lua64_L_str_285
+        dq lua64_L_str_281
         dq luaB__checkevent
-        dq lua64_L_str_286
+        dq lua64_L_str_282
         dq luaB__waitevent
-        dq lua64_L_str_287
+        dq lua64_L_str_283
         dq luaB__getkey
-        dq lua64_L_str_288
+        dq lua64_L_str_284
         dq luaB__getbutton
-        dq lua64_L_str_289
+        dq lua64_L_str_285
         dq luaB__makebutton
-        dq lua64_L_str_290
+        dq lua64_L_str_286
         dq luaB__textout
-        dq lua64_L_str_291
+        dq lua64_L_str_287
         dq luaB__sysdate
-        dq lua64_L_str_292
+        dq lua64_L_str_288
         dq luaB__systime
-        dq lua64_L_str_293
+        dq lua64_L_str_289
         dq luaB__drawline
-        dq lua64_L_str_294
+        dq lua64_L_str_290
         dq luaB__drawpixel
-        dq lua64_L_str_295
+        dq lua64_L_str_291
         dq luaB__copen
-        dq lua64_L_str_296
+        dq lua64_L_str_292
         dq luaB__cclose
-        dq lua64_L_str_297
+        dq lua64_L_str_293
         dq luaB__cprintf
-        dq lua64_L_str_298
+        dq lua64_L_str_294
         dq luaB__cgets
         db 16 dup 0
 lua64_L_str_59:
@@ -42810,46 +42873,46 @@ lua64_L_str_60:
         db 95,86,69,82,83,73,79,78,0
         align 16
 bitlib:
-        dq lua64_L_str_333
+        dq lua64_L_str_329
         dq b_arshift
-        dq lua64_L_str_334
+        dq lua64_L_str_330
         dq b_and
-        dq lua64_L_str_335
+        dq lua64_L_str_331
         dq b_not
-        dq lua64_L_str_336
+        dq lua64_L_str_332
         dq b_or
-        dq lua64_L_str_337
+        dq lua64_L_str_333
         dq b_xor
-        dq lua64_L_str_338
+        dq lua64_L_str_334
         dq b_test
-        dq lua64_L_str_339
+        dq lua64_L_str_335
         dq b_extract
-        dq lua64_L_str_340
+        dq lua64_L_str_336
         dq b_lrot
-        dq lua64_L_str_341
+        dq lua64_L_str_337
         dq b_lshift
-        dq lua64_L_str_342
+        dq lua64_L_str_338
         dq b_replace
-        dq lua64_L_str_343
+        dq lua64_L_str_339
         dq b_rrot
-        dq lua64_L_str_344
+        dq lua64_L_str_340
         dq b_rshift
         db 16 dup 0
 lua64_L_str_61:
         db 102,117,110,99,116,105,111,110,32,111,114,32,101,120,112,114,101,115,115,105,111,110,32,116,111,111,32,99,111,109,112,108,101,120,0
         align 16
 co_funcs:
-        dq lua64_L_str_351
+        dq lua64_L_str_347
         dq luaB_cocreate
-        dq lua64_L_str_352
+        dq lua64_L_str_348
         dq luaB_coresume
-        dq lua64_L_str_353
+        dq lua64_L_str_349
         dq luaB_corunning
-        dq lua64_L_str_354
+        dq lua64_L_str_350
         dq luaB_costatus
-        dq lua64_L_str_355
+        dq lua64_L_str_351
         dq luaB_cowrap
-        dq lua64_L_str_356
+        dq lua64_L_str_352
         dq luaB_yield
         db 16 dup 0
         align 16
@@ -42858,37 +42921,37 @@ luai_ctype_:
         db 129 dup 0
         align 16
 dblib:
-        dq lua64_L_str_364
+        dq lua64_L_str_360
         dq db_debug
-        dq lua64_L_str_365
+        dq lua64_L_str_361
         dq db_getuservalue
-        dq lua64_L_str_366
+        dq lua64_L_str_362
         dq db_gethook
-        dq lua64_L_str_367
+        dq lua64_L_str_363
         dq db_getinfo
-        dq lua64_L_str_368
+        dq lua64_L_str_364
         dq db_getlocal
-        dq lua64_L_str_369
+        dq lua64_L_str_365
         dq db_getregistry
-        dq lua64_L_str_262
+        dq lua64_L_str_258
         dq db_getmetatable
-        dq lua64_L_str_370
+        dq lua64_L_str_366
         dq db_getupvalue
-        dq lua64_L_str_371
+        dq lua64_L_str_367
         dq db_upvaluejoin
-        dq lua64_L_str_372
+        dq lua64_L_str_368
         dq db_upvalueid
-        dq lua64_L_str_373
+        dq lua64_L_str_369
         dq db_setuservalue
-        dq lua64_L_str_374
+        dq lua64_L_str_370
         dq db_sethook
-        dq lua64_L_str_375
+        dq lua64_L_str_371
         dq db_setlocal
-        dq lua64_L_str_276
+        dq lua64_L_str_272
         dq db_setmetatable
-        dq lua64_L_str_376
+        dq lua64_L_str_372
         dq db_setupvalue
-        dq lua64_L_str_377
+        dq lua64_L_str_373
         dq db_traceback
         db 16 dup 0
 lua64_L_str_63:
@@ -42913,50 +42976,50 @@ lua64_L_str_71:
 loadedlibs:
         dq lua64_L_str_58
         dq luaopen_base
-        dq lua64_L_str_430
+        dq lua64_L_str_426
         dq luaopen_package
-        dq lua64_L_str_431
+        dq lua64_L_str_427
         dq luaopen_coroutine
-        dq lua64_L_str_159
-        dq luaopen_table
-        dq lua64_L_str_432
-        dq luaopen_io
-        dq lua64_L_str_433
-        dq luaopen_os
         dq lua64_L_str_158
+        dq luaopen_table
+        dq lua64_L_str_428
+        dq luaopen_io
+        dq lua64_L_str_429
+        dq luaopen_os
+        dq lua64_L_str_157
         dq luaopen_string
-        dq lua64_L_str_434
+        dq lua64_L_str_430
         dq luaopen_bit32
-        dq lua64_L_str_435
+        dq lua64_L_str_431
         dq luaopen_math
-        dq lua64_L_str_364
+        dq lua64_L_str_360
         dq luaopen_debug
         db 16 dup 0
 lua64_L_str_72:
         db 95,80,82,69,76,79,65,68,0
         align 16
 iolib:
-        dq lua64_L_str_436
+        dq lua64_L_str_432
         dq io_close
-        dq lua64_L_str_437
+        dq lua64_L_str_433
         dq io_flush
-        dq lua64_L_str_438
+        dq lua64_L_str_434
         dq io_input
-        dq lua64_L_str_439
+        dq lua64_L_str_435
         dq io_lines
         dq lua64_L_str_41
         dq io_open
-        dq lua64_L_str_440
+        dq lua64_L_str_436
         dq io_output
-        dq lua64_L_str_441
+        dq lua64_L_str_437
         dq io_popen
         dq lua64_L_str_45
         dq io_read
-        dq lua64_L_str_442
+        dq lua64_L_str_438
         dq io_tmpfile
-        dq lua64_L_str_279
+        dq lua64_L_str_275
         dq io_type
-        dq lua64_L_str_443
+        dq lua64_L_str_439
         dq io_write
         db 16 dup 0
 lua64_L_str_73:
@@ -42971,39 +43034,39 @@ lua64_L_str_77:
         db 115,116,100,101,114,114,0
         align 16
 luaX_tokens:
+        dq lua64_L_str_470
+        dq lua64_L_str_471
+        dq lua64_L_str_472
+        dq lua64_L_str_473
         dq lua64_L_str_474
+        dq lua64_L_str_463
+        dq lua64_L_str_49
         dq lua64_L_str_475
+        dq lua64_L_str_159
         dq lua64_L_str_476
         dq lua64_L_str_477
         dq lua64_L_str_478
-        dq lua64_L_str_467
-        dq lua64_L_str_49
+        dq lua64_L_str_415
+        dq lua64_L_str_50
         dq lua64_L_str_479
-        dq lua64_L_str_160
         dq lua64_L_str_480
         dq lua64_L_str_481
+        dq lua64_L_str_380
         dq lua64_L_str_482
-        dq lua64_L_str_419
-        dq lua64_L_str_50
+        dq lua64_L_str_48
         dq lua64_L_str_483
         dq lua64_L_str_484
         dq lua64_L_str_485
-        dq lua64_L_str_384
+        dq lua64_L_str_108
         dq lua64_L_str_486
-        dq lua64_L_str_48
         dq lua64_L_str_487
         dq lua64_L_str_488
         dq lua64_L_str_489
-        dq lua64_L_str_109
         dq lua64_L_str_490
         dq lua64_L_str_491
         dq lua64_L_str_492
         dq lua64_L_str_493
         dq lua64_L_str_494
-        dq lua64_L_str_495
-        dq lua64_L_str_496
-        dq lua64_L_str_497
-        dq lua64_L_str_498
 lua64_L_str_78:
         db 39,37,99,39,0
 lua64_L_str_79:
@@ -43014,61 +43077,61 @@ lua64_L_str_81:
         db 95,69,78,86,0
         align 16
 mathlib:
-        dq lua64_L_str_512
+        dq lua64_L_str_508
         dq math_abs
-        dq lua64_L_str_513
+        dq lua64_L_str_509
         dq math_acos
-        dq lua64_L_str_514
+        dq lua64_L_str_510
         dq math_asin
-        dq lua64_L_str_515
+        dq lua64_L_str_511
         dq math_atan2
-        dq lua64_L_str_516
+        dq lua64_L_str_512
         dq math_atan
-        dq lua64_L_str_517
+        dq lua64_L_str_513
         dq math_ceil
-        dq lua64_L_str_518
+        dq lua64_L_str_514
         dq math_cosh
-        dq lua64_L_str_519
+        dq lua64_L_str_515
         dq math_cos
-        dq lua64_L_str_520
+        dq lua64_L_str_516
         dq math_deg
-        dq lua64_L_str_521
+        dq lua64_L_str_517
         dq math_exp
-        dq lua64_L_str_522
+        dq lua64_L_str_518
         dq math_floor
-        dq lua64_L_str_523
+        dq lua64_L_str_519
         dq math_fmod
-        dq lua64_L_str_524
+        dq lua64_L_str_520
         dq math_frexp
-        dq lua64_L_str_525
+        dq lua64_L_str_521
         dq math_ldexp
-        dq lua64_L_str_526
+        dq lua64_L_str_522
         dq math_log10
-        dq lua64_L_str_527
+        dq lua64_L_str_523
         dq math_log
-        dq lua64_L_str_528
+        dq lua64_L_str_524
         dq math_max
-        dq lua64_L_str_529
+        dq lua64_L_str_525
         dq math_min
-        dq lua64_L_str_530
+        dq lua64_L_str_526
         dq math_modf
-        dq lua64_L_str_531
+        dq lua64_L_str_527
         dq math_pow
-        dq lua64_L_str_532
+        dq lua64_L_str_528
         dq math_rad
-        dq lua64_L_str_533
+        dq lua64_L_str_529
         dq math_random
-        dq lua64_L_str_534
+        dq lua64_L_str_530
         dq math_randomseed
-        dq lua64_L_str_535
+        dq lua64_L_str_531
         dq math_sinh
-        dq lua64_L_str_536
+        dq lua64_L_str_532
         dq math_sin
-        dq lua64_L_str_537
+        dq lua64_L_str_533
         dq math_sqrt
-        dq lua64_L_str_538
+        dq lua64_L_str_534
         dq math_tanh
-        dq lua64_L_str_539
+        dq lua64_L_str_535
         dq math_tan
         db 16 dup 0
 lua64_L_str_82:
@@ -43085,11 +43148,11 @@ lua64_L_str_87:
         db 95,95,103,99,0
         align 16
 pk_funcs:
-        dq lua64_L_str_542
+        dq lua64_L_str_538
         dq ll_loadlib
-        dq lua64_L_str_543
+        dq lua64_L_str_539
         dq ll_searchpath
-        dq lua64_L_str_544
+        dq lua64_L_str_540
         dq ll_seeall
         db 16 dup 0
         align 16
@@ -43121,117 +43184,115 @@ lua64_L_str_101:
         db 112,114,101,108,111,97,100,0
         align 16
 ll_funcs:
-        dq lua64_L_str_564
+        dq lua64_L_str_560
         dq ll_module
-        dq lua64_L_str_565
+        dq lua64_L_str_561
         dq ll_require
-        db 16 dup 0
-        align 8
-luaO_nilobject_:
         db 16 dup 0
         align 16
 luaO_ceillog2.log_2:
         db 0,1,2,2,3,3,3,3,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8
-lua64_L_str_103:
+lua64_L_str_102:
         db 110,78,0
-lua64_L_str_104:
+lua64_L_str_103:
         db 120,88,0
-lua64_L_str_105:
+lua64_L_str_104:
         db 40,110,117,108,108,41,0
-lua64_L_str_106:
+lua64_L_str_105:
         db 37,112,0
-lua64_L_str_107:
+lua64_L_str_106:
         db 37,0
-lua64_L_str_108:
+lua64_L_str_107:
         db 105,110,118,97,108,105,100,32,111,112,116,105,111,110,32,39,37,37,37,99,39,32,116,111,32,39,108,117,97,95,112,117,115,104,102,115,116,114,105,110,103,39,0
-lua64_L_str_109:
+lua64_L_str_108:
         db 46,46,46,0
-lua64_L_str_110:
+lua64_L_str_109:
         db 91,115,116,114,105,110,103,32,34,0
-lua64_L_str_111:
+lua64_L_str_110:
         db 34,93,0
-lua64_L_str_112:
+lua64_L_str_111:
         db 77,79,86,69,0
-lua64_L_str_113:
+lua64_L_str_112:
         db 76,79,65,68,75,0
-lua64_L_str_114:
+lua64_L_str_113:
         db 76,79,65,68,75,88,0
-lua64_L_str_115:
+lua64_L_str_114:
         db 76,79,65,68,66,79,79,76,0
-lua64_L_str_116:
+lua64_L_str_115:
         db 76,79,65,68,78,73,76,0
-lua64_L_str_117:
+lua64_L_str_116:
         db 71,69,84,85,80,86,65,76,0
-lua64_L_str_118:
+lua64_L_str_117:
         db 71,69,84,84,65,66,85,80,0
-lua64_L_str_119:
+lua64_L_str_118:
         db 71,69,84,84,65,66,76,69,0
-lua64_L_str_120:
+lua64_L_str_119:
         db 83,69,84,84,65,66,85,80,0
-lua64_L_str_121:
+lua64_L_str_120:
         db 83,69,84,85,80,86,65,76,0
-lua64_L_str_122:
+lua64_L_str_121:
         db 83,69,84,84,65,66,76,69,0
-lua64_L_str_123:
+lua64_L_str_122:
         db 78,69,87,84,65,66,76,69,0
-lua64_L_str_124:
+lua64_L_str_123:
         db 83,69,76,70,0
-lua64_L_str_125:
+lua64_L_str_124:
         db 65,68,68,0
-lua64_L_str_126:
+lua64_L_str_125:
         db 83,85,66,0
-lua64_L_str_127:
+lua64_L_str_126:
         db 77,85,76,0
-lua64_L_str_128:
+lua64_L_str_127:
         db 68,73,86,0
-lua64_L_str_129:
+lua64_L_str_128:
         db 77,79,68,0
-lua64_L_str_130:
+lua64_L_str_129:
         db 80,79,87,0
-lua64_L_str_131:
+lua64_L_str_130:
         db 85,78,77,0
-lua64_L_str_132:
+lua64_L_str_131:
         db 78,79,84,0
-lua64_L_str_133:
+lua64_L_str_132:
         db 76,69,78,0
-lua64_L_str_134:
+lua64_L_str_133:
         db 67,79,78,67,65,84,0
-lua64_L_str_135:
+lua64_L_str_134:
         db 74,77,80,0
-lua64_L_str_136:
+lua64_L_str_135:
         db 69,81,0
-lua64_L_str_137:
+lua64_L_str_136:
         db 76,84,0
-lua64_L_str_138:
+lua64_L_str_137:
         db 76,69,0
-lua64_L_str_139:
+lua64_L_str_138:
         db 84,69,83,84,0
-lua64_L_str_140:
+lua64_L_str_139:
         db 84,69,83,84,83,69,84,0
-lua64_L_str_141:
+lua64_L_str_140:
         db 67,65,76,76,0
-lua64_L_str_142:
+lua64_L_str_141:
         db 84,65,73,76,67,65,76,76,0
-lua64_L_str_143:
+lua64_L_str_142:
         db 82,69,84,85,82,78,0
-lua64_L_str_144:
+lua64_L_str_143:
         db 70,79,82,76,79,79,80,0
-lua64_L_str_145:
+lua64_L_str_144:
         db 70,79,82,80,82,69,80,0
-lua64_L_str_146:
+lua64_L_str_145:
         db 84,70,79,82,67,65,76,76,0
-lua64_L_str_147:
+lua64_L_str_146:
         db 84,70,79,82,76,79,79,80,0
-lua64_L_str_148:
+lua64_L_str_147:
         db 83,69,84,76,73,83,84,0
-lua64_L_str_149:
+lua64_L_str_148:
         db 67,76,79,83,85,82,69,0
-lua64_L_str_150:
+lua64_L_str_149:
         db 86,65,82,65,82,71,0
-lua64_L_str_151:
+lua64_L_str_150:
         db 69,88,84,82,65,65,82,71,0
         align 16
 luaP_opnames:
+        dq lua64_L_str_111
         dq lua64_L_str_112
         dq lua64_L_str_113
         dq lua64_L_str_114
@@ -43271,196 +43332,198 @@ luaP_opnames:
         dq lua64_L_str_148
         dq lua64_L_str_149
         dq lua64_L_str_150
-        dq lua64_L_str_151
         dq 0
         align 16
 luaP_opmodes:
         db 96,113,65,84,80,80,92,108,60,16,60,84,108,124,124,124,124,124,124,96,96,96,104,34,188,188,188,132,228,84,84,16,98,98,4,98,20,81,80,23
         align 16
 syslib:
-        dq lua64_L_str_572
+        dq lua64_L_str_568
         dq os_clock
-        dq lua64_L_str_573
+        dq lua64_L_str_569
         dq os_date
-        dq lua64_L_str_574
+        dq lua64_L_str_570
         dq os_difftime
-        dq lua64_L_str_575
+        dq lua64_L_str_571
         dq os_execute
         dq lua64_L_str_32
         dq os_exit
-        dq lua64_L_str_576
+        dq lua64_L_str_572
         dq os_getenv
-        dq lua64_L_str_577
+        dq lua64_L_str_573
         dq os_remove
-        dq lua64_L_str_578
+        dq lua64_L_str_574
         dq os_rename
-        dq lua64_L_str_579
+        dq lua64_L_str_575
         dq os_setlocale
-        dq lua64_L_str_580
+        dq lua64_L_str_576
         dq os_time
-        dq lua64_L_str_581
+        dq lua64_L_str_577
         dq os_tmpname
         db 16 dup 0
         align 16
 strlib:
-        dq lua64_L_str_630
+        dq lua64_L_str_626
         dq str_byte
-        dq lua64_L_str_631
+        dq lua64_L_str_627
         dq str_char
-        dq lua64_L_str_632
+        dq lua64_L_str_628
         dq str_dump
-        dq lua64_L_str_633
+        dq lua64_L_str_629
         dq str_find
-        dq lua64_L_str_634
+        dq lua64_L_str_630
         dq str_format
-        dq lua64_L_str_635
+        dq lua64_L_str_631
         dq gmatch
-        dq lua64_L_str_636
+        dq lua64_L_str_632
         dq str_gsub
-        dq lua64_L_str_637
+        dq lua64_L_str_633
         dq str_len
-        dq lua64_L_str_638
+        dq lua64_L_str_634
         dq str_lower
-        dq lua64_L_str_639
+        dq lua64_L_str_635
         dq str_match
-        dq lua64_L_str_640
+        dq lua64_L_str_636
         dq str_rep
-        dq lua64_L_str_641
+        dq lua64_L_str_637
         dq str_reverse
-        dq lua64_L_str_642
+        dq lua64_L_str_638
         dq str_sub
-        dq lua64_L_str_643
+        dq lua64_L_str_639
         dq str_upper
         db 16 dup 0
-lua64_L_str_152:
+        align 8
+dummynode_:
+        db 40 dup 0
+lua64_L_str_151:
         db 116,97,98,108,101,32,105,110,100,101,120,32,105,115,32,110,105,108,0
-lua64_L_str_153:
+lua64_L_str_152:
         db 116,97,98,108,101,32,105,110,100,101,120,32,105,115,32,78,97,78,0
         align 16
 tab_funcs:
-        dq lua64_L_str_673
+        dq lua64_L_str_668
         dq tconcat
-        dq lua64_L_str_674
+        dq lua64_L_str_669
         dq maxn
-        dq lua64_L_str_675
+        dq lua64_L_str_670
         dq tinsert
-        dq lua64_L_str_676
+        dq lua64_L_str_671
         dq pack
-        dq lua64_L_str_154
+        dq lua64_L_str_153
         dq unpack
-        dq lua64_L_str_577
+        dq lua64_L_str_573
         dq tremove
-        dq lua64_L_str_677
+        dq lua64_L_str_672
         dq sort
         db 16 dup 0
-lua64_L_str_154:
+lua64_L_str_153:
         db 117,110,112,97,99,107,0
-lua64_L_str_155:
+lua64_L_str_154:
         db 110,111,32,118,97,108,117,101,0
-lua64_L_str_156:
+lua64_L_str_155:
         db 98,111,111,108,101,97,110,0
 udatatypename:
         db 117,115,101,114,100,97,116,97,0
-lua64_L_str_157:
+lua64_L_str_156:
         db 110,117,109,98,101,114,0
-lua64_L_str_158:
+lua64_L_str_157:
         db 115,116,114,105,110,103,0
-lua64_L_str_159:
+lua64_L_str_158:
         db 116,97,98,108,101,0
-lua64_L_str_160:
+lua64_L_str_159:
         db 102,117,110,99,116,105,111,110,0
-lua64_L_str_161:
+lua64_L_str_160:
         db 116,104,114,101,97,100,0
-lua64_L_str_162:
+lua64_L_str_161:
         db 112,114,111,116,111,0
-lua64_L_str_163:
+lua64_L_str_162:
         db 117,112,118,97,108,0
         align 4
-luaT_init.luaT_eventname.rel:
-        dd lua64_L_str_164-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_165-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_87-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_166-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_167-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_168-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_169-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_170-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_171-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_172-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_173-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_174-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_175-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_176-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_177-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_178-luaT_init.luaT_eventname.rel
-        dd lua64_L_str_179-luaT_init.luaT_eventname.rel
-lua64_L_str_164:
+reltable.luaT_init:
+        dd lua64_L_str_163-reltable.luaT_init
+        dd lua64_L_str_164-reltable.luaT_init
+        dd lua64_L_str_87-reltable.luaT_init
+        dd lua64_L_str_165-reltable.luaT_init
+        dd lua64_L_str_166-reltable.luaT_init
+        dd lua64_L_str_167-reltable.luaT_init
+        dd lua64_L_str_168-reltable.luaT_init
+        dd lua64_L_str_169-reltable.luaT_init
+        dd lua64_L_str_170-reltable.luaT_init
+        dd lua64_L_str_171-reltable.luaT_init
+        dd lua64_L_str_172-reltable.luaT_init
+        dd lua64_L_str_173-reltable.luaT_init
+        dd lua64_L_str_174-reltable.luaT_init
+        dd lua64_L_str_175-reltable.luaT_init
+        dd lua64_L_str_176-reltable.luaT_init
+        dd lua64_L_str_177-reltable.luaT_init
+        dd lua64_L_str_178-reltable.luaT_init
+lua64_L_str_163:
         db 95,95,105,110,100,101,120,0
-lua64_L_str_165:
+lua64_L_str_164:
         db 95,95,110,101,119,105,110,100,101,120,0
-lua64_L_str_166:
+lua64_L_str_165:
         db 95,95,109,111,100,101,0
-lua64_L_str_167:
+lua64_L_str_166:
         db 95,95,108,101,110,0
-lua64_L_str_168:
+lua64_L_str_167:
         db 95,95,101,113,0
-lua64_L_str_169:
+lua64_L_str_168:
         db 95,95,97,100,100,0
-lua64_L_str_170:
+lua64_L_str_169:
         db 95,95,115,117,98,0
-lua64_L_str_171:
+lua64_L_str_170:
         db 95,95,109,117,108,0
-lua64_L_str_172:
+lua64_L_str_171:
         db 95,95,100,105,118,0
-lua64_L_str_173:
+lua64_L_str_172:
         db 95,95,109,111,100,0
-lua64_L_str_174:
+lua64_L_str_173:
         db 95,95,112,111,119,0
-lua64_L_str_175:
+lua64_L_str_174:
         db 95,95,117,110,109,0
-lua64_L_str_176:
+lua64_L_str_175:
         db 95,95,108,116,0
-lua64_L_str_177:
+lua64_L_str_176:
         db 95,95,108,101,0
-lua64_L_str_178:
+lua64_L_str_177:
         db 95,95,99,111,110,99,97,116,0
-lua64_L_str_179:
+lua64_L_str_178:
         db 95,95,99,97,108,108,0
-lua64_L_str_180:
+lua64_L_str_179:
         db 98,105,110,97,114,121,32,115,116,114,105,110,103,0
-lua64_L_str_183:
+lua64_L_str_182:
         db 25,147,13,10,26,10,0
-lua64_L_str_184:
+lua64_L_str_183:
         db 37,46,49,52,103,0
-lua64_L_str_185:
+lua64_L_str_184:
         db 105,110,100,101,120,0
-lua64_L_str_186:
+lua64_L_str_185:
         db 108,111,111,112,32,105,110,32,103,101,116,116,97,98,108,101,0
-lua64_L_str_187:
+lua64_L_str_186:
         db 108,111,111,112,32,105,110,32,115,101,116,116,97,98,108,101,0
-lua64_L_str_188:
+lua64_L_str_187:
         db 115,116,114,105,110,103,32,108,101,110,103,116,104,32,111,118,101,114,102,108,111,119,0
-lua64_L_str_189:
+lua64_L_str_188:
         db 103,101,116,32,108,101,110,103,116,104,32,111,102,0
-lua64_L_str_190:
+lua64_L_str_189:
         db 39,102,111,114,39,32,105,110,105,116,105,97,108,32,118,97,108,117,101,32,109,117,115,116,32,98,101,32,97,32,110,117,109,98,101,114,0
-lua64_L_str_191:
+lua64_L_str_190:
         db 39,102,111,114,39,32,108,105,109,105,116,32,109,117,115,116,32,98,101,32,97,32,110,117,109,98,101,114,0
-lua64_L_str_192:
+lua64_L_str_191:
         db 39,102,111,114,39,32,115,116,101,112,32,109,117,115,116,32,98,101,32,97,32,110,117,109,98,101,114,0
-lua64_L_str_193:
+lua64_L_str_192:
         db 99,97,110,110,111,116,32,99,114,101,97,116,101,32,115,116,97,116,101,58,32,110,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,0
-lua64_L_str_194:
+lua64_L_str_193:
         db 110,111,32,105,110,112,117,116,32,102,105,108,101,115,32,103,105,118,101,110,0
-lua64_L_str_195:
+lua64_L_str_194:
         db 108,117,97,99,0
-lua64_L_str_196:
+lua64_L_str_195:
         db 108,117,97,0
-lua64_L_str_197:
+lua64_L_str_196:
         db 84,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,0
-lua64_L_str_198:
+lua64_L_str_197:
         db 85,110,99,108,111,115,101,100,32,113,117,111,116,101,0
-lua64_L_str_199:
+lua64_L_str_198:
         db 76,117,97,32,53,46,50,46,48,0
 __secs_to_tm.days_in_month:
         db 31,30,31,30,31,31,30,31,30,31,31,29
@@ -43476,248 +43539,252 @@ _ftoa.pow10:
         dq 0x416312d000000000
         dq 0x4197d78400000000
         dq 0x41cdcd6500000000
-lua64_L_str_203:
+lua64_L_str_199:
         db 110,97,110,0
-lua64_L_str_204:
+lua64_L_str_200:
         db 102,110,105,45,0
-lua64_L_str_205:
+lua64_L_str_201:
         db 102,110,105,43,0
-lua64_L_str_206:
+lua64_L_str_202:
         db 102,110,105,0
-lua64_L_str_207:
+lua64_L_str_203:
         db 105,110,102,0
         align 4
-days_a.data.rel:
-        dd lua64_L_str_208-days_a.data.rel
-        dd lua64_L_str_209-days_a.data.rel
-        dd lua64_L_str_210-days_a.data.rel
-        dd lua64_L_str_211-days_a.data.rel
-        dd lua64_L_str_212-days_a.data.rel
-        dd lua64_L_str_213-days_a.data.rel
-        dd lua64_L_str_214-days_a.data.rel
-lua64_L_str_208:
+reltable.strftime:
+        dd lua64_L_str_204-reltable.strftime
+        dd lua64_L_str_205-reltable.strftime
+        dd lua64_L_str_206-reltable.strftime
+        dd lua64_L_str_207-reltable.strftime
+        dd lua64_L_str_208-reltable.strftime
+        dd lua64_L_str_209-reltable.strftime
+        dd lua64_L_str_210-reltable.strftime
+lua64_L_str_204:
         db 83,117,110,0
-lua64_L_str_209:
+lua64_L_str_205:
         db 77,111,110,0
-lua64_L_str_210:
+lua64_L_str_206:
         db 84,117,101,0
-lua64_L_str_211:
+lua64_L_str_207:
         db 87,101,100,0
-lua64_L_str_212:
+lua64_L_str_208:
         db 84,104,117,0
-lua64_L_str_213:
+lua64_L_str_209:
         db 70,114,105,0
-lua64_L_str_214:
+lua64_L_str_210:
         db 83,97,116,0
         align 4
-days_l.data.rel:
-        dd lua64_L_str_215-days_l.data.rel
-        dd lua64_L_str_216-days_l.data.rel
-        dd lua64_L_str_217-days_l.data.rel
-        dd lua64_L_str_218-days_l.data.rel
-        dd lua64_L_str_219-days_l.data.rel
-        dd lua64_L_str_220-days_l.data.rel
-        dd lua64_L_str_221-days_l.data.rel
-lua64_L_str_215:
+reltable.strftime.750:
+        dd lua64_L_str_211-reltable.strftime.750
+        dd lua64_L_str_212-reltable.strftime.750
+        dd lua64_L_str_213-reltable.strftime.750
+        dd lua64_L_str_214-reltable.strftime.750
+        dd lua64_L_str_215-reltable.strftime.750
+        dd lua64_L_str_216-reltable.strftime.750
+        dd lua64_L_str_217-reltable.strftime.750
+lua64_L_str_211:
         db 83,117,110,100,97,121,0
-lua64_L_str_216:
+lua64_L_str_212:
         db 77,111,110,100,97,121,0
-lua64_L_str_217:
+lua64_L_str_213:
         db 84,117,101,115,100,97,121,0
-lua64_L_str_218:
+lua64_L_str_214:
         db 87,101,100,110,101,115,100,97,121,0
-lua64_L_str_219:
+lua64_L_str_215:
         db 84,104,117,114,115,100,97,121,0
-lua64_L_str_220:
+lua64_L_str_216:
         db 70,114,105,100,97,121,0
-lua64_L_str_221:
+lua64_L_str_217:
         db 83,97,116,117,114,100,97,121,0
         align 4
-months_a.data.rel:
-        dd lua64_L_str_222-months_a.data.rel
-        dd lua64_L_str_223-months_a.data.rel
-        dd lua64_L_str_224-months_a.data.rel
-        dd lua64_L_str_225-months_a.data.rel
-        dd lua64_L_str_226-months_a.data.rel
-        dd lua64_L_str_227-months_a.data.rel
-        dd lua64_L_str_228-months_a.data.rel
-        dd lua64_L_str_229-months_a.data.rel
-        dd lua64_L_str_230-months_a.data.rel
-        dd lua64_L_str_231-months_a.data.rel
-        dd lua64_L_str_232-months_a.data.rel
-        dd lua64_L_str_233-months_a.data.rel
-lua64_L_str_222:
+reltable.strftime.751:
+        dd lua64_L_str_218-reltable.strftime.751
+        dd lua64_L_str_219-reltable.strftime.751
+        dd lua64_L_str_220-reltable.strftime.751
+        dd lua64_L_str_221-reltable.strftime.751
+        dd lua64_L_str_222-reltable.strftime.751
+        dd lua64_L_str_223-reltable.strftime.751
+        dd lua64_L_str_224-reltable.strftime.751
+        dd lua64_L_str_225-reltable.strftime.751
+        dd lua64_L_str_226-reltable.strftime.751
+        dd lua64_L_str_227-reltable.strftime.751
+        dd lua64_L_str_228-reltable.strftime.751
+        dd lua64_L_str_229-reltable.strftime.751
+lua64_L_str_218:
         db 74,97,110,0
-lua64_L_str_223:
+lua64_L_str_219:
         db 70,101,98,0
-lua64_L_str_224:
+lua64_L_str_220:
         db 77,97,114,0
-lua64_L_str_225:
+lua64_L_str_221:
         db 65,112,114,0
-lua64_L_str_226:
+lua64_L_str_222:
         db 77,97,121,0
-lua64_L_str_227:
+lua64_L_str_223:
         db 74,117,110,0
-lua64_L_str_228:
+lua64_L_str_224:
         db 74,117,108,0
-lua64_L_str_229:
+lua64_L_str_225:
         db 65,117,103,0
-lua64_L_str_230:
+lua64_L_str_226:
         db 83,101,112,0
-lua64_L_str_231:
+lua64_L_str_227:
         db 79,99,116,0
-lua64_L_str_232:
+lua64_L_str_228:
         db 78,111,118,0
-lua64_L_str_233:
+lua64_L_str_229:
         db 68,101,99,0
         align 4
-months_l.data.rel:
-        dd lua64_L_str_234-months_l.data.rel
-        dd lua64_L_str_235-months_l.data.rel
-        dd lua64_L_str_236-months_l.data.rel
-        dd lua64_L_str_237-months_l.data.rel
-        dd lua64_L_str_226-months_l.data.rel
-        dd lua64_L_str_238-months_l.data.rel
-        dd lua64_L_str_239-months_l.data.rel
-        dd lua64_L_str_240-months_l.data.rel
-        dd lua64_L_str_241-months_l.data.rel
-        dd lua64_L_str_242-months_l.data.rel
-        dd lua64_L_str_243-months_l.data.rel
-        dd lua64_L_str_244-months_l.data.rel
-lua64_L_str_234:
+reltable.strftime.752:
+        dd lua64_L_str_230-reltable.strftime.752
+        dd lua64_L_str_231-reltable.strftime.752
+        dd lua64_L_str_232-reltable.strftime.752
+        dd lua64_L_str_233-reltable.strftime.752
+        dd lua64_L_str_222-reltable.strftime.752
+        dd lua64_L_str_234-reltable.strftime.752
+        dd lua64_L_str_235-reltable.strftime.752
+        dd lua64_L_str_236-reltable.strftime.752
+        dd lua64_L_str_237-reltable.strftime.752
+        dd lua64_L_str_238-reltable.strftime.752
+        dd lua64_L_str_239-reltable.strftime.752
+        dd lua64_L_str_240-reltable.strftime.752
+lua64_L_str_230:
         db 74,97,110,117,97,114,121,0
-lua64_L_str_235:
+lua64_L_str_231:
         db 70,101,98,114,117,97,114,121,0
-lua64_L_str_236:
+lua64_L_str_232:
         db 77,97,114,99,104,0
-lua64_L_str_237:
+lua64_L_str_233:
         db 65,112,114,105,108,0
-lua64_L_str_238:
+lua64_L_str_234:
         db 74,117,110,101,0
-lua64_L_str_239:
+lua64_L_str_235:
         db 74,117,108,121,0
-lua64_L_str_240:
+lua64_L_str_236:
         db 65,117,103,117,115,116,0
-lua64_L_str_241:
+lua64_L_str_237:
         db 83,101,112,116,101,109,98,101,114,0
-lua64_L_str_242:
+lua64_L_str_238:
         db 79,99,116,111,98,101,114,0
-lua64_L_str_243:
+lua64_L_str_239:
         db 78,111,118,101,109,98,101,114,0
-lua64_L_str_244:
+lua64_L_str_240:
         db 68,101,99,101,109,98,101,114,0
-lua64_L_str_245:
+lua64_L_str_241:
         db 65,77,0
-lua64_L_str_246:
+lua64_L_str_242:
         db 80,77,0
-lua64_L_str_247:
+lua64_L_str_243:
         db 102,117,110,99,116,105,111,110,32,39,37,115,39,0
-lua64_L_str_248:
+lua64_L_str_244:
         db 109,97,105,110,32,99,104,117,110,107,0
-lua64_L_str_249:
+lua64_L_str_245:
         db 102,117,110,99,116,105,111,110,32,60,37,115,58,37,100,62,0
-lua64_L_str_250:
+lua64_L_str_246:
         db 102,0
-lua64_L_str_251:
+lua64_L_str_247:
         db 46,0
-lua64_L_str_252:
+lua64_L_str_248:
         db 79,117,116,32,111,102,32,114,97,110,103,101,0
-lua64_L_str_253:
+lua64_L_str_249:
         db 70,105,108,101,32,111,114,32,100,101,118,105,99,101,32,117,110,97,118,97,105,108,97,98,108,101,0
-lua64_L_str_254:
+lua64_L_str_250:
         db 37,115,32,101,120,112,101,99,116,101,100,44,32,103,111,116,32,37,115,0
-lua64_L_str_255:
+lua64_L_str_251:
         db 99,97,110,110,111,116,32,37,115,32,37,115,58,32,37,115,0
-lua64_L_str_256:
+lua64_L_str_252:
         db 239,187,191,0
-lua64_L_str_257:
+lua64_L_str_253:
         db 80,65,78,73,67,58,32,117,110,112,114,111,116,101,99,116,101,100,32,101,114,114,111,114,32,105,110,32,99,97,108,108,32,116,111,32,76,117,97,32,65,80,73,32,40,37,115,41,10,0
-lua64_L_str_258:
+lua64_L_str_254:
         db 97,115,115,101,114,116,0
-lua64_L_str_259:
+lua64_L_str_255:
         db 99,111,108,108,101,99,116,103,97,114,98,97,103,101,0
-lua64_L_str_260:
+lua64_L_str_256:
         db 100,111,102,105,108,101,0
-lua64_L_str_261:
+lua64_L_str_257:
         db 101,114,114,111,114,0
-lua64_L_str_262:
+lua64_L_str_258:
         db 103,101,116,109,101,116,97,116,97,98,108,101,0
-lua64_L_str_263:
+lua64_L_str_259:
         db 105,112,97,105,114,115,0
-lua64_L_str_264:
+lua64_L_str_260:
         db 108,111,97,100,102,105,108,101,0
-lua64_L_str_265:
+lua64_L_str_261:
         db 108,111,97,100,0
-lua64_L_str_266:
+lua64_L_str_262:
         db 108,111,97,100,115,116,114,105,110,103,0
-lua64_L_str_267:
+lua64_L_str_263:
         db 110,101,120,116,0
-lua64_L_str_268:
+lua64_L_str_264:
         db 112,97,105,114,115,0
-lua64_L_str_269:
+lua64_L_str_265:
         db 112,99,97,108,108,0
-lua64_L_str_270:
+lua64_L_str_266:
         db 112,114,105,110,116,0
-lua64_L_str_271:
+lua64_L_str_267:
         db 114,97,119,101,113,117,97,108,0
-lua64_L_str_272:
+lua64_L_str_268:
         db 114,97,119,108,101,110,0
-lua64_L_str_273:
+lua64_L_str_269:
         db 114,97,119,103,101,116,0
-lua64_L_str_274:
+lua64_L_str_270:
         db 114,97,119,115,101,116,0
-lua64_L_str_275:
+lua64_L_str_271:
         db 115,101,108,101,99,116,0
-lua64_L_str_276:
+lua64_L_str_272:
         db 115,101,116,109,101,116,97,116,97,98,108,101,0
-lua64_L_str_277:
+lua64_L_str_273:
         db 116,111,110,117,109,98,101,114,0
-lua64_L_str_278:
+lua64_L_str_274:
         db 116,111,115,116,114,105,110,103,0
-lua64_L_str_279:
+lua64_L_str_275:
         db 116,121,112,101,0
-lua64_L_str_280:
+lua64_L_str_276:
         db 120,112,99,97,108,108,0
-lua64_L_str_281:
+lua64_L_str_277:
         db 115,121,115,101,120,105,116,0
-lua64_L_str_282:
+lua64_L_str_278:
         db 112,97,105,110,116,115,116,97,114,116,0
-lua64_L_str_283:
+lua64_L_str_279:
         db 112,97,105,110,116,101,110,100,0
-lua64_L_str_284:
+lua64_L_str_280:
         db 119,105,110,100,111,119,0
-lua64_L_str_285:
+lua64_L_str_281:
         db 99,104,101,99,107,101,118,101,110,116,0
-lua64_L_str_286:
+lua64_L_str_282:
         db 119,97,105,116,101,118,101,110,116,0
-lua64_L_str_287:
+lua64_L_str_283:
         db 103,101,116,107,101,121,0
-lua64_L_str_288:
+lua64_L_str_284:
         db 103,101,116,98,117,116,116,111,110,0
-lua64_L_str_289:
+lua64_L_str_285:
         db 109,97,107,101,98,117,116,116,111,110,0
-lua64_L_str_290:
+lua64_L_str_286:
         db 116,101,120,116,111,117,116,0
-lua64_L_str_291:
+lua64_L_str_287:
         db 115,121,115,100,97,116,101,0
-lua64_L_str_292:
+lua64_L_str_288:
         db 115,121,115,116,105,109,101,0
-lua64_L_str_293:
+lua64_L_str_289:
         db 100,114,97,119,108,105,110,101,0
-lua64_L_str_294:
+lua64_L_str_290:
         db 100,114,97,119,112,105,120,101,108,0
-lua64_L_str_295:
+lua64_L_str_291:
         db 99,111,112,101,110,0
-lua64_L_str_296:
+lua64_L_str_292:
         db 99,99,108,111,115,101,0
-lua64_L_str_297:
+lua64_L_str_293:
         db 99,112,114,105,110,116,102,0
-lua64_L_str_298:
+lua64_L_str_294:
         db 99,103,101,116,115,0
-lua64_L_str_299:
+lua64_L_str_295:
         db 97,115,115,101,114,116,105,111,110,32,102,97,105,108,101,100,33,0
         align 16
 luaB_collectgarbage.opts:
+        dq lua64_L_str_296
+        dq lua64_L_str_297
+        dq lua64_L_str_298
+        dq lua64_L_str_299
         dq lua64_L_str_300
         dq lua64_L_str_301
         dq lua64_L_str_302
@@ -43725,32 +43792,28 @@ luaB_collectgarbage.opts:
         dq lua64_L_str_304
         dq lua64_L_str_305
         dq lua64_L_str_306
-        dq lua64_L_str_307
-        dq lua64_L_str_308
-        dq lua64_L_str_309
-        dq lua64_L_str_310
         dq 0
-lua64_L_str_300:
+lua64_L_str_296:
         db 115,116,111,112,0
-lua64_L_str_301:
+lua64_L_str_297:
         db 114,101,115,116,97,114,116,0
-lua64_L_str_302:
+lua64_L_str_298:
         db 99,111,108,108,101,99,116,0
-lua64_L_str_303:
+lua64_L_str_299:
         db 99,111,117,110,116,0
-lua64_L_str_304:
+lua64_L_str_300:
         db 115,116,101,112,0
-lua64_L_str_305:
+lua64_L_str_301:
         db 115,101,116,112,97,117,115,101,0
-lua64_L_str_306:
+lua64_L_str_302:
         db 115,101,116,115,116,101,112,109,117,108,0
-lua64_L_str_307:
+lua64_L_str_303:
         db 115,101,116,109,97,106,111,114,105,110,99,0
-lua64_L_str_308:
+lua64_L_str_304:
         db 105,115,114,117,110,110,105,110,103,0
-lua64_L_str_309:
+lua64_L_str_305:
         db 103,101,110,101,114,97,116,105,111,110,97,108,0
-lua64_L_str_310:
+lua64_L_str_306:
         db 105,110,99,114,101,109,101,110,116,97,108,0
         align 16
 luaB_collectgarbage.optsnum:
@@ -43765,339 +43828,339 @@ luaB_collectgarbage.optsnum:
         dd 9
         dd 10
         dd 11
-lua64_L_str_311:
+lua64_L_str_307:
         db 95,95,109,101,116,97,116,97,98,108,101,0
-lua64_L_str_312:
+lua64_L_str_308:
         db 95,95,105,112,97,105,114,115,0
-lua64_L_str_313:
+lua64_L_str_309:
         db 98,116,0
-lua64_L_str_314:
+lua64_L_str_310:
         db 61,40,108,111,97,100,41,0
-lua64_L_str_315:
+lua64_L_str_311:
         db 116,111,111,32,109,97,110,121,32,110,101,115,116,101,100,32,102,117,110,99,116,105,111,110,115,0
-lua64_L_str_316:
+lua64_L_str_312:
         db 114,101,97,100,101,114,32,102,117,110,99,116,105,111,110,32,109,117,115,116,32,114,101,116,117,114,110,32,97,32,115,116,114,105,110,103,0
-lua64_L_str_317:
+lua64_L_str_313:
         db 95,95,112,97,105,114,115,0
-lua64_L_str_318:
+lua64_L_str_314:
         db 39,116,111,115,116,114,105,110,103,39,32,109,117,115,116,32,114,101,116,117,114,110,32,97,32,115,116,114,105,110,103,32,116,111,32,39,112,114,105,110,116,39,0
-lua64_L_str_319:
+lua64_L_str_315:
         db 9,0
-lua64_L_str_320:
+lua64_L_str_316:
         db 10,0
-lua64_L_str_321:
+lua64_L_str_317:
         db 116,97,98,108,101,32,111,114,32,115,116,114,105,110,103,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_322:
+lua64_L_str_318:
         db 105,110,100,101,120,32,111,117,116,32,111,102,32,114,97,110,103,101,0
-lua64_L_str_323:
+lua64_L_str_319:
         db 110,105,108,32,111,114,32,116,97,98,108,101,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_324:
+lua64_L_str_320:
         db 99,97,110,110,111,116,32,99,104,97,110,103,101,32,97,32,112,114,111,116,101,99,116,101,100,32,109,101,116,97,116,97,98,108,101,0
-lua64_L_str_325:
+lua64_L_str_321:
         db 98,97,115,101,32,111,117,116,32,111,102,32,114,97,110,103,101,0
-lua64_L_str_326:
+lua64_L_str_322:
         db 32,12,10,13,9,11,0
-lua64_L_str_327:
+lua64_L_str_323:
         db 76,117,97,0
-lua64_L_str_328:
+lua64_L_str_324:
         db 67,97,110,110,111,116,32,111,112,101,110,32,76,117,97,32,103,114,97,112,104,105,99,115,32,119,105,110,100,111,119,0
-lua64_L_str_329:
+lua64_L_str_325:
         db 76,97,117,110,99,104,32,103,114,97,112,104,105,99,32,115,99,114,105,112,116,115,32,102,114,111,109,32,116,104,101,32,100,101,115,107,116,111,112,0
-lua64_L_str_330:
+lua64_L_str_326:
         db 84,111,111,32,109,97,110,121,32,98,117,116,116,111,110,115,0
-lua64_L_str_331:
+lua64_L_str_327:
         db 13,10,0
-lua64_L_str_332:
+lua64_L_str_328:
         db 8,32,8,0
-lua64_L_str_333:
+lua64_L_str_329:
         db 97,114,115,104,105,102,116,0
-lua64_L_str_334:
+lua64_L_str_330:
         db 98,97,110,100,0
-lua64_L_str_335:
+lua64_L_str_331:
         db 98,110,111,116,0
-lua64_L_str_336:
+lua64_L_str_332:
         db 98,111,114,0
-lua64_L_str_337:
+lua64_L_str_333:
         db 98,120,111,114,0
-lua64_L_str_338:
+lua64_L_str_334:
         db 98,116,101,115,116,0
-lua64_L_str_339:
+lua64_L_str_335:
         db 101,120,116,114,97,99,116,0
-lua64_L_str_340:
+lua64_L_str_336:
         db 108,114,111,116,97,116,101,0
-lua64_L_str_341:
+lua64_L_str_337:
         db 108,115,104,105,102,116,0
-lua64_L_str_342:
+lua64_L_str_338:
         db 114,101,112,108,97,99,101,0
-lua64_L_str_343:
+lua64_L_str_339:
         db 114,114,111,116,97,116,101,0
-lua64_L_str_344:
+lua64_L_str_340:
         db 114,115,104,105,102,116,0
-lua64_L_str_345:
+lua64_L_str_341:
         db 102,105,101,108,100,32,99,97,110,110,111,116,32,98,101,32,110,101,103,97,116,105,118,101,0
-lua64_L_str_346:
+lua64_L_str_342:
         db 119,105,100,116,104,32,109,117,115,116,32,98,101,32,112,111,115,105,116,105,118,101,0
-lua64_L_str_347:
+lua64_L_str_343:
         db 116,114,121,105,110,103,32,116,111,32,97,99,99,101,115,115,32,110,111,110,45,101,120,105,115,116,101,110,116,32,98,105,116,115,0
-lua64_L_str_348:
+lua64_L_str_344:
         db 99,111,110,116,114,111,108,32,115,116,114,117,99,116,117,114,101,32,116,111,111,32,108,111,110,103,0
-lua64_L_str_349:
+lua64_L_str_345:
         db 111,112,99,111,100,101,115,0
-lua64_L_str_350:
+lua64_L_str_346:
         db 99,111,110,115,116,97,110,116,115,0
-lua64_L_str_351:
+lua64_L_str_347:
         db 99,114,101,97,116,101,0
-lua64_L_str_352:
+lua64_L_str_348:
         db 114,101,115,117,109,101,0
-lua64_L_str_353:
+lua64_L_str_349:
         db 114,117,110,110,105,110,103,0
-lua64_L_str_354:
+lua64_L_str_350:
         db 115,116,97,116,117,115,0
-lua64_L_str_355:
+lua64_L_str_351:
         db 119,114,97,112,0
-lua64_L_str_356:
+lua64_L_str_352:
         db 121,105,101,108,100,0
-lua64_L_str_357:
+lua64_L_str_353:
         db 99,111,114,111,117,116,105,110,101,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_358:
+lua64_L_str_354:
         db 116,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,32,116,111,32,114,101,115,117,109,101,0
-lua64_L_str_359:
+lua64_L_str_355:
         db 99,97,110,110,111,116,32,114,101,115,117,109,101,32,100,101,97,100,32,99,111,114,111,117,116,105,110,101,0
-lua64_L_str_360:
+lua64_L_str_356:
         db 116,111,111,32,109,97,110,121,32,114,101,115,117,108,116,115,32,116,111,32,114,101,115,117,109,101,0
-lua64_L_str_361:
+lua64_L_str_357:
         db 115,117,115,112,101,110,100,101,100,0
-lua64_L_str_362:
+lua64_L_str_358:
         db 110,111,114,109,97,108,0
-lua64_L_str_363:
+lua64_L_str_359:
         db 100,101,97,100,0
-lua64_L_str_364:
+lua64_L_str_360:
         db 100,101,98,117,103,0
-lua64_L_str_365:
+lua64_L_str_361:
         db 103,101,116,117,115,101,114,118,97,108,117,101,0
-lua64_L_str_366:
+lua64_L_str_362:
         db 103,101,116,104,111,111,107,0
-lua64_L_str_367:
+lua64_L_str_363:
         db 103,101,116,105,110,102,111,0
-lua64_L_str_368:
+lua64_L_str_364:
         db 103,101,116,108,111,99,97,108,0
-lua64_L_str_369:
+lua64_L_str_365:
         db 103,101,116,114,101,103,105,115,116,114,121,0
-lua64_L_str_370:
+lua64_L_str_366:
         db 103,101,116,117,112,118,97,108,117,101,0
-lua64_L_str_371:
+lua64_L_str_367:
         db 117,112,118,97,108,117,101,106,111,105,110,0
-lua64_L_str_372:
+lua64_L_str_368:
         db 117,112,118,97,108,117,101,105,100,0
-lua64_L_str_373:
+lua64_L_str_369:
         db 115,101,116,117,115,101,114,118,97,108,117,101,0
-lua64_L_str_374:
+lua64_L_str_370:
         db 115,101,116,104,111,111,107,0
-lua64_L_str_375:
+lua64_L_str_371:
         db 115,101,116,108,111,99,97,108,0
-lua64_L_str_376:
+lua64_L_str_372:
         db 115,101,116,117,112,118,97,108,117,101,0
-lua64_L_str_377:
+lua64_L_str_373:
         db 116,114,97,99,101,98,97,99,107,0
-lua64_L_str_378:
+lua64_L_str_374:
         db 108,117,97,95,100,101,98,117,103,62,32,0
-lua64_L_str_379:
+lua64_L_str_375:
         db 99,111,110,116,10,0
-lua64_L_str_380:
+lua64_L_str_376:
         db 61,40,100,101,98,117,103,32,99,111,109,109,97,110,100,41,0
-lua64_L_str_381:
+lua64_L_str_377:
         db 101,120,116,101,114,110,97,108,32,104,111,111,107,0
-lua64_L_str_382:
+lua64_L_str_378:
         db 95,72,75,69,89,0
         align 4
-hookf.hooknames.rel:
-        dd lua64_L_str_383-hookf.hooknames.rel
-        dd lua64_L_str_384-hookf.hooknames.rel
-        dd lua64_L_str_385-hookf.hooknames.rel
-        dd lua64_L_str_303-hookf.hooknames.rel
-        dd lua64_L_str_386-hookf.hooknames.rel
-lua64_L_str_383:
+reltable.hookf:
+        dd lua64_L_str_379-reltable.hookf
+        dd lua64_L_str_380-reltable.hookf
+        dd lua64_L_str_381-reltable.hookf
+        dd lua64_L_str_299-reltable.hookf
+        dd lua64_L_str_382-reltable.hookf
+lua64_L_str_379:
         db 99,97,108,108,0
-lua64_L_str_384:
+lua64_L_str_380:
         db 114,101,116,117,114,110,0
-lua64_L_str_385:
+lua64_L_str_381:
         db 108,105,110,101,0
-lua64_L_str_386:
+lua64_L_str_382:
         db 116,97,105,108,32,99,97,108,108,0
-lua64_L_str_387:
+lua64_L_str_383:
         db 102,108,110,83,116,117,0
-lua64_L_str_388:
+lua64_L_str_384:
         db 62,37,115,0
-lua64_L_str_389:
+lua64_L_str_385:
         db 102,117,110,99,116,105,111,110,32,111,114,32,108,101,118,101,108,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_390:
+lua64_L_str_386:
         db 105,110,118,97,108,105,100,32,111,112,116,105,111,110,0
-lua64_L_str_391:
+lua64_L_str_387:
         db 115,111,117,114,99,101,0
-lua64_L_str_392:
+lua64_L_str_388:
         db 115,104,111,114,116,95,115,114,99,0
-lua64_L_str_393:
+lua64_L_str_389:
         db 108,105,110,101,100,101,102,105,110,101,100,0
-lua64_L_str_394:
+lua64_L_str_390:
         db 108,97,115,116,108,105,110,101,100,101,102,105,110,101,100,0
-lua64_L_str_395:
+lua64_L_str_391:
         db 119,104,97,116,0
-lua64_L_str_396:
+lua64_L_str_392:
         db 99,117,114,114,101,110,116,108,105,110,101,0
-lua64_L_str_397:
+lua64_L_str_393:
         db 110,117,112,115,0
-lua64_L_str_398:
+lua64_L_str_394:
         db 110,112,97,114,97,109,115,0
-lua64_L_str_399:
+lua64_L_str_395:
         db 105,115,118,97,114,97,114,103,0
-lua64_L_str_400:
+lua64_L_str_396:
         db 110,97,109,101,0
-lua64_L_str_401:
+lua64_L_str_397:
         db 110,97,109,101,119,104,97,116,0
-lua64_L_str_402:
+lua64_L_str_398:
         db 105,115,116,97,105,108,99,97,108,108,0
-lua64_L_str_403:
+lua64_L_str_399:
         db 97,99,116,105,118,101,108,105,110,101,115,0
-lua64_L_str_404:
+lua64_L_str_400:
         db 102,117,110,99,0
-lua64_L_str_405:
+lua64_L_str_401:
         db 108,101,118,101,108,32,111,117,116,32,111,102,32,114,97,110,103,101,0
-lua64_L_str_406:
+lua64_L_str_402:
         db 76,117,97,32,102,117,110,99,116,105,111,110,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_407:
+lua64_L_str_403:
         db 62,117,0
-lua64_L_str_408:
+lua64_L_str_404:
         db 105,110,118,97,108,105,100,32,117,112,118,97,108,117,101,32,105,110,100,101,120,0
-lua64_L_str_409:
+lua64_L_str_405:
         db 102,117,108,108,32,117,115,101,114,100,97,116,97,32,101,120,112,101,99,116,101,100,44,32,103,111,116,32,108,105,103,104,116,32,117,115,101,114,100,97,116,97,0
-lua64_L_str_410:
+lua64_L_str_406:
         db 40,42,116,101,109,112,111,114,97,114,121,41,0
-lua64_L_str_411:
+lua64_L_str_407:
         db 40,42,118,97,114,97,114,103,41,0
-lua64_L_str_412:
+lua64_L_str_408:
         db 61,91,67,93,0
-lua64_L_str_413:
+lua64_L_str_409:
         db 67,0
-lua64_L_str_414:
+lua64_L_str_410:
         db 61,63,0
-lua64_L_str_415:
+lua64_L_str_411:
         db 109,97,105,110,0
-lua64_L_str_416:
+lua64_L_str_412:
         db 102,111,114,32,105,116,101,114,97,116,111,114,0
-lua64_L_str_417:
+lua64_L_str_413:
         db 109,101,116,97,109,101,116,104,111,100,0
-lua64_L_str_418:
+lua64_L_str_414:
         db 117,112,118,97,108,117,101,0
-lua64_L_str_419:
+lua64_L_str_415:
         db 108,111,99,97,108,0
-lua64_L_str_420:
+lua64_L_str_416:
         db 103,108,111,98,97,108,0
-lua64_L_str_421:
+lua64_L_str_417:
         db 102,105,101,108,100,0
-lua64_L_str_422:
+lua64_L_str_418:
         db 99,111,110,115,116,97,110,116,0
-lua64_L_str_423:
+lua64_L_str_419:
         db 37,115,58,37,100,58,32,37,115,0
-lua64_L_str_424:
+lua64_L_str_420:
         db 99,97,110,110,111,116,32,114,101,115,117,109,101,32,110,111,110,45,115,117,115,112,101,110,100,101,100,32,99,111,114,111,117,116,105,110,101,0
-lua64_L_str_425:
+lua64_L_str_421:
         db 101,114,114,111,114,32,105,110,32,101,114,114,111,114,32,104,97,110,100,108,105,110,103,0
-lua64_L_str_426:
+lua64_L_str_422:
         db 98,105,110,97,114,121,0
-lua64_L_str_427:
+lua64_L_str_423:
         db 116,101,120,116,0
-lua64_L_str_428:
+lua64_L_str_424:
         db 97,116,116,101,109,112,116,32,116,111,32,108,111,97,100,32,97,32,37,115,32,99,104,117,110,107,32,40,109,111,100,101,32,105,115,32,39,37,115,39,41,0
-lua64_L_str_429:
+lua64_L_str_425:
         db 101,114,114,111,114,32,105,110,32,95,95,103,99,32,109,101,116,97,109,101,116,104,111,100,32,40,37,115,41,0
-lua64_L_str_430:
+lua64_L_str_426:
         db 112,97,99,107,97,103,101,0
-lua64_L_str_431:
+lua64_L_str_427:
         db 99,111,114,111,117,116,105,110,101,0
-lua64_L_str_432:
+lua64_L_str_428:
         db 105,111,0
-lua64_L_str_433:
+lua64_L_str_429:
         db 111,115,0
-lua64_L_str_434:
+lua64_L_str_430:
         db 98,105,116,51,50,0
-lua64_L_str_435:
+lua64_L_str_431:
         db 109,97,116,104,0
-lua64_L_str_436:
+lua64_L_str_432:
         db 99,108,111,115,101,0
-lua64_L_str_437:
+lua64_L_str_433:
         db 102,108,117,115,104,0
-lua64_L_str_438:
+lua64_L_str_434:
         db 105,110,112,117,116,0
-lua64_L_str_439:
+lua64_L_str_435:
         db 108,105,110,101,115,0
-lua64_L_str_440:
+lua64_L_str_436:
         db 111,117,116,112,117,116,0
-lua64_L_str_441:
+lua64_L_str_437:
         db 112,111,112,101,110,0
-lua64_L_str_442:
+lua64_L_str_438:
         db 116,109,112,102,105,108,101,0
-lua64_L_str_443:
+lua64_L_str_439:
         db 119,114,105,116,101,0
-lua64_L_str_444:
+lua64_L_str_440:
         db 70,73,76,69,42,0
-lua64_L_str_445:
+lua64_L_str_441:
         db 97,116,116,101,109,112,116,32,116,111,32,117,115,101,32,97,32,99,108,111,115,101,100,32,102,105,108,101,0
-lua64_L_str_446:
+lua64_L_str_442:
         db 115,116,97,110,100,97,114,100,32,37,115,32,102,105,108,101,32,105,115,32,99,108,111,115,101,100,0
-lua64_L_str_447:
+lua64_L_str_443:
         db 95,73,79,95,0
-lua64_L_str_448:
+lua64_L_str_444:
         db 99,97,110,110,111,116,32,111,112,101,110,32,102,105,108,101,32,39,37,115,39,32,40,37,115,41,0
-lua64_L_str_449:
+lua64_L_str_445:
         db 116,111,111,32,109,97,110,121,32,111,112,116,105,111,110,115,0
-lua64_L_str_450:
+lua64_L_str_446:
         db 102,105,108,101,32,105,115,32,97,108,114,101,97,100,121,32,99,108,111,115,101,100,0
-lua64_L_str_451:
+lua64_L_str_447:
         db 116,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,0
-lua64_L_str_452:
+lua64_L_str_448:
         db 105,110,118,97,108,105,100,32,102,111,114,109,97,116,0
-lua64_L_str_454:
+lua64_L_str_450:
         db 48,49,50,51,52,53,54,55,56,57,45,43,46,101,69,0
-lua64_L_str_455:
+lua64_L_str_451:
         db 114,119,97,0
-lua64_L_str_456:
+lua64_L_str_452:
         db 105,110,118,97,108,105,100,32,109,111,100,101,32,39,37,115,39,32,40,115,104,111,117,108,100,32,109,97,116,99,104,32,39,91,114,119,97,93,37,37,43,63,98,63,39,41,0
-lua64_L_str_457:
+lua64_L_str_453:
         db 119,0
-lua64_L_str_458:
+lua64_L_str_454:
         db 39,112,111,112,101,110,39,32,110,111,116,32,115,117,112,112,111,114,116,101,100,0
-lua64_L_str_459:
+lua64_L_str_455:
         db 119,43,98,120,0
-lua64_L_str_460:
+lua64_L_str_456:
         db 47,76,37,48,55,88,46,84,77,80,0
-lua64_L_str_461:
+lua64_L_str_457:
         db 99,108,111,115,101,100,32,102,105,108,101,0
-lua64_L_str_462:
+lua64_L_str_458:
         db 102,105,108,101,0
         align 16
 flib:
-        dq lua64_L_str_436
+        dq lua64_L_str_432
         dq io_close
-        dq lua64_L_str_437
+        dq lua64_L_str_433
         dq f_flush
-        dq lua64_L_str_439
+        dq lua64_L_str_435
         dq f_lines
         dq lua64_L_str_45
         dq f_read
-        dq lua64_L_str_463
+        dq lua64_L_str_459
         dq f_seek
-        dq lua64_L_str_464
+        dq lua64_L_str_460
         dq f_setvbuf
-        dq lua64_L_str_443
+        dq lua64_L_str_439
         dq f_write
         dq lua64_L_str_87
         dq f_gc
         dq lua64_L_str_47
         dq f_tostring
         db 16 dup 0
-lua64_L_str_463:
+lua64_L_str_459:
         db 115,101,101,107,0
-lua64_L_str_464:
+lua64_L_str_460:
         db 115,101,116,118,98,117,102,0
         align 4
 f_seek.mode:
@@ -44106,302 +44169,302 @@ f_seek.mode:
         dd 2
         align 16
 f_seek.modenames:
-        dq lua64_L_str_465
-        dq lua64_L_str_466
-        dq lua64_L_str_467
+        dq lua64_L_str_461
+        dq lua64_L_str_462
+        dq lua64_L_str_463
         dq 0
-lua64_L_str_465:
+lua64_L_str_461:
         db 115,101,116,0
-lua64_L_str_466:
+lua64_L_str_462:
         db 99,117,114,0
-lua64_L_str_467:
+lua64_L_str_463:
         db 101,110,100,0
-lua64_L_str_468:
+lua64_L_str_464:
         db 110,111,116,32,97,110,32,105,110,116,101,103,101,114,32,105,110,32,112,114,111,112,101,114,32,114,97,110,103,101,0
         align 16
 f_setvbuf.modenames:
-        dq lua64_L_str_469
-        dq lua64_L_str_470
-        dq lua64_L_str_385
+        dq lua64_L_str_465
+        dq lua64_L_str_466
+        dq lua64_L_str_381
         dq 0
-lua64_L_str_469:
+lua64_L_str_465:
         db 110,111,0
-lua64_L_str_470:
+lua64_L_str_466:
         db 102,117,108,108,0
-lua64_L_str_471:
+lua64_L_str_467:
         db 102,105,108,101,32,40,99,108,111,115,101,100,41,0
-lua64_L_str_472:
+lua64_L_str_468:
         db 102,105,108,101,32,40,37,112,41,0
-lua64_L_str_473:
+lua64_L_str_469:
         db 99,97,110,110,111,116,32,99,108,111,115,101,32,115,116,97,110,100,97,114,100,32,102,105,108,101,0
-lua64_L_str_474:
+lua64_L_str_470:
         db 97,110,100,0
-lua64_L_str_475:
+lua64_L_str_471:
         db 98,114,101,97,107,0
-lua64_L_str_476:
+lua64_L_str_472:
         db 100,111,0
-lua64_L_str_477:
+lua64_L_str_473:
         db 101,108,115,101,0
-lua64_L_str_478:
+lua64_L_str_474:
         db 101,108,115,101,105,102,0
-lua64_L_str_479:
+lua64_L_str_475:
         db 102,111,114,0
-lua64_L_str_480:
+lua64_L_str_476:
         db 103,111,116,111,0
-lua64_L_str_481:
+lua64_L_str_477:
         db 105,102,0
-lua64_L_str_482:
+lua64_L_str_478:
         db 105,110,0
-lua64_L_str_483:
+lua64_L_str_479:
         db 110,111,116,0
-lua64_L_str_484:
+lua64_L_str_480:
         db 111,114,0
-lua64_L_str_485:
+lua64_L_str_481:
         db 114,101,112,101,97,116,0
-lua64_L_str_486:
+lua64_L_str_482:
         db 116,104,101,110,0
-lua64_L_str_487:
+lua64_L_str_483:
         db 117,110,116,105,108,0
-lua64_L_str_488:
+lua64_L_str_484:
         db 119,104,105,108,101,0
-lua64_L_str_489:
+lua64_L_str_485:
         db 46,46,0
-lua64_L_str_490:
+lua64_L_str_486:
         db 61,61,0
-lua64_L_str_491:
+lua64_L_str_487:
         db 62,61,0
-lua64_L_str_492:
+lua64_L_str_488:
         db 60,61,0
-lua64_L_str_493:
+lua64_L_str_489:
         db 126,61,0
-lua64_L_str_494:
+lua64_L_str_490:
         db 58,58,0
-lua64_L_str_495:
+lua64_L_str_491:
         db 60,101,111,102,62,0
-lua64_L_str_496:
+lua64_L_str_492:
         db 60,110,117,109,98,101,114,62,0
-lua64_L_str_497:
+lua64_L_str_493:
         db 60,110,97,109,101,62,0
-lua64_L_str_498:
+lua64_L_str_494:
         db 60,115,116,114,105,110,103,62,0
-lua64_L_str_499:
+lua64_L_str_495:
         db 37,115,32,110,101,97,114,32,37,115,0
-lua64_L_str_500:
+lua64_L_str_496:
         db 108,101,120,105,99,97,108,32,101,108,101,109,101,110,116,32,116,111,111,32,108,111,110,103,0
-lua64_L_str_501:
+lua64_L_str_497:
         db 105,110,118,97,108,105,100,32,108,111,110,103,32,115,116,114,105,110,103,32,100,101,108,105,109,105,116,101,114,0
-lua64_L_str_502:
+lua64_L_str_498:
         db 99,104,117,110,107,32,104,97,115,32,116,111,111,32,109,97,110,121,32,108,105,110,101,115,0
-lua64_L_str_503:
+lua64_L_str_499:
         db 117,110,102,105,110,105,115,104,101,100,32,108,111,110,103,32,115,116,114,105,110,103,0
-lua64_L_str_504:
+lua64_L_str_500:
         db 117,110,102,105,110,105,115,104,101,100,32,108,111,110,103,32,99,111,109,109,101,110,116,0
-lua64_L_str_505:
+lua64_L_str_501:
         db 117,110,102,105,110,105,115,104,101,100,32,115,116,114,105,110,103,0
-lua64_L_str_506:
+lua64_L_str_502:
         db 105,110,118,97,108,105,100,32,101,115,99,97,112,101,32,115,101,113,117,101,110,99,101,0
-lua64_L_str_507:
+lua64_L_str_503:
         db 104,101,120,97,100,101,99,105,109,97,108,32,100,105,103,105,116,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_508:
+lua64_L_str_504:
         db 100,101,99,105,109,97,108,32,101,115,99,97,112,101,32,116,111,111,32,108,97,114,103,101,0
-lua64_L_str_509:
+lua64_L_str_505:
         db 69,101,80,112,0
-lua64_L_str_510:
+lua64_L_str_506:
         db 43,45,0
-lua64_L_str_511:
+lua64_L_str_507:
         db 109,97,108,102,111,114,109,101,100,32,110,117,109,98,101,114,0
-lua64_L_str_512:
+lua64_L_str_508:
         db 97,98,115,0
-lua64_L_str_513:
+lua64_L_str_509:
         db 97,99,111,115,0
-lua64_L_str_514:
+lua64_L_str_510:
         db 97,115,105,110,0
-lua64_L_str_515:
+lua64_L_str_511:
         db 97,116,97,110,50,0
-lua64_L_str_516:
+lua64_L_str_512:
         db 97,116,97,110,0
-lua64_L_str_517:
+lua64_L_str_513:
         db 99,101,105,108,0
-lua64_L_str_518:
+lua64_L_str_514:
         db 99,111,115,104,0
-lua64_L_str_519:
+lua64_L_str_515:
         db 99,111,115,0
-lua64_L_str_520:
+lua64_L_str_516:
         db 100,101,103,0
-lua64_L_str_521:
+lua64_L_str_517:
         db 101,120,112,0
-lua64_L_str_522:
+lua64_L_str_518:
         db 102,108,111,111,114,0
-lua64_L_str_523:
+lua64_L_str_519:
         db 102,109,111,100,0
-lua64_L_str_524:
+lua64_L_str_520:
         db 102,114,101,120,112,0
-lua64_L_str_525:
+lua64_L_str_521:
         db 108,100,101,120,112,0
-lua64_L_str_526:
+lua64_L_str_522:
         db 108,111,103,49,48,0
-lua64_L_str_527:
+lua64_L_str_523:
         db 108,111,103,0
-lua64_L_str_528:
+lua64_L_str_524:
         db 109,97,120,0
-lua64_L_str_529:
+lua64_L_str_525:
         db 109,105,110,0
-lua64_L_str_530:
+lua64_L_str_526:
         db 109,111,100,102,0
-lua64_L_str_531:
+lua64_L_str_527:
         db 112,111,119,0
-lua64_L_str_532:
+lua64_L_str_528:
         db 114,97,100,0
-lua64_L_str_533:
+lua64_L_str_529:
         db 114,97,110,100,111,109,0
-lua64_L_str_534:
+lua64_L_str_530:
         db 114,97,110,100,111,109,115,101,101,100,0
-lua64_L_str_535:
+lua64_L_str_531:
         db 115,105,110,104,0
-lua64_L_str_536:
+lua64_L_str_532:
         db 115,105,110,0
-lua64_L_str_537:
+lua64_L_str_533:
         db 115,113,114,116,0
-lua64_L_str_538:
+lua64_L_str_534:
         db 116,97,110,104,0
-lua64_L_str_539:
+lua64_L_str_535:
         db 116,97,110,0
-lua64_L_str_540:
+lua64_L_str_536:
         db 105,110,116,101,114,118,97,108,32,105,115,32,101,109,112,116,121,0
-lua64_L_str_541:
+lua64_L_str_537:
         db 119,114,111,110,103,32,110,117,109,98,101,114,32,111,102,32,97,114,103,117,109,101,110,116,115,0
-lua64_L_str_542:
+lua64_L_str_538:
         db 108,111,97,100,108,105,98,0
-lua64_L_str_543:
+lua64_L_str_539:
         db 115,101,97,114,99,104,112,97,116,104,0
-lua64_L_str_544:
+lua64_L_str_540:
         db 115,101,101,97,108,108,0
-lua64_L_str_545:
+lua64_L_str_541:
         db 97,98,115,101,110,116,0
-lua64_L_str_546:
+lua64_L_str_542:
         db 105,110,105,116,0
-lua64_L_str_547:
+lua64_L_str_543:
         db 37,115,37,115,0
-lua64_L_str_548:
+lua64_L_str_544:
         db 76,79,65,68,76,73,66,58,32,0
-lua64_L_str_549:
+lua64_L_str_545:
         db 100,121,110,97,109,105,99,32,108,105,98,114,97,114,105,101,115,32,110,111,116,32,101,110,97,98,108,101,100,59,32,99,104,101,99,107,32,121,111,117,114,32,76,117,97,32,105,110,115,116,97,108,108,97,116,105,111,110,0
-lua64_L_str_550:
+lua64_L_str_546:
         db 47,0
-lua64_L_str_551:
+lua64_L_str_547:
         db 10,9,110,111,32,102,105,108,101,32,39,37,115,39,0
-lua64_L_str_553:
+lua64_L_str_549:
         db 10,9,110,111,32,102,105,101,108,100,32,112,97,99,107,97,103,101,46,112,114,101,108,111,97,100,91,39,37,115,39,93,0
-lua64_L_str_554:
+lua64_L_str_550:
         db 39,112,97,99,107,97,103,101,46,37,115,39,32,109,117,115,116,32,98,101,32,97,32,115,116,114,105,110,103,0
-lua64_L_str_555:
+lua64_L_str_551:
         db 101,114,114,111,114,32,108,111,97,100,105,110,103,32,109,111,100,117,108,101,32,39,37,115,39,32,102,114,111,109,32,102,105,108,101,32,39,37,115,39,58,10,9,37,115,0
-lua64_L_str_556:
+lua64_L_str_552:
         db 95,0
-lua64_L_str_557:
+lua64_L_str_553:
         db 45,0
-lua64_L_str_558:
+lua64_L_str_554:
         db 108,117,97,111,112,101,110,95,37,115,0
-lua64_L_str_559:
+lua64_L_str_555:
         db 10,9,110,111,32,109,111,100,117,108,101,32,39,37,115,39,32,105,110,32,102,105,108,101,32,39,37,115,39,0
-lua64_L_str_563:
+lua64_L_str_559:
         db 76,85,65,95,78,79,69,78,86,0
-lua64_L_str_564:
+lua64_L_str_560:
         db 109,111,100,117,108,101,0
-lua64_L_str_565:
+lua64_L_str_561:
         db 114,101,113,117,105,114,101,0
-lua64_L_str_566:
+lua64_L_str_562:
         db 95,78,65,77,69,0
-lua64_L_str_567:
+lua64_L_str_563:
         db 95,77,0
-lua64_L_str_568:
+lua64_L_str_564:
         db 95,80,65,67,75,65,71,69,0
-lua64_L_str_569:
+lua64_L_str_565:
         db 39,109,111,100,117,108,101,39,32,110,111,116,32,99,97,108,108,101,100,32,102,114,111,109,32,97,32,76,117,97,32,102,117,110,99,116,105,111,110,0
-lua64_L_str_570:
+lua64_L_str_566:
         db 39,112,97,99,107,97,103,101,46,115,101,97,114,99,104,101,114,115,39,32,109,117,115,116,32,98,101,32,97,32,116,97,98,108,101,0
-lua64_L_str_571:
+lua64_L_str_567:
         db 109,111,100,117,108,101,32,39,37,115,39,32,110,111,116,32,102,111,117,110,100,58,37,115,0
-lua64_L_str_572:
+lua64_L_str_568:
         db 99,108,111,99,107,0
-lua64_L_str_573:
+lua64_L_str_569:
         db 100,97,116,101,0
-lua64_L_str_574:
+lua64_L_str_570:
         db 100,105,102,102,116,105,109,101,0
-lua64_L_str_575:
+lua64_L_str_571:
         db 101,120,101,99,117,116,101,0
-lua64_L_str_576:
+lua64_L_str_572:
         db 103,101,116,101,110,118,0
-lua64_L_str_577:
+lua64_L_str_573:
         db 114,101,109,111,118,101,0
-lua64_L_str_578:
+lua64_L_str_574:
         db 114,101,110,97,109,101,0
-lua64_L_str_579:
+lua64_L_str_575:
         db 115,101,116,108,111,99,97,108,101,0
-lua64_L_str_580:
+lua64_L_str_576:
         db 116,105,109,101,0
-lua64_L_str_581:
+lua64_L_str_577:
         db 116,109,112,110,97,109,101,0
-lua64_L_str_582:
+lua64_L_str_578:
         db 37,99,0
-lua64_L_str_583:
+lua64_L_str_579:
         db 42,116,0
-lua64_L_str_584:
+lua64_L_str_580:
         db 115,101,99,0
-lua64_L_str_585:
+lua64_L_str_581:
         db 104,111,117,114,0
-lua64_L_str_586:
+lua64_L_str_582:
         db 100,97,121,0
-lua64_L_str_587:
+lua64_L_str_583:
         db 109,111,110,116,104,0
-lua64_L_str_588:
+lua64_L_str_584:
         db 121,101,97,114,0
-lua64_L_str_589:
+lua64_L_str_585:
         db 119,100,97,121,0
-lua64_L_str_590:
+lua64_L_str_586:
         db 121,100,97,121,0
-lua64_L_str_591:
+lua64_L_str_587:
         db 105,115,100,115,116,0
         align 4
-checkoption.options.rel:
-        dd lua64_L_str_592-checkoption.options.rel
-        dd lua64_L_str-checkoption.options.rel
-lua64_L_str_592:
+reltable.os_date:
+        dd lua64_L_str_588-reltable.os_date
+        dd lua64_L_str-reltable.os_date
+lua64_L_str_588:
         db 97,65,98,66,99,100,72,73,106,109,77,112,83,85,119,87,120,88,121,89,122,37,0
-lua64_L_str_593:
+lua64_L_str_589:
         db 105,110,118,97,108,105,100,32,99,111,110,118,101,114,115,105,111,110,32,115,112,101,99,105,102,105,101,114,32,39,37,37,37,115,39,0
         align 16
 os_setlocale.catnames:
+        dq lua64_L_str_590
+        dq lua64_L_str_591
+        dq lua64_L_str_592
+        dq lua64_L_str_593
         dq lua64_L_str_594
-        dq lua64_L_str_595
-        dq lua64_L_str_596
-        dq lua64_L_str_597
-        dq lua64_L_str_598
-        dq lua64_L_str_580
+        dq lua64_L_str_576
         dq 0
-lua64_L_str_594:
+lua64_L_str_590:
         db 97,108,108,0
-lua64_L_str_595:
+lua64_L_str_591:
         db 99,111,108,108,97,116,101,0
-lua64_L_str_596:
+lua64_L_str_592:
         db 99,116,121,112,101,0
-lua64_L_str_597:
+lua64_L_str_593:
         db 109,111,110,101,116,97,114,121,0
-lua64_L_str_598:
+lua64_L_str_594:
         db 110,117,109,101,114,105,99,0
-lua64_L_str_599:
+lua64_L_str_595:
         db 102,105,101,108,100,32,39,37,115,39,32,109,105,115,115,105,110,103,32,105,110,32,100,97,116,101,32,116,97,98,108,101,0
-lua64_L_str_600:
+lua64_L_str_596:
         db 117,110,97,98,108,101,32,116,111,32,103,101,110,101,114,97,116,101,32,97,32,117,110,105,113,117,101,32,102,105,108,101,110,97,109,101,0
-lua64_L_str_601:
+lua64_L_str_597:
         db 117,112,118,97,108,117,101,115,0
-lua64_L_str_602:
+lua64_L_str_598:
         db 109,97,105,110,32,102,117,110,99,116,105,111,110,0
-lua64_L_str_603:
+lua64_L_str_599:
         db 102,117,110,99,116,105,111,110,32,97,116,32,108,105,110,101,32,37,100,0
-lua64_L_str_604:
+lua64_L_str_600:
         db 116,111,111,32,109,97,110,121,32,37,115,32,40,108,105,109,105,116,32,105,115,32,37,100,41,32,105,110,32,37,115,0
-lua64_L_str_605:
+lua64_L_str_601:
         db 67,32,108,101,118,101,108,115,0
         align 16
 priority:
@@ -44435,300 +44498,297 @@ priority:
         db 2
         db 1
         db 1
-lua64_L_str_606:
+lua64_L_str_602:
         db 99,97,110,110,111,116,32,117,115,101,32,39,46,46,46,39,32,111,117,116,115,105,100,101,32,97,32,118,97,114,97,114,103,32,102,117,110,99,116,105,111,110,0
-lua64_L_str_607:
+lua64_L_str_603:
         db 105,116,101,109,115,32,105,110,32,97,32,99,111,110,115,116,114,117,99,116,111,114,0
-lua64_L_str_608:
+lua64_L_str_604:
         db 115,101,108,102,0
-lua64_L_str_609:
+lua64_L_str_605:
         db 108,111,99,97,108,32,118,97,114,105,97,98,108,101,115,0
-lua64_L_str_610:
+lua64_L_str_606:
         db 60,110,97,109,101,62,32,111,114,32,39,46,46,46,39,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_611:
+lua64_L_str_607:
         db 102,117,110,99,116,105,111,110,115,0
-lua64_L_str_612:
+lua64_L_str_608:
         db 117,110,101,120,112,101,99,116,101,100,32,115,121,109,98,111,108,0
-lua64_L_str_613:
+lua64_L_str_609:
         db 102,117,110,99,116,105,111,110,32,97,114,103,117,109,101,110,116,115,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_614:
+lua64_L_str_610:
         db 108,97,98,101,108,115,47,103,111,116,111,115,0
-lua64_L_str_615:
+lua64_L_str_611:
         db 60,103,111,116,111,32,37,115,62,32,97,116,32,108,105,110,101,32,37,100,32,106,117,109,112,115,32,105,110,116,111,32,116,104,101,32,115,99,111,112,101,32,111,102,32,108,111,99,97,108,32,39,37,115,39,0
-lua64_L_str_616:
+lua64_L_str_612:
         db 60,37,115,62,32,97,116,32,108,105,110,101,32,37,100,32,110,111,116,32,105,110,115,105,100,101,32,97,32,108,111,111,112,0
-lua64_L_str_617:
+lua64_L_str_613:
         db 110,111,32,118,105,115,105,98,108,101,32,108,97,98,101,108,32,39,37,115,39,32,102,111,114,32,60,103,111,116,111,62,32,97,116,32,108,105,110,101,32,37,100,0
-lua64_L_str_618:
+lua64_L_str_614:
         db 37,115,32,101,120,112,101,99,116,101,100,32,40,116,111,32,99,108,111,115,101,32,37,115,32,97,116,32,108,105,110,101,32,37,100,41,0
-lua64_L_str_619:
+lua64_L_str_615:
         db 37,115,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_620:
+lua64_L_str_616:
         db 39,61,39,32,111,114,32,39,105,110,39,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_621:
+lua64_L_str_617:
         db 40,102,111,114,32,105,110,100,101,120,41,0
-lua64_L_str_622:
+lua64_L_str_618:
         db 40,102,111,114,32,108,105,109,105,116,41,0
-lua64_L_str_623:
+lua64_L_str_619:
         db 40,102,111,114,32,115,116,101,112,41,0
-lua64_L_str_624:
+lua64_L_str_620:
         db 40,102,111,114,32,103,101,110,101,114,97,116,111,114,41,0
-lua64_L_str_625:
+lua64_L_str_621:
         db 40,102,111,114,32,115,116,97,116,101,41,0
-lua64_L_str_626:
+lua64_L_str_622:
         db 40,102,111,114,32,99,111,110,116,114,111,108,41,0
-lua64_L_str_627:
+lua64_L_str_623:
         db 108,97,98,101,108,32,39,37,115,39,32,97,108,114,101,97,100,121,32,100,101,102,105,110,101,100,32,111,110,32,108,105,110,101,32,37,100,0
-lua64_L_str_628:
+lua64_L_str_624:
         db 115,121,110,116,97,120,32,101,114,114,111,114,0
-lua64_L_str_629:
+lua64_L_str_625:
         db 110,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,0
-lua64_L_str_630:
+lua64_L_str_626:
         db 98,121,116,101,0
-lua64_L_str_631:
+lua64_L_str_627:
         db 99,104,97,114,0
-lua64_L_str_632:
+lua64_L_str_628:
         db 100,117,109,112,0
-lua64_L_str_633:
+lua64_L_str_629:
         db 102,105,110,100,0
-lua64_L_str_634:
+lua64_L_str_630:
         db 102,111,114,109,97,116,0
-lua64_L_str_635:
+lua64_L_str_631:
         db 103,109,97,116,99,104,0
-lua64_L_str_636:
+lua64_L_str_632:
         db 103,115,117,98,0
-lua64_L_str_637:
+lua64_L_str_633:
         db 108,101,110,0
-lua64_L_str_638:
+lua64_L_str_634:
         db 108,111,119,101,114,0
-lua64_L_str_639:
+lua64_L_str_635:
         db 109,97,116,99,104,0
-lua64_L_str_640:
+lua64_L_str_636:
         db 114,101,112,0
-lua64_L_str_641:
+lua64_L_str_637:
         db 114,101,118,101,114,115,101,0
-lua64_L_str_642:
+lua64_L_str_638:
         db 115,117,98,0
-lua64_L_str_643:
+lua64_L_str_639:
         db 117,112,112,101,114,0
-lua64_L_str_644:
+lua64_L_str_640:
         db 115,116,114,105,110,103,32,115,108,105,99,101,32,116,111,111,32,108,111,110,103,0
-lua64_L_str_645:
+lua64_L_str_641:
         db 118,97,108,117,101,32,111,117,116,32,111,102,32,114,97,110,103,101,0
-lua64_L_str_646:
+lua64_L_str_642:
         db 117,110,97,98,108,101,32,116,111,32,100,117,109,112,32,103,105,118,101,110,32,102,117,110,99,116,105,111,110,0
-lua64_L_str_647:
+lua64_L_str_643:
         db 94,36,42,43,63,46,40,91,37,45,0
-lua64_L_str_648:
+lua64_L_str_644:
         db 109,105,115,115,105,110,103,32,39,91,39,32,97,102,116,101,114,32,39,37,37,102,39,32,105,110,32,112,97,116,116,101,114,110,0
-lua64_L_str_649:
+lua64_L_str_645:
         db 116,111,111,32,109,97,110,121,32,99,97,112,116,117,114,101,115,0
-lua64_L_str_650:
+lua64_L_str_646:
         db 105,110,118,97,108,105,100,32,112,97,116,116,101,114,110,32,99,97,112,116,117,114,101,0
-lua64_L_str_651:
+lua64_L_str_647:
         db 109,97,108,102,111,114,109,101,100,32,112,97,116,116,101,114,110,32,40,109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,115,32,116,111,32,39,37,37,98,39,41,0
-lua64_L_str_652:
+lua64_L_str_648:
         db 109,97,108,102,111,114,109,101,100,32,112,97,116,116,101,114,110,32,40,101,110,100,115,32,119,105,116,104,32,39,37,37,39,41,0
-lua64_L_str_653:
+lua64_L_str_649:
         db 109,97,108,102,111,114,109,101,100,32,112,97,116,116,101,114,110,32,40,109,105,115,115,105,110,103,32,39,93,39,41,0
-lua64_L_str_654:
+lua64_L_str_650:
         db 105,110,118,97,108,105,100,32,99,97,112,116,117,114,101,32,105,110,100,101,120,32,37,37,37,100,0
-lua64_L_str_655:
+lua64_L_str_651:
         db 105,110,118,97,108,105,100,32,99,97,112,116,117,114,101,32,105,110,100,101,120,0
-lua64_L_str_656:
+lua64_L_str_652:
         db 117,110,102,105,110,105,115,104,101,100,32,99,97,112,116,117,114,101,0
-lua64_L_str_657:
+lua64_L_str_653:
         db 110,111,116,32,97,32,110,117,109,98,101,114,32,105,110,32,112,114,111,112,101,114,32,114,97,110,103,101,0
-lua64_L_str_658:
+lua64_L_str_654:
         db 108,0
-lua64_L_str_659:
+lua64_L_str_655:
         db 110,111,116,32,97,32,110,111,110,45,110,101,103,97,116,105,118,101,32,110,117,109,98,101,114,32,105,110,32,112,114,111,112,101,114,32,114,97,110,103,101,0
-lua64_L_str_660:
+lua64_L_str_656:
         db 105,110,118,97,108,105,100,32,111,112,116,105,111,110,32,39,37,37,37,99,39,32,116,111,32,39,102,111,114,109,97,116,39,0
-lua64_L_str_661:
+lua64_L_str_657:
         db 45,43,32,35,48,0
-lua64_L_str_662:
+lua64_L_str_658:
         db 105,110,118,97,108,105,100,32,102,111,114,109,97,116,32,40,114,101,112,101,97,116,101,100,32,102,108,97,103,115,41,0
-lua64_L_str_663:
+lua64_L_str_659:
         db 105,110,118,97,108,105,100,32,102,111,114,109,97,116,32,40,119,105,100,116,104,32,111,114,32,112,114,101,99,105,115,105,111,110,32,116,111,111,32,108,111,110,103,41,0
-lua64_L_str_664:
+lua64_L_str_660:
         db 92,37,100,0
-lua64_L_str_665:
+lua64_L_str_661:
         db 92,37,48,51,100,0
-lua64_L_str_666:
+lua64_L_str_662:
         db 115,116,114,105,110,103,47,102,117,110,99,116,105,111,110,47,116,97,98,108,101,32,101,120,112,101,99,116,101,100,0
-lua64_L_str_667:
+lua64_L_str_663:
         db 105,110,118,97,108,105,100,32,114,101,112,108,97,99,101,109,101,110,116,32,118,97,108,117,101,32,40,97,32,37,115,41,0
-lua64_L_str_668:
+lua64_L_str_664:
         db 105,110,118,97,108,105,100,32,117,115,101,32,111,102,32,39,37,99,39,32,105,110,32,114,101,112,108,97,99,101,109,101,110,116,32,115,116,114,105,110,103,0
-lua64_L_str_669:
+lua64_L_str_665:
         db 114,101,115,117,108,116,105,110,103,32,115,116,114,105,110,103,32,116,111,111,32,108,97,114,103,101,0
-lua64_L_str_670:
+lua64_L_str_666:
         db 105,110,118,97,108,105,100,32,107,101,121,32,116,111,32,39,110,101,120,116,39,0
-lua64_L_str_671:
+lua64_L_str_667:
         db 116,97,98,108,101,32,111,118,101,114,102,108,111,119,0
-        align 8
-dummynode_:
-        db 40 dup 0
-lua64_L_str_673:
+lua64_L_str_668:
         db 99,111,110,99,97,116,0
-lua64_L_str_674:
+lua64_L_str_669:
         db 109,97,120,110,0
-lua64_L_str_675:
+lua64_L_str_670:
         db 105,110,115,101,114,116,0
-lua64_L_str_676:
+lua64_L_str_671:
         db 112,97,99,107,0
-lua64_L_str_677:
+lua64_L_str_672:
         db 115,111,114,116,0
-lua64_L_str_678:
+lua64_L_str_673:
         db 105,110,118,97,108,105,100,32,118,97,108,117,101,32,40,37,115,41,32,97,116,32,105,110,100,101,120,32,37,100,32,105,110,32,116,97,98,108,101,32,102,111,114,32,39,99,111,110,99,97,116,39,0
-lua64_L_str_679:
+lua64_L_str_674:
         db 119,114,111,110,103,32,110,117,109,98,101,114,32,111,102,32,97,114,103,117,109,101,110,116,115,32,116,111,32,39,105,110,115,101,114,116,39,0
-lua64_L_str_680:
+lua64_L_str_675:
         db 116,111,111,32,109,97,110,121,32,114,101,115,117,108,116,115,32,116,111,32,117,110,112,97,99,107,0
-lua64_L_str_681:
+lua64_L_str_676:
         db 105,110,118,97,108,105,100,32,111,114,100,101,114,32,102,117,110,99,116,105,111,110,32,102,111,114,32,115,111,114,116,105,110,103,0
-lua64_L_str_682:
+lua64_L_str_677:
         db 110,111,116,32,97,0
-lua64_L_str_683:
+lua64_L_str_678:
         db 118,101,114,115,105,111,110,32,109,105,115,109,97,116,99,104,32,105,110,0
-lua64_L_str_684:
+lua64_L_str_679:
         db 105,110,99,111,109,112,97,116,105,98,108,101,0
-lua64_L_str_685:
+lua64_L_str_680:
         db 99,111,114,114,117,112,116,101,100,0
-lua64_L_str_686:
+lua64_L_str_681:
         db 116,114,117,110,99,97,116,101,100,0
-lua64_L_str_687:
+lua64_L_str_682:
         db 37,115,58,32,37,115,32,112,114,101,99,111,109,112,105,108,101,100,32,99,104,117,110,107,0
-lua64_L_str_688:
+lua64_L_str_683:
         db 37,115,58,32,0
-lua64_L_str_689:
+lua64_L_str_684:
         db 39,37,115,39,32,110,101,101,100,115,32,97,114,103,117,109,101,110,116,10,0
-lua64_L_str_690:
+lua64_L_str_685:
         db 117,110,114,101,99,111,103,110,105,122,101,100,32,111,112,116,105,111,110,32,39,37,115,39,10,0
-lua64_L_str_691:
+lua64_L_str_686:
         db 117,115,97,103,101,58,32,37,115,32,91,111,112,116,105,111,110,115,93,32,91,115,99,114,105,112,116,32,91,97,114,103,115,93,93,10,65,118,97,105,108,97,98,108,101,32,111,112,116,105,111,110,115,32,97,114,101,58,10,32,32,45,101,32,115,116,97,116,32,32,101,120,101,99,117,116,101,32,115,116,114,105,110,103,32,39,115,116,97,116,39,10,32,32,45,105,32,32,32,32,32,32,32,101,110,116,101,114,32,105,110,116,101,114,97,99,116,105,118,101,32,109,111,100,101,32,97,102,116,101,114,32,101,120,101,99,117,116,105,110,103,32,39,115,99,114,105,112,116,39,10,32,32,45,108,32,110,97,109,101,32,32,114,101,113,117,105,114,101,32,108,105,98,114,97,114,121,32,39,110,97,109,101,39,10,32,32,45,118,32,32,32,32,32,32,32,115,104,111,119,32,118,101,114,115,105,111,110,32,105,110,102,111,114,109,97,116,105,111,110,10,32,32,45,69,32,32,32,32,32,32,32,105,103,110,111,114,101,32,101,110,118,105,114,111,110,109,101,110,116,32,118,97,114,105,97,98,108,101,115,10,32,32,45,45,32,32,32,32,32,32,32,115,116,111,112,32,104,97,110,100,108,105,110,103,32,111,112,116,105,111,110,115,10,32,32,45,32,32,32,32,32,32,32,32,115,116,111,112,32,104,97,110,100,108,105,110,103,32,111,112,116,105,111,110,115,32,97,110,100,32,101,120,101,99,117,116,101,32,115,116,100,105,110,10,0
-lua64_L_str_692:
+lua64_L_str_687:
         db 76,117,97,32,53,46,50,46,48,32,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,45,50,48,49,49,32,76,117,97,46,111,114,103,44,32,80,85,67,45,82,105,111,0
-lua64_L_str_695:
+lua64_L_str_690:
         db 40,110,111,32,101,114,114,111,114,32,109,101,115,115,97,103,101,41,0
-lua64_L_str_696:
+lua64_L_str_691:
         db 40,101,114,114,111,114,32,111,98,106,101,99,116,32,105,115,32,110,111,116,32,97,32,115,116,114,105,110,103,41,0
-lua64_L_str_697:
+lua64_L_str_692:
         db 61,40,99,111,109,109,97,110,100,32,108,105,110,101,41,0
-lua64_L_str_698:
+lua64_L_str_693:
         db 97,114,103,0
-lua64_L_str_699:
+lua64_L_str_694:
         db 45,45,0
-lua64_L_str_700:
+lua64_L_str_695:
         db 116,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,32,116,111,32,115,99,114,105,112,116,0
-lua64_L_str_701:
+lua64_L_str_696:
         db 116,111,111,32,109,97,110,121,32,114,101,115,117,108,116,115,32,116,111,32,112,114,105,110,116,0
-lua64_L_str_702:
+lua64_L_str_697:
         db 101,114,114,111,114,32,99,97,108,108,105,110,103,32,39,112,114,105,110,116,39,32,40,37,115,41,0
-lua64_L_str_703:
+lua64_L_str_698:
         db 114,101,116,117,114,110,32,37,115,0
-lua64_L_str_704:
+lua64_L_str_699:
         db 95,80,82,79,77,80,84,0
-lua64_L_str_705:
+lua64_L_str_700:
         db 95,80,82,79,77,80,84,50,0
-lua64_L_str_706:
+lua64_L_str_701:
         db 62,32,0
-lua64_L_str_707:
+lua64_L_str_702:
         db 62,62,32,0
-lua64_L_str_708:
+lua64_L_str_703:
         db 45,108,0
-lua64_L_str_709:
+lua64_L_str_704:
         db 45,111,0
-lua64_L_str_710:
+lua64_L_str_705:
         db 39,45,111,39,32,110,101,101,100,115,32,97,114,103,117,109,101,110,116,0
-lua64_L_str_711:
+lua64_L_str_706:
         db 45,112,0
-lua64_L_str_712:
+lua64_L_str_707:
         db 45,115,0
-lua64_L_str_713:
+lua64_L_str_708:
         db 45,118,0
-lua64_L_str_714:
+lua64_L_str_709:
         db 37,115,58,32,117,110,114,101,99,111,103,110,105,122,101,100,32,111,112,116,105,111,110,32,39,37,115,39,10,0
-lua64_L_str_715:
+lua64_L_str_710:
         db 37,115,58,32,37,115,10,0
-lua64_L_str_716:
+lua64_L_str_711:
         db 117,115,97,103,101,58,32,37,115,32,91,111,112,116,105,111,110,115,93,32,91,102,105,108,101,110,97,109,101,115,93,10,65,118,97,105,108,97,98,108,101,32,111,112,116,105,111,110,115,32,97,114,101,58,10,32,32,45,108,32,32,32,32,32,32,32,108,105,115,116,32,40,117,115,101,32,45,108,32,45,108,32,102,111,114,32,102,117,108,108,32,108,105,115,116,105,110,103,41,10,32,32,45,111,32,110,97,109,101,32,32,111,117,116,112,117,116,32,116,111,32,102,105,108,101,32,39,110,97,109,101,39,32,40,100,101,102,97,117,108,116,32,105,115,32,34,37,115,34,41,10,32,32,45,112,32,32,32,32,32,32,32,112,97,114,115,101,32,111,110,108,121,10,32,32,45,115,32,32,32,32,32,32,32,115,116,114,105,112,32,100,101,98,117,103,32,105,110,102,111,114,109,97,116,105,111,110,10,32,32,45,118,32,32,32,32,32,32,32,115,104,111,119,32,118,101,114,115,105,111,110,32,105,110,102,111,114,109,97,116,105,111,110,10,32,32,45,45,32,32,32,32,32,32,32,115,116,111,112,32,104,97,110,100,108,105,110,103,32,111,112,116,105,111,110,115,10,32,32,45,32,32,32,32,32,32,32,32,115,116,111,112,32,104,97,110,100,108,105,110,103,32,111,112,116,105,111,110,115,32,97,110,100,32,112,114,111,99,101,115,115,32,115,116,100,105,110,10,0
-lua64_L_str_717:
+lua64_L_str_712:
         db 116,111,111,32,109,97,110,121,32,105,110,112,117,116,32,102,105,108,101,115,0
-lua64_L_str_718:
+lua64_L_str_713:
         db 119,98,0
-lua64_L_str_719:
+lua64_L_str_714:
         db 61,40,108,117,97,99,41,0
-lua64_L_str_720:
+lua64_L_str_715:
         db 40,102,117,110,99,116,105,111,110,40,41,101,110,100,41,40,41,59,0
-lua64_L_str_721:
+lua64_L_str_716:
         db 40,98,115,116,114,105,110,103,41,0
-lua64_L_str_722:
+lua64_L_str_717:
         db 40,115,116,114,105,110,103,41,0
-lua64_L_str_723:
+lua64_L_str_718:
         db 10,37,115,32,60,37,115,58,37,100,44,37,100,62,32,40,37,100,32,105,110,115,116,114,117,99,116,105,111,110,37,115,32,97,116,32,37,112,41,10,0
-lua64_L_str_724:
+lua64_L_str_719:
         db 115,0
-lua64_L_str_725:
+lua64_L_str_720:
         db 37,100,37,115,32,112,97,114,97,109,37,115,44,32,37,100,32,115,108,111,116,37,115,44,32,37,100,32,117,112,118,97,108,117,101,37,115,44,32,0
-lua64_L_str_726:
+lua64_L_str_721:
         db 43,0
-lua64_L_str_727:
+lua64_L_str_722:
         db 37,100,32,108,111,99,97,108,37,115,44,32,37,100,32,99,111,110,115,116,97,110,116,37,115,44,32,37,100,32,102,117,110,99,116,105,111,110,37,115,10,0
-lua64_L_str_728:
+lua64_L_str_723:
         db 9,37,100,9,0
-lua64_L_str_729:
+lua64_L_str_724:
         db 91,37,100,93,9,0
-lua64_L_str_730:
+lua64_L_str_725:
         db 91,45,93,9,0
-lua64_L_str_731:
+lua64_L_str_726:
         db 37,45,57,115,9,0
-lua64_L_str_732:
+lua64_L_str_727:
         db 32,37,100,0
-lua64_L_str_733:
+lua64_L_str_728:
         db 37,100,32,37,100,0
-lua64_L_str_734:
+lua64_L_str_729:
         db 9,59,32,0
-lua64_L_str_735:
+lua64_L_str_730:
         db 9,59,32,37,115,0
-lua64_L_str_736:
+lua64_L_str_731:
         db 32,0
-lua64_L_str_737:
+lua64_L_str_732:
         db 9,59,32,116,111,32,37,100,0
-lua64_L_str_738:
+lua64_L_str_733:
         db 9,59,32,37,112,0
-lua64_L_str_739:
+lua64_L_str_734:
         db 9,59,32,37,100,0
-lua64_L_str_740:
+lua64_L_str_735:
         db 63,32,116,121,112,101,61,37,100,0
-lua64_L_str_741:
+lua64_L_str_736:
         db 92,34,0
-lua64_L_str_742:
+lua64_L_str_737:
         db 92,92,0
-lua64_L_str_743:
+lua64_L_str_738:
         db 92,97,0
-lua64_L_str_744:
+lua64_L_str_739:
         db 92,98,0
-lua64_L_str_745:
+lua64_L_str_740:
         db 92,102,0
-lua64_L_str_746:
+lua64_L_str_741:
         db 92,110,0
-lua64_L_str_747:
+lua64_L_str_742:
         db 92,114,0
-lua64_L_str_748:
+lua64_L_str_743:
         db 92,116,0
-lua64_L_str_749:
+lua64_L_str_744:
         db 92,118,0
-lua64_L_str_750:
+lua64_L_str_745:
         db 99,111,110,115,116,97,110,116,115,32,40,37,100,41,32,102,111,114,32,37,112,58,10,0
-lua64_L_str_751:
+lua64_L_str_746:
         db 108,111,99,97,108,115,32,40,37,100,41,32,102,111,114,32,37,112,58,10,0
-lua64_L_str_752:
+lua64_L_str_747:
         db 9,37,100,9,37,115,9,37,100,9,37,100,10,0
-lua64_L_str_753:
+lua64_L_str_748:
         db 117,112,118,97,108,117,101,115,32,40,37,100,41,32,102,111,114,32,37,112,58,10,0
-lua64_L_str_754:
+lua64_L_str_749:
         db 37,115,58,32,99,97,110,110,111,116,32,37,115,32,37,115,58,32,37,115,10,0
 align 16
 lua64_initial:
@@ -44865,19 +44925,6 @@ lua64_initial:
         dw 4
         db 256 dup 0
         align 8
-        stdin = lua64_rw + ($ - lua64_initial)
-        dq lua_in
-        align 8
-        stdout = lua64_rw + ($ - lua64_initial)
-        dq lua_out
-        align 8
-        stderr = lua64_rw + ($ - lua64_initial)
-        dq console_err
-        align 16
-        tzname = lua64_rw + ($ - lua64_initial)
-        dq lua64_L_str_1
-        dq lua64_L_str_1
-        align 8
         lua_in = lua64_rw + ($ - lua64_initial)
         dd 9
         dd 0
@@ -44887,6 +44934,9 @@ lua64_initial:
         db 4 dup 0
         dq 0
         dq 0
+        align 8
+        stdin = lua64_rw + ($ - lua64_initial)
+        dq lua_in
         align 8
         lua_out = lua64_rw + ($ - lua64_initial)
         dd 10
@@ -44898,6 +44948,9 @@ lua64_initial:
         dq 0
         dq 0
         align 8
+        stdout = lua64_rw + ($ - lua64_initial)
+        dq lua_out
+        align 8
         console_err = lua64_rw + ($ - lua64_initial)
         dd 10
         dd 0
@@ -44908,11 +44961,18 @@ lua64_initial:
         dq 0
         dq 0
         align 8
+        stderr = lua64_rw + ($ - lua64_initial)
+        dq console_err
+        align 16
+        tzname = lua64_rw + ($ - lua64_initial)
+        dq lua64_L_str_1
+        dq lua64_L_str_1
+        align 8
         progname = lua64_rw + ($ - lua64_initial)
-        dq lua64_L_str_196
+        dq lua64_L_str_195
         align 8
         compiler_name = lua64_rw + ($ - lua64_initial)
-        dq lua64_L_str_195
+        dq lua64_L_str_194
         align 8
         output = lua64_rw + ($ - lua64_initial)
         dq Output
