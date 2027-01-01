@@ -45,19 +45,19 @@ build/user-barscfg/barscfg.bin,programs/cmm/barscfg/barscfg.com,C--,C--,user/bar
 build/user-base64/base64.bin,,,compiler output,user/base64/base64.asm,user/base64/core.inc,/PROGRAMS/BASE64.BIN /SYS/BASE64
 build/user-base64/base64.k64,,,compiler output,user/base64/library.asm,user/base64/library.inc,/LIB/BASE64.K64
 build/user-bbench/bbench.bin,programs/cmm/bbench/bbench.com,C--,C--,user/bbench/bbench.asm,user/bbench/core.inc,/PROGRAMS/BBENCH.BIN /SYS/BBENCH
-build/user-bcc_examples/boxlib_1.bin,,,compiler output,user/bcc_examples/boxlib_1.asm,user/bcc_examples/boxlib_1.inc,/PROGRAMS/BOXLIB_1.BIN /SYS/BCC32/BOXLIB_1/BOXLIB_1
-build/user-bcc_examples/color_dlg.bin,,,compiler output,user/bcc_examples/color_dlg.asm,user/bcc_examples/color_dlg.inc,/PROGRAMS/COLOR_DLG.BIN /SYS/BCC32/COLOR_DLG/COLOR_DLG
-build/user-bcc_examples/file_open.bin,,,compiler output,user/bcc_examples/file_open.asm,user/bcc_examples/file_open.inc,/PROGRAMS/FILE_OPEN.BIN /SYS/BCC32/FILE_OPEN/FILE_OPEN
-build/user-bcc_examples/libimg_1.bin,,,compiler output,user/bcc_examples/libimg_1.asm,user/bcc_examples/libimg_1.inc,/PROGRAMS/LIBIMG_1.BIN /SYS/BCC32/LIBIMG_1/LIBIMG_1
-build/user-bcc_examples/open_dlg.bin,,,compiler output,user/bcc_examples/open_dlg.asm,user/bcc_examples/open_dlg.inc,/PROGRAMS/OPEN_DLG.BIN /SYS/BCC32/OPEN_DLG/OPEN_DLG
-build/user-bcc_examples/rasterworks.bin,,,compiler output,user/bcc_examples/rasterworks.asm,user/bcc_examples/rasterworks.inc,/PROGRAMS/BCC_FONT.BIN /SYS/BCC32/RASTERWORKS/RASTERWORKS
-build/user-bcc_examples/template.bin,,,compiler output,user/bcc_examples/template.asm,user/bcc_examples/template.inc,/PROGRAMS/BCC_TPL.BIN /SYS/BCC32/TEMPLATE/TEMPLATE
-build/user-bcc_examples/tinygl_1.bin,,,compiler output,user/bcc_examples/tinygl_1.asm,user/bcc_examples/tinygl_1.inc,/PROGRAMS/TINYGL_1.BIN /SYS/BCC32/TINYGL_1/TINYGL_1
-build/user-bcc_examples/window.bin,,,compiler output,user/bcc_examples/window.asm,user/bcc_examples/window.inc,/PROGRAMS/BCC_WIN.BIN /SYS/BCC32/WINDOW/WINDOW
-build/user-bcc_lib/bcc_hello.bin,,,compiler output,user/bcc_lib/bcc_hello.asm,user/bcc_lib/bcc_hello.inc,/PROGRAMS/BCC_HELLO.BIN /SYS/BCC32/BCC_HELLO/BCC_HELLO
+build/user-bcc_examples/boxlib_1.bin,,C++,C++,user/bcc_examples/boxlib_1.asm,user/bcc_examples/boxlib_1.inc,/PROGRAMS/BOXLIB_1.BIN /SYS/BCC32/BOXLIB_1/BOXLIB_1
+build/user-bcc_examples/color_dlg.bin,,C++,C++,user/bcc_examples/color_dlg.asm,user/bcc_examples/color_dlg.inc,/PROGRAMS/COLOR_DLG.BIN /SYS/BCC32/COLOR_DLG/COLOR_DLG
+build/user-bcc_examples/file_open.bin,,C++,C++,user/bcc_examples/file_open.asm,user/bcc_examples/file_open.inc,/PROGRAMS/FILE_OPEN.BIN /SYS/BCC32/FILE_OPEN/FILE_OPEN
+build/user-bcc_examples/libimg_1.bin,,C++,C++,user/bcc_examples/libimg_1.asm,user/bcc_examples/libimg_1.inc,/PROGRAMS/LIBIMG_1.BIN /SYS/BCC32/LIBIMG_1/LIBIMG_1
+build/user-bcc_examples/open_dlg.bin,,C++,C++,user/bcc_examples/open_dlg.asm,user/bcc_examples/open_dlg.inc,/PROGRAMS/OPEN_DLG.BIN /SYS/BCC32/OPEN_DLG/OPEN_DLG
+build/user-bcc_examples/rasterworks.bin,,C++,C++,user/bcc_examples/rasterworks.asm,user/bcc_examples/rasterworks.inc,/PROGRAMS/BCC_FONT.BIN /SYS/BCC32/RASTERWORKS/RASTERWORKS
+build/user-bcc_examples/template.bin,,C++,C++,user/bcc_examples/template.asm,user/bcc_examples/template.inc,/PROGRAMS/BCC_TPL.BIN /SYS/BCC32/TEMPLATE/TEMPLATE
+build/user-bcc_examples/tinygl_1.bin,,C++,C++,user/bcc_examples/tinygl_1.asm,user/bcc_examples/tinygl_1.inc,/PROGRAMS/TINYGL_1.BIN /SYS/BCC32/TINYGL_1/TINYGL_1
+build/user-bcc_examples/window.bin,,C++,C++,user/bcc_examples/window.asm,user/bcc_examples/window.inc,/PROGRAMS/BCC_WIN.BIN /SYS/BCC32/WINDOW/WINDOW
+build/user-bcc_lib/bcc_hello.bin,,C,C,user/bcc_lib/bcc_hello.asm,user/bcc_lib/bcc_hello.inc,/PROGRAMS/BCC_HELLO.BIN /SYS/BCC32/BCC_HELLO/BCC_HELLO
 build/user-bcc_lib/binclock.bin,,C,C,user/bcc_lib/binclock.asm,user/bcc_lib/binclock.asm user/bcc_lib/binclock.inc,/PROGRAMS/BINCLOCK.BIN /SYS/DEMOS/BINCLOCK
-build/user-bcc_lib/kolibrios_lib.bin,,,compiler output,user/bcc_lib/kolibrios_lib.asm,user/bcc_lib/kolibrios_lib.inc,/PROGRAMS/KOLIBRIOS_LIB.BIN /SYS/BCC32/KOLIBRIOS_LIB/KOLIBRIOS_LIB
-build/user-bcc_lib/menuet_clock.bin,,,compiler output,user/bcc_lib/menuet_clock.asm,user/bcc_lib/menuet_clock.inc,/PROGRAMS/MENUET_CLOCK.BIN /SYS/DEMOS/MENUET_CLOCK
+build/user-bcc_lib/kolibrios_lib.bin,,C,C,user/bcc_lib/kolibrios_lib.asm,user/bcc_lib/kolibrios_lib.inc,/PROGRAMS/KOLIBRIOS_LIB.BIN /SYS/BCC32/KOLIBRIOS_LIB/KOLIBRIOS_LIB
+build/user-bcc_lib/menuet_clock.bin,,C,C,user/bcc_lib/menuet_clock.asm,user/bcc_lib/menuet_clock.inc,/PROGRAMS/MENUET_CLOCK.BIN /SYS/DEMOS/MENUET_CLOCK
 build/user-bcdclk/bcdclk.bin,programs/demos/bcdclk/bcdclk,ASM,,user/bcdclk/bcdclk.asm,,/PROGRAMS/BCDCLK.BIN /SYS/DEMOS/BCDCLK
 build/user-beat/beat.bin,,C,C,user/beat/beat.asm,user/beat/core.inc user/kpack/decode.inc user/playnote/client.inc,/PROGRAMS/BEAT.BIN
 build/user-beep/beep.bin,,,,user/beep/beep.asm,,/PROGRAMS/BEEP.BIN
@@ -484,8 +484,8 @@ build/user-screenruler/screenruler.bin,,,,user/screenruler/screenruler.asm,,/PRO
 build/user-scrsaver/scrsaver.bin,programs/system/scrsaver/scrsaver,ASM,,user/scrsaver/scrsaver.asm,,/PROGRAMS/SCRSAVER.BIN /SYS/@SS /SYS/SCRSAVER
 build/user-scrshoot/scrshoot.bin,programs/media/scrshoot/scrshoot,ASM,,user/scrshoot/scrshoot.asm,,/PROGRAMS/SCRSHOOT.BIN /SYS/SCRSHOOT
 build/user-scrv/scrv.bin,,,,user/scrv/scrv.asm,,/PROGRAMS/SCRV.BIN
-build/user-sdkhello/cpphello.bin,,,compiler output,user/sdkhello/cpphello.asm,user/sdkhello/console.inc user/sdkhello/hello_cpp.inc,/KOLIBRIOS/DEVELOP/SDK/CPP_HELLO /PROGRAMS/CPPHELLO.BIN
-build/user-sdkhello/sdkhello.bin,,,compiler output,user/sdkhello/sdkhello.asm,user/sdkhello/console.inc user/sdkhello/hello_c.inc,/KOLIBRIOS/DEVELOP/SDK/HELLO /PROGRAMS/SDKHELLO.BIN
+build/user-sdkhello/cpphello.bin,,C++,C++,user/sdkhello/cpphello.asm,user/sdkhello/console.inc user/sdkhello/hello_cpp.inc,/KOLIBRIOS/DEVELOP/SDK/CPP_HELLO /PROGRAMS/CPPHELLO.BIN
+build/user-sdkhello/sdkhello.bin,,C,C,user/sdkhello/sdkhello.asm,user/sdkhello/console.inc user/sdkhello/hello_c.inc,/KOLIBRIOS/DEVELOP/SDK/HELLO /PROGRAMS/SDKHELLO.BIN
 build/user-sdltest/sdltest.bin,,C,C,user/sdltest/sdltest.asm,user/sdltest/core.inc,/PROGRAMS/SDLTEST.BIN /SYS/DEMOS/SDLTEST
 build/user-search/search.bin,programs/cmm/misc/search.com,C--,C--,user/search/search.asm,user/search/core.inc,/PROGRAMS/SEARCH.BIN /SYS/SEARCH
 build/user-searchap/searchap.bin,programs/system/searchap/searchap,ASM,,user/searchap/searchap.asm,,/PROGRAMS/SEARCHAP.BIN /SYS/SEARCHAP
@@ -506,7 +506,7 @@ build/user-sortdir/sort.k64,,,compiler output,user/sortdir/library.asm,user/sort
 build/user-sortdir/sortdir.bin,,,compiler output,user/sortdir/sortdir.asm,user/sortdir/core.inc,/PROGRAMS/SORTDIR.BIN /SYS/SORTDIR
 build/user-spedump/spedump.bin,,Pascal,Pascal,user/spedump/spedump.asm,user/spedump/core.inc,/KOLIBRIOS/DEVELOP/UTILS/SPEDUMP /PROGRAMS/SPEDUMP.BIN
 build/user-speech/speech.bin,,,compiler output,user/speech/speech.asm,user/speech/core.inc,/KOLIBRIOS/SPEECH/SPEECH /PROGRAMS/SPEECH.BIN
-build/user-spin/spin.bin,,,compiler output,user/spin/spin.asm,user/spin/core.inc user/spin/imports.inc,/KOLIBRIOS/3D/SPIN /PROGRAMS/SPIN.BIN
+build/user-spin/spin.bin,,C,C,user/spin/spin.asm,user/spin/core.inc user/spin/imports.inc,/KOLIBRIOS/3D/SPIN /PROGRAMS/SPIN.BIN
 build/user-spiral/spiral.bin,programs/demos/spiral/spiral,ASM,,user/spiral/spiral.asm,,/PROGRAMS/SPIRAL.BIN /SYS/DEMOS/SPIRAL
 build/user-sq_game/sq_game.bin,programs/games/sq_game/SQ_GAME,ASM,,user/sq_game/sq_game.asm,,/PROGRAMS/SQ_GAME.BIN /SYS/GAMES/LIGHTS
 build/user-sstartrek/sstartrek.bin,,,compiler output,user/sstartrek/sstartrek.asm,user/sstartrek/core.inc,/KOLIBRIOS/GAMES/SSTARTREK/SSTARTREK /PROGRAMS/SSTARTREK.BIN
@@ -534,7 +534,7 @@ build/user-terminal/term.bin,programs/system/terminal/terminal,ASM,,user/termina
 build/user-testbitmap/testbitmap.bin,,,compiler output,user/testbitmap/testbitmap.asm,user/testbitmap/core.inc,/PROGRAMS/TESTBITMAP.BIN /SYS/DEMOS/TESTBITMAP
 build/user-testcon2/testcon2.bin,programs/develop/libraries/console_coff/examples/testcon2_eng,ASM,,user/testcon2/testcon2.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/TESTCON2 /PROGRAMS/TESTCON2.BIN
 build/user-tetris/tetris.bin,programs/games/tetris/tetris,ASM,,user/tetris/tetris.asm,,/PROGRAMS/TETRIS.BIN /SYS/GAMES/TETRIS
-build/user-texobj/texobj.bin,,,compiler output,user/texobj/texobj.asm,user/texobj/core.inc user/texobj/imports.inc,/KOLIBRIOS/3D/TEXOBJ /PROGRAMS/TEXOBJ.BIN
+build/user-texobj/texobj.bin,,C,C,user/texobj/texobj.asm,user/texobj/core.inc user/texobj/imports.inc,/KOLIBRIOS/3D/TEXOBJ /PROGRAMS/TEXOBJ.BIN
 build/user-textures1/textures1.bin,programs/develop/libraries/TinyGL/asm_fork/examples/textures1,ASM,includes C,user/textures1/textures1.asm,user/textures1/core.inc,/KOLIBRIOS/3D/TEXTURES1 /PROGRAMS/TEXTURES1.BIN
 build/user-tftpc/tftpc.bin,programs/network/tftpc/tftpc,ASM,,user/tftpc/tftpc.asm,,/PROGRAMS/TFTPC.BIN /SYS/NETWORK/TFTPC
 build/user-thashview/thashview.bin,programs/other/TinyHashView/thashview,C,C,user/thashview/thashview.asm,user/thashview/core.inc,/KOLIBRIOS/UTILS/THASHVIEW /PROGRAMS/THASHVIEW.BIN

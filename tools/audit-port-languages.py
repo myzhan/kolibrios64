@@ -153,12 +153,43 @@ def sdk_inputs():
     return {p for row in rows if row['status'] == 'C' for p in row['payloads'].split()}
 
 
+# Match the full payload because BCC's "template" shares its basename
+# with an unrelated assembly example. Values are upstream source, local
+# unit (None for direct external inputs), startup, generated body, entry.
+EXAMPLES = {
+    **{f'build/user-bcc_examples/{n}.bin':
+       (f'programs/bcc32/examples/{n}/{n}.cpp', f'{n}.cpp', 'entry.inc', f'{n}.inc', 'bcc_main')
+       for n in ('boxlib_1', 'color_dlg', 'file_open', 'libimg_1', 'open_dlg', 'rasterworks',
+                 'template', 'tinygl_1', 'window')},
+    'build/user-bcc_lib/bcc_hello.bin':
+        ('programs/bcc32/newlib_example/main.c', 'bcc_hello.c', '../common/coff-entry.inc',
+         'bcc_hello.inc', 'tool_main'),
+    'build/user-bcc_lib/kolibrios_lib.bin':
+        ('programs/bcc32/examples/kolibrios_lib/test.c', 'kolibrios_lib.c', 'entry.inc',
+         'kolibrios_lib.inc', 'example_main'),
+    'build/user-bcc_lib/menuet_clock.bin':
+        ('programs/develop/libraries/menuetlibc_example/main.c', 'menuet_clock.c', 'entry.inc',
+         'menuet_clock.inc', 'example_main'),
+    'build/user-sdkhello/sdkhello.bin':
+        ('contrib/sdk/samples/hello/hello.c', 'hello.c', 'console.inc', 'hello_c.inc', 'sdk_main'),
+    'build/user-sdkhello/cpphello.bin':
+        ('contrib/sdk/samples/cpp_hello/hello.cpp', 'hello.cpp', 'console.inc', 'hello_cpp.inc', 'sdk_main'),
+    **{f'build/user-{n}/{n}.bin':
+       (f'programs/develop/libraries/TinyGL/examples/{n}.c', None, '../tinygl/client.inc',
+        'core.inc', 'main') for n in ('spin', 'texobj')},
+}
+
+
 def classify(payload, fixed, sdk):
     name = Path(payload).stem
     if payload in FP_SOURCES:
         return 'Pascal', 'Pascal'
     if name in MBED_SAMPLES:
         return ('' if name == 'tlsloop' else 'C'), 'C'
+    if payload in EXAMPLES:
+        origin, unit = EXAMPLES[payload][:2]
+        lang = {'.c': 'C', '.cpp': 'C++'}
+        return lang[Path(origin).suffix], lang[Path(unit or origin).suffix]
     if name in SPECIAL:
         return SPECIAL[name]
     if payload in fixed:
@@ -281,6 +312,17 @@ def check_code(payload, entry, seen, generated):
     if name == 'ob07':
         if 'tools/gen-ob07.py' not in entry.read_text()[:150]:
             raise ValueError('Review Oberon compiler seed')
+        return
+    if payload in EXAMPLES:
+        _, unit, startup, body, symbol = EXAMPLES[payload]
+        caller = Path(os.path.normpath(entry.parent/startup))
+        compiled = entry.with_name(body)
+        if unit and not entry.with_name(unit).is_file():
+            raise ValueError(f'{entry}: missing example source {unit}')
+        if (caller not in seen or compiled not in generated
+                or not re.search(rf'(?m)^\s*(?:call|jmp)\s+{symbol}\b', caller.read_text())
+                or not re.search(rf'(?m)^{symbol}:', compiled.read_text())):
+            raise ValueError(f'{entry}: missing compiled example entry {symbol}')
         return
     required = BODY.get(name, 'core.inc')
     if name == 'x64':
@@ -457,6 +499,13 @@ def report(upstream):
                       if payload in FP_SOURCES else Path(EXTRA_ORIGINS[name]))
             if not (upstream / origin).is_file():
                 raise ValueError(f'{entry}: missing upstream source {origin}')
+        if upstream and payload in EXAMPLES:
+            origin, unit = EXAMPLES[payload][:2]
+            example_source = upstream/origin
+            if not example_source.is_file():
+                raise ValueError(f'{entry}: missing example {example_source}')
+            if entry.parent.name == 'sdkhello' and example_source.read_bytes() != entry.with_name(unit).read_bytes():
+                raise ValueError(f'{entry}: SDK example differs from {example_source}')
         if upstream and name in MBED_SAMPLES and original == 'C':
             path = Path('user/ktcc/mbedtls')
             folder = 'ssl' if name == 'ssl_client1' else 'random'

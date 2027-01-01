@@ -8,6 +8,8 @@
 [安装产物清单](PORT-LANGUAGES.csv)有 1,073 条安装路径，按构建产物合并为 599 项，含 515 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
 [原版固定路径表](PROGRAM-PATHS.csv)占其中 243 项，含 241 个应用和两个加载器。其余项目含额外工具、示例、同名实现和 K64 新增程序。清单不含未打包源码树和编入内核的所有驱动。
 
+按全部 515 个应用统计，原语言栏明确标为 C 的有 58 个，57 个保留 C 主体，MINIUNZ 为 C 与汇编混合。这个口径单列纯 C 来源，未包含 C/ASM、GNU 工具变体和其他混合项目。还有 202 个应用的原语言栏为空或待确认，包含 K64 新增程序，不能据此推断全部程序都已逐项对照原版。
+
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
 |C|23|22 项查到 C 主体，MINIUNZ 仍有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
@@ -46,6 +48,7 @@
 
 * [IMGVIEW](../user/imgview/README.md) 已恢复原版 C++ 的图像绘制、裁剪、缩放与 BMP、PCX、TGA 类。目录、文件访问、窗口管理和内存使用 K64 的 C++ 适配层。八个上游文件逐字节保留。
 
+* 开发示例补查 16 项，覆盖九个 BCC32 C++ 示例、三个 C 库示例、SDK 的两个 Hello 程序，以及 TinyGL 的 Spin 与 TexObj。按完整产物路径区分同名程序。两个 [SDK 示例](../user/sdkhello) 的 C 和 C++ 主文件与上游逐字节一致，控制台使用共享的 C-- 适配。BCC 示例有 K64 平台改动。TinyGL 生成器直接读取上游示例。
 * [BINCLOCK](../user/bcc_lib/binclock.c) 对应上游 `programs/develop/libraries/newlib_example/main.c`，使用 KTCC 的图形程序入口。[RECLEVEL](../user/reclevel/reclevel.c) 是 K64 新增的 C 录音电平工具，使用 KTCC 的命令行入口。两者的 fasm2 启动段均进入 C 编译生成的 `kt_entry`。
 * [AR 和 RANLIB](../user/ar/README.md) 共用 ar.c 的 `tool_main`。[OBJCOPY 和 STRIP](../user/objcopy/README.md) 共用 objcopy.c 的 `object_main`。清单中的 `C (GNU)` 指上游 GNU binutils 参考源码。K64 使用适配自身文件格式的 C 实现，原发行版另附 binutils-kex 的二进制。
 * [CMD](../user/cmd/cmd.asm) 复用 Shell 的 C 解释器和汇编后端。[LISTPLAY](../user/listplay/listplay.asm) 调用 AC97SND 的 C 播放引擎。SKINCFG 和 SKINSEL 的界面用汇编实现，读取压缩皮肤时调用 [KPack 的 C 解码器](../user/kpack/decoder.c)。UNZ 的条件分支中也能追踪到 MINIUNZ 的 C 输入，但独立 UNZ 未启用该入口。
