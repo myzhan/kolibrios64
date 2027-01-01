@@ -5,8 +5,27 @@
 extern long shell_open(const char *path);
 extern long shell_read_file(long fd, void *out, long size);
 extern void shell_close(long fd);
-extern int shell_utf8(const char *line, unsigned long count);
 #pragma GCC visibility pop
+
+/* Reject truncated sequences, overlong scalars and surrogate code points
+ * before interpreting a line. Embedded NULs are not script terminators. */
+static int invalid_utf8(const char *text, unsigned n)
+{
+    const unsigned char *p = (const unsigned char *)text;
+    const unsigned char *end = p+n;
+    while (p < end) {
+        unsigned c = *p++;
+        if (!c) return 1;
+        if (c < 0x80) continue;
+        if (c < 0xc2 || c > 0xf4) return 1;
+        unsigned count = c < 0xe0 ? 1 : c < 0xf0 ? 2 : 3;
+        if ((unsigned)(end-p) < count) return 1;
+        if ((c == 0xe0 && *p < 0xa0) || (c == 0xed && *p >= 0xa0) ||
+            (c == 0xf0 && *p < 0x90) || (c == 0xf4 && *p >= 0x90)) return 1;
+        while (count--) if (!continuation(*p++)) return 1;
+    }
+    return 0;
+}
 
 unsigned active_scripts;
 unsigned char classic_stop;
@@ -142,8 +161,8 @@ static int script_run(ScriptInput *input, int classic, int mode)
         int c = script_byte(input);
         if (c == SCRIPT_EOF || c == '\r' || c == '\n') {
             command[n] = 0;
-            if (shell_utf8(command, n)) break;
-            shell_invoke(execute_line, 0, command);
+            if (invalid_utf8(command, n)) break;
+            if (classic || (n && command[0] != '#')) execute_line();
             if (c == SCRIPT_EOF || (classic && classic_stop)) {
                 --active_scripts;
                 return 1;

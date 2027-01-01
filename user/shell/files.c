@@ -16,7 +16,8 @@ extern LinkResult shell_read_symlink(const char *path, char *out, unsigned long 
 enum {
     FILE_DIRECTORY = 0x10, FILE_MISSING = -3, FILE_EXISTS = -4,
     FILE_MKDIR = 1, FILE_UNLINK = 2, FILE_REMOVE_TREE = 10, FILE_RMDIR = 15,
-    FILE_TOUCH = 16, FILE_SYMLINK = 20, FILE_HARDLINK = 21, FILE_RENAME = 37,
+    FILE_TOUCH = 16, FILE_SYMLINK = 20, FILE_HARDLINK = 21,
+    FILE_COPY_REPLACE = 22, FILE_MOVE_REPLACE = 23, FILE_RENAME = 37,
     FILE_DATE = 0, FILE_TIME = 3
 };
 

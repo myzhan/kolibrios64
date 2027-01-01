@@ -5,11 +5,23 @@ typedef struct { long error, status; } Child;
 #pragma GCC visibility push(hidden)
 extern long shell_stat(const char *path, void *info);
 extern long shell_exec_path(char *path);
-extern Child shell_spawn_wait(const char *path, const char *args, int console);
-extern void shell_quit(unsigned long status);
-extern const char notify_path[];
+extern long shell_child_start(unsigned op, const char *path, const char *args);
+extern Child shell_child_wait(long pid);
 extern const unsigned int shell_visible_count;
 #pragma GCC visibility pop
+
+static const char notify_path[] = "/sys/@notify";
+
+/* Preserve the entire argument page, even when a command occupies it.
+ * Bare /SYS/TERMINAL starts the serial UI. Old disks only have TERM.BIN. */
+static int shell_terminal(const char *args)
+{
+    unsigned long info[8];
+    const char *path = "/SYS/TERMINAL";
+    if (shell_stat(path, info) == -3) path = "/PROGRAMS/TERM.BIN";
+    else if (!*args) args = "--shell";
+    return shell_proc_spawn(path, args) < 0;
+}
 
 static void shell_profile(void)
 {
@@ -72,7 +84,10 @@ int shell_find_program(const char *name, int classic)
 
 static void run_child(const char *path, const char *args, int console, int notify)
 {
-    Child child = shell_spawn_wait(path, args, console);
+    enum { SPAWN = 0, FOREGROUND = 30 };
+    long pid = shell_child_start(console ? FOREGROUND : SPAWN, path, args);
+    if (pid < 0) { shell_error(); return; }
+    Child child = shell_child_wait(pid);
     if (child.error) { shell_error(); return; }
     print(notify && child.status > 0 ? "Notification ID: " : "Exit status: ");
     unsigned long value = child.status;
@@ -149,8 +164,8 @@ void shell_run(char *args)
 }
 
 void shell_notify(char *args) { run_child(notify_path, args, 0, 1); }
-void shell_pwd(void) { print(current_path); print("\n"); }
-void shell_clear(void) { print("\f"); }
+void shell_pwd(char *args) { (void)args; print(current_path); print("\n"); }
+void shell_clear(char *args) { (void)args; print("\f"); }
 
 void shell_exit_command(char *args)
 {

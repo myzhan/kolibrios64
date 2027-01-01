@@ -25,7 +25,6 @@ SYS_MUTATE = 11
 PATH_MAX = 4096
 COMMAND_MAX = PROCESS_ARGUMENT_BYTES-1+PATH_MAX+8
 DIR_ATTRIBUTE = 0x10
-READ_CHUNK = 512
 assert COMMAND_MAX + 1 = 8200
 
 virtual at 0x100600000
@@ -33,389 +32,38 @@ current_path    rb PATH_MAX
 first_path      rb PATH_MAX
 second_path     rb PATH_MAX
 command         rb COMMAND_MAX + 1
-input_byte      rb 1
 file_info       rb 64
-data            rb UTF8_DIRENT_LONG_SIZE
-line            rb UTF8_DIRENT_LONG_SIZE
-decimal         rb 21
+if defined CLASSIC_CMD
+input_byte      rb 1
+data            rb 32
+end if
 shell_common_end = $
 end virtual
 
 start:
         cld
-        mov     r12,rdi
-        mov     edi, CONSOLE_INFO
-        mov     eax, SYS_CONSOLE
-        syscall
-        cmp     eax, CONSOLE_ATTACHED
-        je      .attached
-if defined CLASSIC_CMD
-        jmp     classic_terminal
-else
-        ; An unchecked spawn can return a PID even for a missing file.
-        ; Prefer the original path. Old disks may have only TERM.BIN.
-        mov     eax,SYS_STAT
-        lea     rdi,[terminal_path]
-        lea     rsi,[file_info]
-        syscall
-        lea     rsi,[legacy_terminal]
-        mov     rdx,r12
-        cmp     rax,-3
-        je      .launch
-        lea     rsi,[terminal_path]
-        ; A bare /SYS/TERMINAL is the original serial application.
-        ; Preserve the complete argument page for nonempty commands.
-        cmp     byte [rdx],0
-        jne     .launch
-        lea     rdx,[shell_mode]
-.launch:
-        mov     edi,PROCESS_SPAWN_CHECKED
-        mov     eax,SYS_PROCESS
-        syscall
-        xor     edi,edi
-        test    rax, rax
-        sets    dil
-        jmp     shell_exit
-end if
-.attached:
         and     rsp,-16
-        mov     rdi,r12
-        xor     esi,esi
 if defined CLASSIC_CMD
-        inc     esi
+        mov     r12,rdi
+        call    shell_attached
+        test    eax,eax
+        jz      classic_terminal
+        mov     rdi,r12
+        lea     rsi,[shell_classic_line]
+else
+        xor     esi,esi
 end if
         call    shell_main
-        jmp     disconnected
-
-; Bridge between the C command interpreter and the existing native
-; handlers. Scripts reenter execute_line with their own cursor on the stack.
-shell_invoke:
-        push    rbp
-        push    rbx
-        push    r12
-        push    r13
-        push    r14
-        push    r15
-        mov     r13,rsi
-        mov     r12,rdx
-        mov     rsi,rdx
-        call    rdi
-        pop     r15
-        pop     r14
-        pop     r13
-        pop     r12
-        pop     rbx
-        pop     rbp
-        ret
-
-shell_read:
-        mov     rsi,rdi
-        mov     edi,CONSOLE_READ
-        mov     edx,1
-        xor     r10d,r10d
-        mov     eax,SYS_CONSOLE
-        syscall
-        ret
-
-shell_write:
-        mov     edx,esi
-        mov     rsi,rdi
-        jmp     write_bytes
-
-macro call_shell_c target
-        push    rbp
-        mov     rbp,rsp
-        and     rsp,-16
-        call    target
-        mov     rsp,rbp
-        pop     rbp
-end macro
-
-execute_line:
-if defined CLASSIC_CMD
-        jmp     classic_line
-else
-        call_shell_c shell_execute
-        ret
-end if
-
-cmd_alias:
-        mov     rdi,rsi
-        call_shell_c shell_alias
-        ret
-cmd_history:
-        call_shell_c shell_history
-        ret
-include 'help.inc'
-cmd_help:
-        mov     rdi,rsi
-        call_shell_c shell_help
-        ret
-cmd_pwd:
-        call_shell_c shell_pwd
-        ret
-
-cmd_echo:
-        mov     rdi,rsi
-        call_shell_c shell_echo
-        ret
-
-shell_mutate:
-        mov     r10,rcx
-        mov     eax,SYS_MUTATE
-        syscall
-        ret
-
-shell_usage:
-        jmp     command_usage
-shell_error:
-        jmp     file_error
-
-cmd_clear:
-        call_shell_c shell_clear
-        ret
-cmd_exit:
-        mov     rdi,rsi
-        call_shell_c shell_exit_command
-        ret
+        mov     edi,eax
 shell_quit:
-        jmp     shell_exit
-
-disconnected:
-        xor     edi, edi
 shell_exit:
-        mov     eax, SYS_EXIT
+        mov     eax,SYS_EXIT
         syscall
         ud2
 
-include 'list.inc'
-
-open_file:
-        xor     esi, esi
-        mov     eax, SYS_OPEN
-        syscall
-        test    rax, rax
-        ret
-
-close_with_error:
-        call    close_file
-        jmp     file_error
-
-close_file:
-        mov     edi, r13d
-        mov     eax, SYS_CLOSE
-        syscall
-        ret
-
-apply_mutation:
-        mov     eax, SYS_MUTATE
-        syscall
-        test    rax, rax
-        jnz     file_error
-        ret
-
-include 'file-commands.inc'
-
-cmd_run:
-        mov     rdi,rsi
-        call_shell_c shell_run
-        ret
-cmd_notify:
-        mov     rdi,rsi
-        call_shell_c shell_notify
-        ret
-
-first_argument:
-        call    next_arg
-        test    rax, rax
-        jz      .missing
-.resolve:
-        mov     r12, rsi
-        mov     rsi, rax
-        lea     rdi, [first_path]
-        jmp     canonical_path
-.missing:
-        stc
-        ret
-
-command_usage:
-if defined CLASSIC_CMD
-        mov     byte [classic_stop],1
-end if
-        lea     rsi, [usage]
-        jmp     write_z
-file_error:
-if defined CLASSIC_CMD
-        mov     byte [classic_stop],1
-end if
-        lea     rsi, [operation_error]
-        jmp     write_z
-newline:
-        lea     rsi, [lf]
-        jmp     write_z
-
-; Keep the native calling convention for CMD, scripts and file commands.
-; RAX = argument, RSI = remaining text. RDI and RCX can contain command state.
-next_arg:
-        push    rdi
-        push    rcx
-        mov     rdi,rsi
-        call_shell_c shell_argument
-        mov     rsi,rdx
-        pop     rcx
-        pop     rdi
-        ret
-
-; RSI source, RDI output. Set carry for malformed or oversized paths.
-canonical_path:
-        lea     rdx,[current_path]
-        call_shell_c shell_path
-        mov     rdi,rax                 ; destination terminator for cp/mv
-        cmp     rax,1
-        ret
-
-copy_string:
-        lodsb
-        stosb
-        test    al, al
-        jnz     copy_string
-        ret
-
-write_z:
-        xor     edx, edx
-.length:
-        cmp     byte [rsi + rdx], 0
-        je      write_bytes
-        inc     edx
-        jmp     .length
-
-; Blocking partial writes keep output intact under frontend backpressure.
-write_bytes:
-        push    r12
-        push    r13
-        mov     r12, rsi
-        mov     r13d, edx
-.next:
-        test    r13d, r13d
-        jz      .out
-        mov     edi, CONSOLE_WRITE
-        mov     rsi, r12
-        mov     edx, r13d
-        xor     r10d, r10d
-        mov     eax, SYS_CONSOLE
-        syscall
-        test    rax, rax
-        jle     disconnected
-        add     r12, rax
-        sub     r13d, eax
-        jmp     .next
-.out:
-        pop     r13
-        pop     r12
-        ret
-
-align 4
-shell_visible_count dd (commands_visible_end - commands) / 24
-align 8
-commands:
-        dq name_help, cmd_help, help_help
-        dq name_ver, cmd_ver, help_ver
-        dq name_about, cmd_about, help_about
-        dq name_kfetch, cmd_kfetch, help_kfetch
-        dq name_shutdown, cmd_shutdown, help_shutdown
-        dq name_reboot, cmd_reboot, help_reboot
-        dq name_pwd, cmd_pwd, help_pwd
-        dq name_cd, cmd_cd, help_cd
-        dq name_ls, cmd_ls, help_ls
-        dq name_lsmod, cmd_lsmod, help_lsmod
-        dq name_cat, cmd_cat, help_cat
-        dq name_readlink, cmd_readlink, help_readlink
-        dq name_ln, cmd_ln, help_ln
-        dq name_more, cmd_cat, help_more
-        dq name_echo, cmd_echo, help_echo
-        dq name_alias, cmd_alias, help_alias
-        dq name_mkdir, cmd_mkdir, help_mkdir
-        dq name_rm, cmd_rm, help_rm
-        dq name_cp, cmd_cp, help_cp
-        dq name_mv, cmd_mv, help_mv
-        dq name_touch, cmd_touch, help_touch
-        dq name_ren, cmd_ren, help_ren
-        dq name_rmdir, cmd_rmdir, help_rmdir
-        dq name_run, cmd_run, help_run
-        dq name_clear, cmd_clear, help_clear
-        dq name_exit, cmd_exit, help_exit
-        dq name_history, cmd_history, help_history
-        dq name_date, cmd_date, help_date
-        dq name_uptime, cmd_uptime, help_uptime
-        dq name_free, cmd_free, help_free
-        dq name_ps, cmd_ps, help_ps
-        dq name_sleep, cmd_sleep, help_sleep
-        dq name_kill, cmd_kill, help_kill
-        dq name_pkill, cmd_pkill, help_pkill
-        dq name_waitfor, cmd_waitfor, help_waitfor
-        dq name_notify, cmd_notify, help_notify
-commands_visible_end:
-        dq notify_path, cmd_notify, help_notify
-        dq 0, 0, 0
-name_history    db 'history',0
-name_date       db 'date',0
-name_uptime     db 'uptime',0
-name_free       db 'free',0
-name_ps         db 'ps',0
-name_sleep      db 'sleep',0
-name_help       db 'help', 0
-name_ver        db 'ver', 0
-name_about      db 'about',0
-name_kfetch     db 'kfetch',0
-name_shutdown   db 'shutdown',0
-name_reboot     db 'reboot',0
-name_pwd        db 'pwd', 0
-name_cd         db 'cd', 0
-name_ls         db 'ls', 0
-name_lsmod      db 'lsmod',0
-name_cat        db 'cat', 0
-name_readlink   db 'readlink', 0
-name_ln         db 'ln', 0
-name_more       db 'more', 0
-name_echo       db 'echo', 0
-name_mkdir      db 'mkdir', 0
-name_touch      db 'touch', 0
-name_ren        db 'ren', 0
-name_rmdir      db 'rmdir', 0
-name_rm         db 'rm', 0
-name_cp         db 'cp', 0
-name_mv         db 'mv', 0
-name_run        db 'run', 0
-name_clear      db 'clear', 0
-name_exit       db 'exit', 0
-if defined CLASSIC_CMD
-terminal_path   db '/PROGRAMS/TERM.BIN', 0
-else
-terminal_path   db '/SYS/TERMINAL', 0
-legacy_terminal db '/PROGRAMS/TERM.BIN', 0
-shell_mode      db '--shell', 0
-end if
-name_notify     db '@notify', 0
-notify_path     db '/sys/@notify', 0
-welcome         db 'KolibriOS64 Shell', 10, 'Type help for commands.', 10, 0
-prompt_text     db '> ', 0
-unknown         db 'Unknown command. Type help.', 10, 0
-usage           db 'Invalid or missing arguments. Type help.', 10, 0
-long_command_error db 'Command exceeds the input limit.',10,0
-operation_error db 'Operation failed.', 10, 0
-name_alias      db 'alias',0
-lf              db 10, 0
-
-include '../common/decimal.inc'
-
-include 'script.inc'
-include '../common/utf8.inc'
-
-include 'system-commands.inc'
-include 'machine-commands.inc'
-include 'process-commands.inc'
+include 'syscalls.inc'
 include 'native.inc'
-
 if defined CLASSIC_CMD
+        include 'classic-bridge.inc'
         include '../cmd/classic.inc'
 end if

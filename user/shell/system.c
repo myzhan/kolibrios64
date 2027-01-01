@@ -16,7 +16,6 @@ _Static_assert(sizeof(ShellDriver) == 40, "DRIVER_RECORD_SIZE");
 _Static_assert(sizeof(ShellVersion) == 16, "KERNEL_VERSION_SIZE");
 
 #pragma GCC visibility push(hidden)
-extern const ShellFetchRow fetch_rows[21];
 extern ShellSystemResult shell_system_query(long op, long arg, unsigned long bytes);
 extern ShellSystemResult shell_clock_sample(void);
 extern void shell_cpuid_vendor(char *vendor);
@@ -44,8 +43,9 @@ static void sys_hms(unsigned hours, unsigned minutes, unsigned seconds)
     sys_pair(seconds);
 }
 
-void shell_date(void)
+void shell_date(char *args)
 {
+    (void)args;
     long date = shell_system_query(SYS_DATE, 0, 0).value;
     long time = shell_system_query(SYS_TIME, 0, 0).value;
     if (date <= 0 || time < 0) { shell_error(); return; }
@@ -71,8 +71,9 @@ static void sys_uptime(unsigned long ticks)
     sys_pair(ticks % 100);
 }
 
-void shell_uptime(void)
+void shell_uptime(char *args)
 {
+    (void)args;
     ShellSystemResult clock = shell_clock_sample();
     if (clock.value < 0) { shell_error(); return; }
     print("Uptime: ");
@@ -167,7 +168,7 @@ void shell_free(char *args)
     }
 }
 
-void shell_about(void) { print("KolibriOS64 Shell\n"); }
+void shell_about(char *args) { (void)args; print("KolibriOS64 Shell\n"); }
 
 /* The six format functions are referenced by the artwork table. They
  * emit only the value. The caller supplies the row's trailing newline. */
@@ -272,6 +273,9 @@ void shell_ver(char *args)
     } else { shell_usage(); return; }
     print("\n");
 }
+
+/* Original printf artwork with six native 64-bit formatting callbacks. */
+#include "stock-kfetch.h"
 
 void shell_kfetch(char *args)
 {

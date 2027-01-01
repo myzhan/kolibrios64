@@ -5,7 +5,7 @@
 #include "path.c"
 
 enum { COMMAND_BYTES = 4096 + 4096 + 8, ALIAS_COUNT = 256, HISTORY = 10 };
-typedef void (*Handler)(void);
+typedef void (*Handler)(char *args);
 typedef struct { const char *name; Handler run; const char *help; } Builtin;
 typedef struct { char *word, *rest; } Arguments;
 typedef struct { char name[256], value[256]; } Alias;
@@ -13,13 +13,17 @@ typedef struct { char name[256], value[256]; } Alias;
 #pragma GCC visibility push(hidden)
 extern const Builtin commands[];
 extern char command[COMMAND_BYTES], current_path[4096];
-extern const char welcome[], prompt_text[], long_command_error[], usage[];
-extern void execute_line(void);
-extern void shell_invoke(Handler target, char *name, char *args);
 extern long shell_read(unsigned char *byte);
-extern void shell_write(const char *text, unsigned count);
+extern long shell_write_part(const char *text, unsigned count);
+extern int shell_attached(void);
+extern void shell_quit(unsigned long status) __attribute__((noreturn));
 #pragma GCC visibility pop
 
+static const char welcome[] = "KolibriOS64 Shell\nType help for commands.\n";
+static const char usage[] = "Invalid or missing arguments. Type help.\n";
+static const char long_command_error[] = "Command exceeds the input limit.\n";
+static void (*classic_dispatch)(void);
+static int shell_terminal(const char *args);
 static void shell_named(char *name, char *args);
 static void shell_profile(void);
 static void shell_initial_directory(void);
@@ -40,7 +44,18 @@ static unsigned length(const char *text)
     return n;
 }
 
-static void print(const char *text) { shell_write(text, length(text)); }
+/* Console writes can be short when the frontend is busy. */
+static void shell_write(const char *text, unsigned count)
+{
+    while (count) {
+        long n = shell_write_part(text, count);
+        if (n <= 0 || (unsigned long)n > count) shell_quit(0);
+        text += n;
+        count -= n;
+    }
+}
+
+void print(const char *text) { shell_write(text, length(text)); }
 
 static void copy(char *d, const char *s)
 {
@@ -53,14 +68,8 @@ static int equal(const char *a, const char *b)
     return *a == *b;
 }
 
-static char *trim(char *text)
-{
-    while (blank(*text)) ++text;
-    unsigned n = length(text);
-    while (n && blank(text[n-1])) --n;
-    text[n] = 0;
-    return text;
-}
+/* iswhite and trim from upstream/shell.c. */
+#include "stock-trim.h"
 
 /* The console and CMD use the same in-place argument splitter. A missing
  * closing quote consumes the rest of the line and returns no argument. */
@@ -109,8 +118,9 @@ void shell_alias(char *text)
     while (*value && *value != '=') ++value;
     if (!*value) { print(usage); return; }
     *value++ = 0;
-    char *name = trim(text);
-    value = trim(value);
+    trim(text);
+    trim(value);
+    char *name = text;
     if (!*name || !*value || length(name) >= sizeof(shortcuts[0].name) ||
         length(value) >= sizeof(shortcuts[0].value)) { print(usage); return; }
     if (shell_builtin(name) || alias_search(name)) {
@@ -132,15 +142,27 @@ void shell_execute(void)
         Arguments a = shell_argument(command);
         if (!a.word || !*a.word || a.word[0] == '#') return;
         const Builtin *b = shell_builtin(a.word);
-        const char *expansion = !b && shortcut_count ? alias_search(trim(saved_line)) : 0;
+        const char *expansion = 0;
+        if (!b && shortcut_count) {
+            trim(saved_line);
+            expansion = alias_search(saved_line);
+        }
         if (!expansion) {
-            if (b) shell_invoke(b->run, a.word, a.rest);
+            if (b) b->run(a.rest);
             else shell_named(a.word, a.rest);
             return;
         }
         if (hops >= shortcut_count) { print("Alias expansion loop.\n"); return; }
         copy(command, expansion);
     }
+}
+
+/* Only programs/other/outdated/cmd uses the classic assembler grammar.
+ * Interactive and nested #SHS commands otherwise enter the C interpreter. */
+static void execute_line(void)
+{
+    if (classic_dispatch) classic_dispatch();
+    else shell_execute();
 }
 
 static char *previous(unsigned age)
@@ -160,8 +182,9 @@ static void remember(void)
     if (stored < HISTORY) ++stored;
 }
 
-void shell_history(void)
+void shell_history(char *args)
 {
+    (void)args;
     for (unsigned n = stored; n; --n) {
         print(previous(n - 1));
         print("\n");
@@ -314,14 +337,16 @@ static int command_get(void)
     return -1;
 }
 
-void shell_main(char *args, int classic)
+int shell_main(char *args, void (*classic)(void))
 {
+    if (!classic && !shell_attached()) return shell_terminal(args);
+    classic_dispatch = classic;
     shell_initial_directory();
     if (!classic) print(welcome);
     if (*args) {
         if (!classic) shell_startup_directory(args);
         copy(command, args);
-        shell_invoke(execute_line, 0, command);
+        execute_line();
     } else if (classic) {
         shell_script("/AUTOEXEC.CMD", 1);
     } else {
@@ -335,18 +360,30 @@ void shell_main(char *args, int classic)
         else {
             if (shell_volume_zero(current_path)) print("0:");
             print(current_path);
-            print(prompt_text);
+            print("> ");
         }
         int status = command_get();
-        if (status < 0) return;
+        if (status < 0) return 0;
         print("\033[4;0z");
-        if (status > 0) shell_invoke(execute_line, 0, command);
+        if (status > 0) execute_line();
     }
 }
 
 #include "echo.c"
 
 #include "script.c"
+
+void shell_usage(void)
+{
+    if (classic_dispatch) classic_stop = 1;
+    print(usage);
+}
+
+void shell_error(void)
+{
+    if (classic_dispatch) classic_stop = 1;
+    print("Operation failed.\n");
+}
 
 #include "process.c"
 
@@ -357,3 +394,5 @@ void shell_main(char *args, int classic)
 #include "files.c"
 
 #include "system.c"
+
+#include "commands.c"
