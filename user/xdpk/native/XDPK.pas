@@ -86,6 +86,30 @@ Result := S;
 for i := 1 to Length(S) do Result[i] := UpCase(S[i]);
 end;
 
+function UnitFolder(const Path, Folder: TString): TString;
+var
+  i: Integer;
+  Volume, Name: TString;
+begin
+// PROCESS_EXEC_PATH can return 0:/kolibrios/... for a volume-backed
+// image. Strip only the numeric volume for the installed-path check.
+i := 1;
+while Path[i] in ['0'..'9'] do Inc(i);
+Name := Upper(Path);
+Volume := '';
+if (i > 1) and (i < Length(Path)) and (Path[i] = ':') and (Path[i + 1] = '/') then
+  begin
+  Volume := Copy(Path, 1, i);
+  Name := Copy(Name, i + 1, Length(Name) - i);
+  end;
+
+// The original XDPASCAL/UNITS belongs to the i386 cross-compiler.
+if (Name = '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX') or (Name = '/SYS/DEVELOP/XDPK') then
+  Result := Volume + '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/UNITS/'
+else
+  Result := Folder + 'units/';
+end;
+
 begin
 SetWriteProcs(nil, @NoticeProc, @WarningProc, @ErrorProc);
 
@@ -128,14 +152,7 @@ InitializeLinker;
 InitializeCodeGen;
 
 Folders[1] := PasFolder;
-// The original XDPASCAL/UNITS still belongs to the i386 target.
-// Only the two installed aliases use the shared native runtime. A
-// relocated or self-built compiler keeps its own adjacent units.
-if (Upper(CompilerPath) = '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX') or
-   (Upper(CompilerPath) = '/SYS/DEVELOP/XDPK') then
-  Folders[2] := '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/UNITS/'
-else
-  Folders[2] := CompilerFolder + 'units/';
+Folders[2] := UnitFolder(CompilerPath, CompilerFolder);
 NumFolders := 2;
 
 CompileProgramOrUnit('system.pas');
