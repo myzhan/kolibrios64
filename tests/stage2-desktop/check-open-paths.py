@@ -133,6 +133,15 @@ def launch(ui, args):
     ui.key('ret')
 
 
+def save_difference(name, expected, actual):
+    offset = next((i for i, (a, b) in enumerate(zip(expected, actual)) if a != b),
+                  min(len(expected), len(actual)))
+    window = slice(max(0, offset-12), offset+20)
+    return (f'{name} first difference at byte {offset}, '
+            f'expected {len(expected)} bytes {expected[window]!r}, '
+            f'found {len(actual)} bytes {actual[window]!r}')
+
+
 def check(work, bin_dir, tools):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
@@ -177,9 +186,20 @@ def check(work, bin_dir, tools):
         def edit(label, name, expected):
             tab = text(label, 158, 150, '000000', 'ffffff')
             ui.wait('CEdit tab ' + label, tab)
-            for key in ('ctrl-home', 'end', 'x', 'ctrl-s'):
+            for key in ('ctrl-home', 'end', 'x'):
                 ui.key(key)
-            ui.wait('saved ' + label, lambda _: volume().read(name) == expected)
+            # Keep keyboard delivery, save completion and the bytes published
+            # at the original long path distinguishable in CI.
+            ui.wait('modified ' + label, text('*'+label, 158, 150, '000000', 'ffffff'))
+            ui.key('ctrl-s')
+            ui.wait('clean tab after save ' + label, tab)
+            try:
+                ui.wait('saved ' + label, lambda _: volume().read(name) == expected)
+            except ValueError as exc:
+                actual = volume().read(name)
+                if actual != expected:
+                    raise ValueError(save_difference(name, expected, actual)) from exc
+                raise
             ui.key('esc')
             ui.wait('closed ' + label, lambda f: not tab(f))
 
