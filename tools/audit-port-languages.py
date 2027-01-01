@@ -512,8 +512,11 @@ def check_code(payload, entry, seen, generated):
                 or 'call    paint_count' not in entry.with_name('paint.inc').read_text()):
             raise ValueError(f'{entry}: missing CEdit typing or selection handling')
         search = entry.with_name('Search.ob07.in').read_text()
-        if not all(marker in search for marker in
-                   ('(* Search.find *)', '(* Text.findNext *)', 'SearchDocument* (')):
+        if (not all(marker in search for marker in
+                    ('(* Search.find *)', '(* Text.findNext *)', 'SearchDocument* (',
+                     '(* Text.wordSel *)', 'PROCEDURE MarkMatches('))
+                or 'preview_matches:' not in entry.with_name('document-actions.inc').read_text()
+                or 'call    preview_matches' not in entry.with_name('paint.inc').read_text()):
             raise ValueError(f'{entry}: missing CEdit search implementation')
         navigation = entry.with_name('Navigation.ob07.in').read_text()
         vector = entry.with_name('Vector.ob07.in').read_text()
