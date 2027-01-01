@@ -108,6 +108,28 @@ The sample contains synthetic packets and requires no audio codec.
 The last command rebuilds both library units into a single relocatable
 ELF64 object that can replace `-logg` when linking a program.
 
+## Build and test jbig2dec 0.11
+
+Include `<stddef.h>` and `<stdint.h>` before `<jbig2.h>` and
+`<jbig2_image.h>`. Link the decoder with `-ljbig2dec`. The first command
+rebuilds a relocatable object from 16 original C sources. The second
+builds a client that compares decoded pages with a raw PBM reference.
+
+```text
+tcc @/kolibrios/develop/tcc/libjbig2dec/build.rsp -o /tmp0/1/jbig2.o
+tcc /kolibrios/develop/tcc/libjbig2dec/selftest.c -ljbig2dec -o /tmp0/1/verify
+/tmp0/1/verify /tmp0/1/in.jb2 /tmp0/1/ref.pbm /tmp0/1/out.pbm
+```
+
+Use trusted test documents with this historical decoder. The 40 files
+under `libjbig2dec/upstream` retain the original KolibriOS bytes.
+[LICENSE](libjbig2dec/LICENSE) and [COPYING](libjbig2dec/COPYING) come
+from the [original jbig2dec 0.11 archive](https://archive.debian.org/debian/pool/main/j/jbig2dec/jbig2dec_0.11.orig.tar.gz)
+(SHA-256 `7e2d8330b36f2765da22043d174827bee0f30db8d78c330904f363275c7dd0b9`).
+Its `jbig2dec.c` matches the KolibriOS file byte for byte. See LICENSE
+for the GPL version 2 or later terms and exceptions for separately
+marked portability files.
+
 ## Build and test OpenJPEG 1.4.0
 
 Include `<openjpeg.h>` and link with `-lopenjpeg -lm`. The SDK contains

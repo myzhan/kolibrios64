@@ -154,6 +154,24 @@ def check_libpng(upstream, manifest, disk):
     print('PASS libpng, 15 original C files, 9 headers, license, README, Makefile and exports')
 
 
+def check_jbig2dec(upstream, manifest, disk):
+    directory = upstream/'contrib/sdk/sources/libjbig2dec'
+    units = re.findall(r'"(\w+\.c)"', (directory/'Tupfile.lua').read_text())
+    headers = [p.name for p in directory.glob('*.h')]
+    if len(set(units)) != 19 or len(headers) != 19:
+        raise ValueError('Unexpected jbig2dec inputs')
+    for name in units+headers+['Makefile', 'Tupfile.lua']:
+        path = SDK+('INCLUDE/' if name in ('jbig2.h','jbig2_image.h') else 'LIBJBIG2DEC/')+name.upper()
+        original = (directory/name).read_bytes()
+        if (ROOT/manifest[path]).read_bytes() != original or disk.read(path) != original:
+            raise ValueError(f'Local or packaged jbig2dec file differs at {path}')
+    for name in ('LICENSE', 'COPYING'):
+        path = SDK+'LIBJBIG2DEC/'+name
+        if disk.read(path) != (ROOT/manifest[path]).read_bytes():
+            raise ValueError(f'Packaged jbig2dec license differs at {path}')
+    print('PASS jbig2dec, 16 library C units, 2 command-line C units, memcmp.c, 19 headers and build files')
+
+
 def check_openjpeg(upstream, manifest, disk):
     directory = upstream/'contrib/sdk/sources/libopenjpeg'
     units = re.findall(r'"(\w+\.c)"', (directory/'Tupfile.lua').read_text())
@@ -228,6 +246,7 @@ def check(upstream, ramdisk):
     disk = read(ramdisk.read_bytes(), long_names=True)
     check_zlib(upstream, manifest, disk)
     check_libpng(upstream, manifest, disk)
+    check_jbig2dec(upstream, manifest, disk)
     check_openjpeg(upstream, manifest, disk)
     check_libvorbis(upstream, manifest, disk)
     check_libogg(upstream, manifest, disk)

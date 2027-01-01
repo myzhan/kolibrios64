@@ -3756,6 +3756,15 @@ tcc @/kolibrios/develop/tcc/build/outline.rsp -o /tmp0/1/outline
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-expat.py --bin-dir build/fasm2`。两个编译器分别编译原版 Expat 及两个程序，按字节核对输出和错误信息。流式测试让中文标签跨过 8192 字节边界，检查恰好 16 KiB 的输入、内部实体、默认属性和空文档。文件测试覆盖大小端 UTF-16、Latin-1、320 条记录、截断及路径不存在。原版参考仓可用时，另读 Mesa 的 `wayland-drm.xml`。
 
+### 在系统内重建 jbig2dec 0.11
+
+```sh
+python3 -B tools/gen-ktcc-jbig2dec.py --check
+python3 -B tests/stage2-desktop/check-ktcc-libjbig2dec.py --bin-dir build/fasm2
+```
+
+生成器核对 167108 字节的 `libjbig2dec.a` 和 24 个公开入口。两套客机编译器重建原版库、交叉链接、运行原版算术编码和 Huffman 自测。专项构造 37×29 黑白 MMR 页面，分片输入顺序文件、随机访问文件和分开的全局及页面流，逐页比对 28 页 PBM。测试只用合成数据，见 [终端示例和许可来源](../user/ktcc/README.md#build-and-test-jbig2dec-011)。
+
 ### 在系统内重建 OpenJPEG 1.4.0
 
 ```sh

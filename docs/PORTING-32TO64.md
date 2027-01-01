@@ -11811,3 +11811,7 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 安装版和自编版共用 C 启动回调。自编版识别 ELF64 回调节和显式放入相应节的 C 函数指针，保留原版解析器。初始化按数字优先级执行，退出时先执行用户的 `atexit`，再逆序执行清理回调。`_Exit` 跳过清理。引用数组起始符号的程序可自行遍历该数组。
 
 [客机回归](../tests/stage2-desktop/check-ktcc-tinycc-shared.py) 还检查自编版的 `__start_hooks` 与 `__stop_hooks`、递归 main、混合手工遍历、错误优先级保护和 3 MiB BSS 分段布局。45 条命令中包含上一轮的共享库用例。
+
+## 1423. 原版 jbig2dec 0.11 图像解码器
+
+[库专项](../tests/stage2-desktop/check-ktcc-libjbig2dec.py) 在 KTCC 和自举 TinyCC 中分别编译原版 16 个 C 单元并交叉链接，核对 24 个公开入口。40 份原始文件按字节保留，独立头文件选择适用于 64 位的类型。同版原发行包的 LICENSE 和 COPYING 随源码提供，见 [来源和校验值](../user/ktcc/README.md#build-and-test-jbig2dec-011)。测试使用合成的 MMR 数据，28 页全部与参考位图一致。

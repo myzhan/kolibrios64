@@ -445,7 +445,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         for sample in gen_entropy tlsloop; do
                 assemble "user/ktcc/mbedtls/$sample.inc" "$root/build/user-ktcc/$sample.bin"
         done
-        for lib in gb network sdl shell tcc1 tcc sound box_lib img c m console http mbedtls cryptal z png16 jpeg ogg vorbis vorbisenc vorbisfile openjpeg; do
+        for lib in gb network sdl shell tcc1 tcc sound box_lib img c m console http mbedtls cryptal z png16 jpeg ogg vorbis vorbisenc vorbisfile openjpeg jbig2dec; do
                 assemble "user/ktcc/lib/lib$lib.inc" "$root/build/user-ktcc/lib$lib.a"
         done
         mkdir -p "$root/build/user-hwprobe"

@@ -76,3 +76,6 @@ user/ktcc/expat/upstream/** -text -whitespace
 user/ktcc/libogg/upstream/** -text -whitespace
 user/ktcc/libvorbis/upstream/** -text -whitespace
 user/ktcc/libopenjpeg/upstream/** -text -whitespace
+user/ktcc/libjbig2dec/upstream/** -text -whitespace
+user/ktcc/libjbig2dec/LICENSE -text -whitespace
+user/ktcc/libjbig2dec/COPYING -text -whitespace
