@@ -492,6 +492,17 @@ def check_code(payload, entry, seen, generated):
                      '(* Text.searchScroll *)', '(* Text.mouse *)', 'NavigateDocument* ('))
                 or '(* Lines.ob07 *)' not in vector or 'PROCEDURE SpliceRows(' not in vector):
             raise ValueError(f'{entry}: missing CEdit line index or navigation')
+        mouse = entry.with_name('Mouse.ob07.in').read_text()
+        handlers = actions.read_text()
+        if ('(* Text.selectWord *)' not in source
+                or '(* Mouse.ob07.in *)' not in navigation
+                or 'result := MouseEvent(text,x,y)' not in navigation
+                or not all(marker in mouse for marker in
+                           ('PROCEDURE MouseEvent(', '(* CEdit.click *)',
+                            '(* CEdit.MouseEvent delay *)', '(* CEdit.MouseEvent tolerance *)',
+                            'selectWord(text.tab,text.line', 'state+Repeat'))
+                or 'track_document:' not in handlers or 'SYSTEM_POINTER_CLIENT' not in handlers):
+            raise ValueError(f'{entry}: missing CEdit mouse selection or tracking')
         codec = entry.with_name('Codec.ob07.in').read_text()
         if not all(marker in codec for marker in
                    ('(* Encodings.InitCP866 *)', '(* Encodings.InitCP1251 *)', '(* RW.input *)',
