@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 #include <mbedtls/ssl.h>
+#include <mbedtls/ssl_internal.h>
 #include <mbedtls/ssl_cache.h>
 #include <mbedtls/ssl_cookie.h>
 #include <mbedtls/ssl_ticket.h>
@@ -152,6 +153,47 @@ static int verify_cookie(void *ctx,const unsigned char *buf,size_t n,
     return rc;
 }
 
+/* The original DLL also exports these version and signature descriptors.
+   Check their C ABI against the installed headers and bundled test certificate. */
+static int descriptors(void)
+{
+    unsigned char ver[2];
+    int major,minor;
+    CALL(mbedtls_ssl_write_version)(3,3,MBEDTLS_SSL_TRANSPORT_STREAM,ver);
+    EXPECT(ver[0]==3 && ver[1]==3);
+    CALL(mbedtls_ssl_read_version)(&major,&minor,MBEDTLS_SSL_TRANSPORT_STREAM,ver);
+    EXPECT(major==3 && minor==3);
+    CALL(mbedtls_ssl_write_version)(3,3,MBEDTLS_SSL_TRANSPORT_DATAGRAM,ver);
+    EXPECT(ver[0]==0xfe && ver[1]==0xfd);
+    CALL(mbedtls_ssl_read_version)(&major,&minor,MBEDTLS_SSL_TRANSPORT_DATAGRAM,ver);
+    EXPECT(major==3 && minor==3);
+
+    mbedtls_ssl_sig_hash_set_t map;
+    CALL(mbedtls_ssl_sig_hash_set_const_hash)(&map,MBEDTLS_MD_NONE);
+    CALL(mbedtls_ssl_sig_hash_set_add)(&map,MBEDTLS_PK_RSA,MBEDTLS_MD_SHA256);
+    CALL(mbedtls_ssl_sig_hash_set_add)(&map,MBEDTLS_PK_ECDSA,MBEDTLS_MD_SHA384);
+    EXPECT(CALL(mbedtls_ssl_sig_hash_set_find)(&map,MBEDTLS_PK_RSA)==MBEDTLS_MD_SHA256);
+    EXPECT(CALL(mbedtls_ssl_sig_hash_set_find)(&map,MBEDTLS_PK_ECDSA)==MBEDTLS_MD_SHA384);
+    EXPECT(CALL(mbedtls_ssl_hash_from_md_alg)(MBEDTLS_MD_SHA256)==MBEDTLS_SSL_HASH_SHA256);
+    EXPECT(CALL(mbedtls_ssl_md_alg_from_hash)(MBEDTLS_SSL_HASH_SHA256)==MBEDTLS_MD_SHA256);
+    EXPECT(CALL(mbedtls_ssl_sig_from_pk_alg)(MBEDTLS_PK_RSA)==MBEDTLS_SSL_SIG_RSA);
+    EXPECT(CALL(mbedtls_ssl_pk_alg_from_sig)(MBEDTLS_SSL_SIG_RSA)==MBEDTLS_PK_RSA);
+
+    mbedtls_x509_crt server;
+    uint32_t flags=0;
+    const mbedtls_ssl_ciphersuite_t *info=mbedtls_ssl_ciphersuite_from_id(
+        MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256);
+    EXPECT(info!=NULL);
+    mbedtls_x509_crt_init(&server);
+    OK(mbedtls_x509_crt_parse_der(&server,mbedtls_test_srv_crt_rsa_sha256_der,
+                                mbedtls_test_srv_crt_rsa_sha256_der_len));
+    EXPECT(CALL(mbedtls_ssl_sig_from_pk)(&server.pk)==MBEDTLS_SSL_SIG_RSA);
+    OK(CALL(mbedtls_ssl_check_cert_usage)(&server,info,MBEDTLS_SSL_IS_SERVER,&flags));
+    EXPECT(!flags);
+    mbedtls_x509_crt_free(&server);
+    return 0;
+}
+
 static int describe_suite(void)
 {
     const int *list=CALL(mbedtls_ssl_list_ciphersuites)();
@@ -216,6 +258,10 @@ static int configure(int i,int mode)
         CALL(mbedtls_ssl_conf_encrypt_then_mac)(conf,MBEDTLS_SSL_ETM_ENABLED);
         CALL(mbedtls_ssl_conf_extended_master_secret)(conf,MBEDTLS_SSL_EXTENDED_MS_ENABLED);
         CALL(mbedtls_ssl_conf_legacy_renegotiation)(conf,MBEDTLS_SSL_LEGACY_NO_RENEGOTIATION);
+        static const unsigned char period[8]={0,0,0,0,0,16,0,0};
+        CALL(mbedtls_ssl_conf_renegotiation_period)(conf,period);
+        CALL(mbedtls_ssl_conf_renegotiation_enforced)(conf,16);
+        EXPECT(!memcmp(conf->renego_period,period,sizeof(period)) && conf->renego_max_records==16);
         CALL(mbedtls_ssl_conf_renegotiation)(conf,MBEDTLS_SSL_RENEGOTIATION_DISABLED);
         CALL(mbedtls_ssl_conf_truncated_hmac)(conf,MBEDTLS_SSL_TRUNC_HMAC_DISABLED);
         CALL(mbedtls_ssl_conf_cbc_record_splitting)(conf,MBEDTLS_SSL_CBC_RECORD_SPLITTING_ENABLED);
@@ -243,6 +289,10 @@ static int configure(int i,int mode)
         OK(CALL(mbedtls_ssl_conf_psk)(conf,psk,sizeof(psk),identity,sizeof(identity)-1));
     }
     OK(CALL(mbedtls_ssl_setup)(&e->ssl,conf));
+    if (mode==CACHE) {
+        OK(CALL(mbedtls_ssl_check_curve)(&e->ssl,curves[0]));
+        OK(CALL(mbedtls_ssl_check_sig_hash)(&e->ssl,hashes[0]));
+    }
     return connect_bio(e);
 }
 
@@ -353,6 +403,7 @@ static int test_pair(int mode)
 
 static int test_all(void)
 {
+    OK(descriptors());
     OK(describe_suite());
     OK(mbedtls_ctr_drbg_seed(&rng,mbedtls_entropy_func,&entropy,identity,sizeof(identity)-1));
     OK(mbedtls_ctr_drbg_random(&rng,psk,sizeof(psk)));

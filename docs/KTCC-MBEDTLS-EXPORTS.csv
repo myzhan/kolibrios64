@@ -508,10 +508,10 @@ mbedtls_ssl_cache_init,ssl_cache.o,function,called,sdk-tls.c
 mbedtls_ssl_cache_set,ssl_cache.o,function,called,sdk-tls.c
 mbedtls_ssl_cache_set_max_entries,ssl_cache.o,function,called,sdk-tls.c
 mbedtls_ssl_cache_set_timeout,ssl_cache.o,function,called,sdk-tls.c
-mbedtls_ssl_check_cert_usage,ssl_tls.o,function,address only,
-mbedtls_ssl_check_curve,ssl_tls.o,function,address only,
+mbedtls_ssl_check_cert_usage,ssl_tls.o,function,called,sdk-tls.c
+mbedtls_ssl_check_curve,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_check_pending,ssl_tls.o,function,called,sdk-tls.c
-mbedtls_ssl_check_sig_hash,ssl_tls.o,function,address only,
+mbedtls_ssl_check_sig_hash,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_ciphersuite_from_id,ssl_ciphersui.o,function,called,sdk-tls.c
 mbedtls_ssl_ciphersuite_from_string,ssl_ciphersui.o,function,called,sdk-tls.c
 mbedtls_ssl_ciphersuite_uses_ec,ssl_ciphersui.o,function,called,sdk-tls.c
@@ -550,8 +550,8 @@ mbedtls_ssl_conf_psk,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_psk_cb,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_read_timeout,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_renegotiation,ssl_tls.o,function,called,sdk-tls.c
-mbedtls_ssl_conf_renegotiation_enforced,ssl_tls.o,function,address only,
-mbedtls_ssl_conf_renegotiation_period,ssl_tls.o,function,address only,
+mbedtls_ssl_conf_renegotiation_enforced,ssl_tls.o,function,called,sdk-tls.c
+mbedtls_ssl_conf_renegotiation_period,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_rng,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_session_cache,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_session_tickets,ssl_tls.o,function,called,sdk-tls.c
@@ -600,20 +600,20 @@ mbedtls_ssl_handshake_free,ssl_tls.o,function,address only,
 mbedtls_ssl_handshake_server_step,ssl_srv.o,function,address only,
 mbedtls_ssl_handshake_step,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_handshake_wrapup,ssl_tls.o,function,address only,
-mbedtls_ssl_hash_from_md_alg,ssl_tls.o,function,address only,
+mbedtls_ssl_hash_from_md_alg,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_init,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_list_ciphersuites,ssl_ciphersui.o,function,called,sdk-tls.c
-mbedtls_ssl_md_alg_from_hash,ssl_tls.o,function,address only,
+mbedtls_ssl_md_alg_from_hash,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_optimize_checksum,ssl_tls.o,function,address only,
 mbedtls_ssl_parse_certificate,ssl_tls.o,function,address only,
 mbedtls_ssl_parse_change_cipher_spec,ssl_tls.o,function,address only,
 mbedtls_ssl_parse_finished,ssl_tls.o,function,address only,
-mbedtls_ssl_pk_alg_from_sig,ssl_tls.o,function,address only,
+mbedtls_ssl_pk_alg_from_sig,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_prepare_handshake_record,ssl_tls.o,function,address only,
 mbedtls_ssl_psk_derive_premaster,ssl_tls.o,function,address only,
 mbedtls_ssl_read,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_read_record,ssl_tls.o,function,address only,
-mbedtls_ssl_read_version,ssl_tls.o,function,address only,
+mbedtls_ssl_read_version,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_recv_flight_completed,ssl_tls.o,function,address only,
 mbedtls_ssl_renegotiate,ssl_tls.o,function,address only,
 mbedtls_ssl_resend,ssl_tls.o,function,address only,
@@ -637,11 +637,11 @@ mbedtls_ssl_set_mtu,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_set_session,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_set_timer_cb,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_setup,ssl_tls.o,function,called,sdk-tls.c
-mbedtls_ssl_sig_from_pk,ssl_tls.o,function,address only,
-mbedtls_ssl_sig_from_pk_alg,ssl_tls.o,function,address only,
-mbedtls_ssl_sig_hash_set_add,ssl_tls.o,function,address only,
-mbedtls_ssl_sig_hash_set_const_hash,ssl_tls.o,function,address only,
-mbedtls_ssl_sig_hash_set_find,ssl_tls.o,function,address only,
+mbedtls_ssl_sig_from_pk,ssl_tls.o,function,called,sdk-tls.c
+mbedtls_ssl_sig_from_pk_alg,ssl_tls.o,function,called,sdk-tls.c
+mbedtls_ssl_sig_hash_set_add,ssl_tls.o,function,called,sdk-tls.c
+mbedtls_ssl_sig_hash_set_const_hash,ssl_tls.o,function,called,sdk-tls.c
+mbedtls_ssl_sig_hash_set_find,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_ticket_free,ssl_ticket.o,function,called,sdk-tls.c
 mbedtls_ssl_ticket_init,ssl_ticket.o,function,called,sdk-tls.c
 mbedtls_ssl_ticket_parse,ssl_ticket.o,function,called,sdk-tls.c
@@ -655,7 +655,7 @@ mbedtls_ssl_write_change_cipher_spec,ssl_tls.o,function,address only,
 mbedtls_ssl_write_finished,ssl_tls.o,function,address only,
 mbedtls_ssl_write_handshake_msg,ssl_tls.o,function,address only,
 mbedtls_ssl_write_record,ssl_tls.o,function,address only,
-mbedtls_ssl_write_version,ssl_tls.o,function,address only,
+mbedtls_ssl_write_version,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_strerror,error.o,function,called,sdk-platform.c
 mbedtls_sysfn_14_poll,kolibri.o,function,called,sdk-platform.c
 mbedtls_sysfn_18_4_poll,kolibri.o,function,called,sdk-platform.c

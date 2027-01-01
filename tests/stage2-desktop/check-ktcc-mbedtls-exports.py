@@ -100,7 +100,7 @@ def check(work,bin_dir,write_map=False):
     offline.mkdir()
     check_clients(offline,bin_dir,files,{'writer':HERE/'sdk-writer.c'},expected,objects,evidence,work/'trace.h')
     observed = {name for name,owners in evidence.items() if owners}
-    assert objects <= observed and len(observed) == 576, len(observed)
+    assert objects <= observed and len(observed) == 591, len(observed)
     report(expected,objects,provider,evidence,write_map)
     print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
 
