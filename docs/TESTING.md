@@ -531,7 +531,7 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 sh
 
 ## 路径编码和动态通知
 
-- `python3 tests/stage2-desktop/check-kpck-exec.py --bin-dir build/fasm2` 验证三种 KPCK 方法、挂起恢复、页面调整及损坏程序和非原生镜像拒绝。另验证压缩库加载压缩依赖、三种路径编码及连续五次失败后的回滚。带编码的程序启动用例检查路径解码、调试挂起和无效指针。
+- `python3 tests/stage2-desktop/check-kpck-exec.py --bin-dir build/fasm2` 验证三种 KPCK 方法、挂起恢复、页面调整及损坏程序和非原生镜像拒绝。fasm2 生成独立的 Linux x86-64 静态可执行文件和 AMD64 可重定位文件。内核须拒绝直接启动这两类 ELF、KPCK 压缩的 Linux 程序和原版 MENUET01，随后仍能启动原生程序。另验证压缩库加载压缩依赖、三种路径编码及连续五次失败后的回滚。带编码的程序启动用例检查路径解码、调试挂起和无效指针。
 - `python3 tests/stage2-desktop/check-directory-alias.py --bin-dir build/fasm2` 通过 SearchAP 绑定目录，验证完整路径分量匹配、冲突拒绝和 USB 拔出后重新绑定，同时检查设备根枚举、分区访问和拔出后的分页失效。
 - `python3 tests/stage2-desktop/check-readlink.py --bin-dir build/fasm2` 在只读 EXT2 和 EXT4 上检查链接原文、长短链接、截断、终止符计数、坏地址和错误返回。
 - `python3 tests/stage2-desktop/check-current-dir.py --bin-dir build/fasm2` 验证工作目录继承、线程隔离、相对路径、数字卷、三种编码和短缓冲区。检查子功能 78 的跨页写入、终止符空间不足以及 UTF-8 和 UTF-16LE 截断边界。
@@ -3272,15 +3272,17 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子生成的 12,000 个十进制格式和 4,096 个十六进制格式的 binary64 样本与系统 snprintf 逐字节对比。客机另测 `%a`、`%A` 和 x87 `long double` 的精度、舍入及极值。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译十个程序。ktcc-dll.c 循环装载 Unicode 库、查符号、调用计数函数并卸载，defgen.c 生成的定义文件按字节核对四个导出名和顺序。shell_test.c 查询终端 PID，输入 ab、退格、c 和回车后核对 ac，再检查单键读取。file_io.c 检查追加、分块写入、定位回读和退出清理，默认写入 131585 字节。ktcc-math.c 另测无符号 64 位整数与三种浮点类型互转。math_test.c 和 ktcc-math.c 覆盖 31 个数学函数、x87 控制字恢复、次正规数、带符号零、无穷和 NaN。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。
 
-### KTCC 浮点和 UTF-8 输入
+### KTCC 浮点、UTF-8 和宽字符流
 
 ```sh
 python3 -B tests/stage2-desktop/check-ktcc-hexfloat.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-stream-scan.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-wchar.py --bin-dir build/fasm2
 ```
 
 - `check-ktcc-hexfloat.py` 在 x86-64 或可运行 x86-64 程序的 macOS 宿主上，对照系统 `strtof`、`strtod` 和 `strtold` 完成 36,000 次十六进制输入转换。客机覆盖舍入边界、次正规数、无穷、NaN、字段宽度和文件分隔符。
 - `check-ktcc-stream-scan.py` 先用二进制文件和终端按键验证读取位置、宽度与跨行输入。随后用内置运行库和显式 `-lc` 各编译执行一次 `ktcc-wide-scan.c`，检查 UTF-8 字符范围、按字节计数的 `%n`、缓冲区边界、四字节分隔符回读、截断序列及 `EILSEQ`。
+- `check-ktcc-wchar.py` 核对 libc.a 中七个成员的 79 个符号与两个内联函数。自动链接、显式 `-lc`、客机自举编译器和 libtcc 使用同一份 UTF-8 源文件。检查流方向、短缓冲区、嵌入零、四字节字符回退、非法编码和标准流重定向。最终从 FAT 读回三个输出文件核对字节。
 
 ### 原版 TinyCC 测试和 libtcc
 
