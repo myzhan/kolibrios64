@@ -4,7 +4,7 @@
 typedef long fpos_t;
 enum { RD=1, WR=2, APP=4, CON=8, TEMP=16, OWNBUF=32, LINEBUF=64, DIRTY=128,
        ENDPOINT=256, USERFILE=512, BARE_FD=1024, FD_SHIFT=11,
-       SHARED=8192, ACTIVE=16384 };
+       SHARED=8192, ACTIVE=16384, BYTE_STREAM=32768, WIDE_STREAM=65536 };
 enum { IO_FULL=0, IO_LINE=1, IO_NONE=2, IO_SIZE=1024, TMP_SIZE=32 };
 /* Export the objects as well as the original pointers. freopen resets
    the selected FILE in place, so both spellings follow redirection. */
@@ -666,9 +666,20 @@ int fsetpos(FILE *f,const fpos_t *pos) {
 }
 void rewind(FILE *f) { fseek(f,0,0); clearerr(f); }
 
+/* Keep orientation on the FILE, independently of its descriptor and
+   buffering. Only reopening the stream clears it. */
+static int byte_stream(FILE *f) {
+    if(!f || !f->flags || (f->flags&WIDE_STREAM)) {
+        stream_error(f,-1);
+        return 0;
+    }
+    f->flags|=BYTE_STREAM;
+    return 1;
+}
+
 /* A failed wide scanset match must leave the entire scalar available,
    even on a pipe or terminal. pos always names the next logical byte. */
-static int stream_unread(FILE *f,const unsigned char *bytes,unsigned n) {
+int __k64_stream_unread(FILE *f,const unsigned char *bytes,unsigned n) {
     if(!f || !(f->flags&RD) || activate(f) || n>sizeof(f->lookahead)-f->pushed || flush_output(f)) return 0;
     if(!(f->flags&(CON|ENDPOINT))) {
         if(f->pos<n) return 0;
@@ -680,11 +691,11 @@ static int stream_unread(FILE *f,const unsigned char *bytes,unsigned n) {
 }
 int ungetc(int c,FILE *f) {
     unsigned char byte=c;
-    if(!f || c==-1 || f->pushed || !stream_unread(f,&byte,1)) return -1;
+    if(c==-1 || !byte_stream(f) || f->pushed || !__k64_stream_unread(f,&byte,1)) return -1;
     return byte;
 }
 
-static size_t read_buffered(FILE *f,char *p,size_t bytes) {
+size_t __k64_read_buffered(FILE *f,char *p,size_t bytes) {
     if(activate(f) || flush_output(f) || f->eof) return 0;
     size_t done=0;
     while(done<bytes && f->pushed) {
@@ -712,7 +723,7 @@ static size_t read_buffered(FILE *f,char *p,size_t bytes) {
     return done;
 }
 
-static size_t write_buffered(FILE *f,const char *p,size_t bytes) {
+size_t __k64_write_buffered(FILE *f,const char *p,size_t bytes) {
     if(activate(f)) return 0;
     f->pushed=0;
     if(!f->capacity) return direct_io(f,(char *)p,bytes,1);
@@ -748,16 +759,17 @@ static size_t write_buffered(FILE *f,const char *p,size_t bytes) {
 
 static int valid_transfer(FILE *f,const void *p,size_t size,size_t n,int required) {
     if(!size || !n) return 0;
-    if(!f || !p || !(f->flags&required)) stream_error(f,-1);
+    if(!byte_stream(f)) return 0;
+    if(!p || !(f->flags&required)) stream_error(f,-1);
     else if(n>(size_t)-1/size) stream_error(f,-10);
     else return 1;
     return 0;
 }
 size_t fread(void *p,size_t s,size_t n,FILE *f) {
-    return valid_transfer(f,p,s,n,RD)?read_buffered(f,p,s*n)/s:0;
+    return valid_transfer(f,p,s,n,RD)?__k64_read_buffered(f,p,s*n)/s:0;
 }
 size_t fwrite(const void *p,size_t s,size_t n,FILE *f) {
-    return valid_transfer(f,p,s,n,WR)?write_buffered(f,p,s*n)/s:0;
+    return valid_transfer(f,p,s,n,WR)?__k64_write_buffered(f,p,s*n)/s:0;
 }
 int fgetc(FILE *f) {
     unsigned char c;
@@ -793,7 +805,7 @@ int k64_console_key(int split,int nonblock) {
     return key&255;
 }
 char *fgets(char *dst,int limit,FILE *f) {
-    if(!dst || limit<1) { errno=EINVAL; return 0; }
+    if(!dst || limit<1 || !byte_stream(f)) { errno=EINVAL; return 0; }
     int n=0;
     while(n<limit-1) {
         int c=fgetc(f);
@@ -812,6 +824,7 @@ char *gets(char *dst) {
     return dst;
 }
 int fputs(const char *s,FILE *f) {
+    if(!byte_stream(f)) return -1;
     size_t n=strlen(s);
     return fwrite(s,1,n,f)==n?0:-1;
 }

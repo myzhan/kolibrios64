@@ -16,13 +16,16 @@ CASE = ['wcscasecmp', 'wcsncasecmp']
 WIDTH = ['wcwidth', 'wcswidth']
 INTEGERS = 'wcstol wcstoul wcstoll_r wcstoll wcstoull_r wcstoull'.split()
 FLOATS = ['wcstod', 'wcstold']
+STREAMS = 'fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fputws'.split()
 SOURCES = {
+    'stdio': STREAMS,
     'string': STRINGS + CASE + WIDTH,
     'stdlib': CONVERSIONS + INTEGERS + FLOATS,
     'ctype': CTYPE,
 }
 HEADERS = ['ctype/local.h', 'ctype/utf8alpha.h', 'ctype/utf8print.h', 'include/wctype.h']
 EXPORTS = {
+    'widestdio': STREAMS,
     'widestr': STRINGS,
     'multibyte': [name for name in CONVERSIONS if not name.endswith('_r')],
     'widectype': CTYPE + CASE,
@@ -96,7 +99,70 @@ def change(text, old, new):
     return text.replace(old, new)
 
 
+def stream(name, text):
+    """Use the K64 buffer and access checks in the newlib stdio wrappers."""
+    text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)
+    text = re.sub(r'(?m)^(wint_t|int|wchar_t \*)\n_DEFUN ?\(_', r'static \1\n_DEFUN(_', text)
+    if name == 'fwide':
+        text = change(text, 'int ret;', 'int ret;\n  if (!fp || !fp->flags) { errno=EINVAL; return 0; }')
+        return text.replace('fp->_flags2', 'fp->flags').replace('fp->_flags', 'fp->flags')
+    if name == 'fputws':
+        # Use the buffered branch, sending each conversion in one transfer.
+        start = text.index('#ifdef _FVWRITE_IN_STREAMIO')
+        end = text.index('#else', start)
+        text = text[:start] + text[end+5:].replace('#endif', '', 1)
+        text = change(text, 'if (cantwrite (ptr, fp) != 0)\n    goto error;', 'mbstate_t state={0};')
+        text = change(text, 'size_t i = 0;', '')
+        text = change(text, '_wcsrtombs_r (ptr, buf, &ws, sizeof (buf), &fp->_mbstate)',
+                      'wcsrtombs(buf, &ws, sizeof(buf), &state)')
+        start = text.index('while (i < nbytes)')
+        end = text.index('    }\n  while (ws', start)
+        text = text[:start] + 'if (nbytes && __k64_write_buffered(fp,buf,nbytes)!=nbytes) goto error;\n' + text[end:]
+        text = change(text, 'error:', 'error:\n  fp->error=1;')
+    if name in ('fgetwc', 'fgetws', 'fputwc', 'fputws', 'ungetwc'):
+        mode = 'WR' if name.startswith('fput') else 'RD'
+        failure = {'fgetws':'NULL', 'fputws':'-1'}.get(name, 'WEOF')
+        text = change(text.replace('ORIENT (', 'ORIENT('), 'ORIENT(fp, 1);',
+                      f'if (!wide_access(fp,{mode})) return {failure};')
+    if name == 'fgetwc':
+        start = text.index('  wchar_t wc;')
+        text = text[:start] + '  return wide_read(fp);' + text[text.index('\n}', start):]
+    if name == 'fgetws':
+        start = text.index('  size_t nconv;')
+        text = text[:start]+text[text.index('  _newlib_flockfile_start', start):]
+        start = text.index('  if (fp->_r')
+        text = text[:start]+r"""  wsp = ws;
+  while (n-- > 1) {
+      wint_t c=__fgetwc(ptr, fp);
+      if (c==WEOF) {
+          if (fp->error || wsp==ws) goto error;
+          break;
+      }
+      *wsp++=c;
+      if (c==L'\n') break;
+  }
+""" + text[text.index('  *wsp++ =', start):]
+    if name in ('fputwc', 'ungetwc'):
+        text = change(text, 'char buf[MB_LEN_MAX];', 'char buf[MB_LEN_MAX];\n  mbstate_t state={0};')
+        text = change(text.replace('_wcrtomb_r (', '_wcrtomb_r('),
+                      '_wcrtomb_r(ptr, buf, wc, &fp->_mbstate)', 'wcrtomb(buf, wc, &state)')
+        text = change(text, 'fp->_flags |= __SERR;', 'fp->error=1;')
+        if name == 'fputwc':
+            start = text.index('  size_t i, len;')
+            text = text[:start]+'  size_t len;\n  '+text[text.index('if ((len =', start):]
+            start = text.index('\n    }\n\n  for (i =')
+            text = text[:start]+'\n  if (__k64_write_buffered(fp,buf,len)!=len) return WEOF;\n'+text[text.index('  return (wint_t) wc;',start):]
+        else:
+            start = text.index('  else\n    while (len--')
+            text = text[:start]+"""  else if (fp->pushed || !__k64_stream_unread(fp,(unsigned char *)buf,len))
+    wc = WEOF;
+""" + text[text.index('  _newlib_flockfile_end', start):]
+    return text
+
+
 def adapt(name, text):
+    if name in STREAMS:
+        text = stream(name, text)
     if name in INTEGERS:
         text = integer(name, text)
     if name in FLOATS:
@@ -196,7 +262,12 @@ def build(app, source):
     limits = (app/'include/limits.h').read_text()
     limits = limits[limits.index('#define INT_MAX'):limits.index('#ifndef ARG_MAX')]
     limits = re.sub(r'(?m)^#define MB_LEN_MAX.*$', '', limits)
+    stdio = (app/'include/stdio.h').read_text()
+    file_type = stdio[stdio.index('struct K64File {'):stdio.index('#pragma pack(pop)')]
+    flags = (app/'streams.c').read_text().split('/* Export the objects')[0]
     return {
+        'widestdio': (common + file_type + flags + compact((app/'newlib/streams.h').read_text())
+                      + body('stdio', STREAMS)),
         'widestr': common + body('string', STRINGS),
         'multibyte': common + body('stdlib', CONVERSIONS),
         'widectype': (classified + constants + 'int strcmp(const char *,const char *);\n' +

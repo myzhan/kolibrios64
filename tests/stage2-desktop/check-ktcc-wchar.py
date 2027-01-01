@@ -19,6 +19,7 @@ mbsrtowcs wcsrtombs mblen mbtowc wctomb mbstowcs wcstombs'''.split())
 
 
 UNITS = {
+    'widestdio.o': set('fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fputws'.split()),
     'widestr.o': WIDE,
     'multibyte.o': MB,
     'widectype.o': set('''iswalnum iswalpha iswblank iswcntrl iswctype iswdigit iswgraph
@@ -97,17 +98,20 @@ int main(void) {
         status = 42 if cmd in ('!/number','!/numlib') else int(i in errors)
         assert rc == status and marker in out, (cmd,rc,out[-480:])
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
+    assert disk.read('/WORDS') == "Aé中🚀\0尾\n末".encode()
+    assert disk.read('/LONGUTF') == ("字"*341+"🚀").encode()
+    assert disk.read('/OUTUTF') == "🚀".encode()
     obj = disk.read('/WIDE.O')
     assert obj == disk.read('/AGAIN.O')
     table = symbols(obj)
     used = {n for n,(_,section,_,_) in table.items() if not section}
     expected = set.union(*UNITS.values())
-    assert len(expected)==69 and expected <= used, expected-used
+    assert len(expected)==79 and expected <= used, expected-used
     for wrapper in ('wcstoimax', 'wcstoumax'):
         bind,section,_,_ = table[wrapper]
         assert bind==0 and section, (wrapper,table[wrapper])
-    print('PASS 69 runtime symbols, 2 local intmax helpers and standalone wcstod dependencies')
-    print('PASS all 71 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
+    print('PASS 79 runtime symbols, 2 local intmax helpers and standalone wcstod dependencies')
+    print('PASS all 81 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
     print('PASS byte-identical AMD64 objects, invalid literal diagnostics and output preservation')
 
 

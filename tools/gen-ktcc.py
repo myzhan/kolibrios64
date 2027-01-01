@@ -1751,7 +1751,7 @@ static void k64_atomic_assign(int op, int post);
     streams, perror_source = (app/'streams.c').read_text().split('/* K64_PERROR */')
     # User-supplied FILE storage must match the embedded and archive runtimes.
     stdio = (app/'include/stdio.h').read_text()
-    file_types = stdio[stdio.index('typedef struct K64File {'):stdio.index('#pragma pack(pop)')]
+    file_types = stdio[stdio.index('#ifndef K64_FILE_DECLARED'):stdio.index('#pragma pack(pop)')]
     file_types += (app/'include/errno.h').read_text()+'\n'+(app/'include/fcntl.h').read_text()+'\n'
     # Use the same CP866 scalar table and UTF-8 validator as window titles.
     # Paths have stricter error handling and a different byte limit.

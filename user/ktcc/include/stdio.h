@@ -18,7 +18,11 @@ typedef long fpos_t;
 /* Storage for fopen_r. Keep the runtime's native alignment even inside
    a packed application header. The members are private to stdio. */
 #pragma pack(push,8)
-typedef struct K64File {
+#ifndef K64_FILE_DECLARED
+#define K64_FILE_DECLARED
+typedef struct K64File FILE;
+#endif
+struct K64File {
     unsigned flags;
     int endpoint;
     int eof, error, pushed;
@@ -27,7 +31,7 @@ typedef struct K64File {
     size_t capacity, used, next;
     struct K64File *link;
     unsigned char lookahead[4]; /* one UTF-8 scalar, in reverse order */
-} FILE;
+};
 #pragma pack(pop)
 /* Keep the original pointer symbols available to existing objects and
    to code that undefines the macros. The addresses are link-time constants,

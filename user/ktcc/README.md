@@ -1797,9 +1797,9 @@ int main(void) {
 }
 ```
 
-The SDK installs 74 original newlib C sources and four headers under
-`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile six runtime
-units on demand. The same units in `libc.a` export 69 functions.
+The SDK installs 84 original newlib C sources and four headers under
+`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile seven runtime
+units on demand. The same units in `libc.a` export 79 functions.
 
 | Member | Functions | Header and purpose |
 | --- | ---: | --- |
@@ -1809,6 +1809,7 @@ units on demand. The same units in `libc.a` export 69 functions.
 | `widewidth.o` | 2 | `<wchar.h>` terminal column counts |
 | `wideint.o` | 4 | `<wchar.h>` signed and unsigned long and long long parsing |
 | `widefloat.o` | 3 | `<wchar.h>` float, double and long double parsing |
+| `widestdio.o` | 10 | `<wchar.h>` stream orientation, scalar and line I/O |
 
 The classification tables follow the upstream Unicode 5.2 data. Case
 mapping operates on single scalars. For terminal layout, `wcwidth` and
@@ -1830,8 +1831,22 @@ on the next call. An invalid sequence returns `(size_t)-1` and sets
 `errno` to `EILSEQ`. Conversion to a bounded byte buffer stops before a
 character that would not fit. The default states used with a null pointer
 are shared across threads. Pass independent states when converting
-concurrently. Conversion uses UTF-8 with C-locale collation. The header
-does not yet provide wide stream I/O.
+concurrently. Conversion uses UTF-8 with C-locale collation.
+
+Use `fwide(fp,0)` to query stream orientation. A new stream returns zero.
+The first wide operation or a positive mode selects wide I/O. Byte I/O or
+a negative mode selects byte I/O. Seeking preserves the selection and
+`freopen` resets it. Mixing the two APIs sets the stream error and
+`errno` to `EINVAL`. Operations on a shared stream require external
+synchronization.
+
+`fgetwc`, `getwc` and `getwchar` read one UTF-8 scalar. Check `ferror`
+after `WEOF` to distinguish an invalid or truncated sequence (`EILSEQ`)
+from clean end of file. `ungetwc` can return one scalar to the stream
+if its encoded bytes fit before the current file position. `fgetws`
+reads up to the newline or the supplied capacity minus one. Use
+`fputwc`, `putwc`, `putwchar` and `fputws` for output. Positions are byte
+offsets. Formatted wide I/O such as `fwprintf` is still pending.
 
 ## Sorting and searching
 

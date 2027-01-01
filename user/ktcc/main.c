@@ -1407,6 +1407,7 @@ static int link_runtime(TCCState *s,const char *entry) {
        link_optional(s,widectype_symbols,widectype_source) ||
        link_optional(s,widewidth_symbols,widewidth_source) ||
        link_optional(s,widestr_symbols,widestr_source) ||
+       link_optional(s,widestdio_symbols,widestdio_source) ||
        link_optional(s,multibyte_symbols,multibyte_source) ||
        ((unresolved("glob") || unresolved("globfree")) && link_source(s,glob_source)) ||
        (unresolved("fnmatch") && link_source(s,fnmatch_source)) ||

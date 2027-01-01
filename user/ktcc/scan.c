@@ -209,7 +209,7 @@ static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
                     goto input_failure;
                 }
                 if(ch=='[' && !scan_wide_set(set,0,scalar)) {
-                    if(in->file && !stream_unread(in->file,raw,in->used-mark))
+                    if(in->file && !__k64_stream_unread(in->file,raw,in->used-mark))
                         goto input_failure;
                     in->used=mark;
                     break;
@@ -291,11 +291,12 @@ input_failure:
     return converted?converted:-1;
 }
 int vfscanf(FILE *file,const char *format,__va_list_struct *ap) {
+    if(!byte_stream(file)) return -1;
     ScanInput in={file,0,0,scan_empty};
     int result=scan_fields(&in,format,ap);
     if(in.pending>=0) {
         unsigned char byte=in.pending;
-        stream_unread(file,&byte,1);
+        __k64_stream_unread(file,&byte,1);
     }
     return result;
 }

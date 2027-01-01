@@ -160,8 +160,55 @@ static int numbers(void) {
     return 0;
 }
 
+static int streams(void) {
+    wchar_t line[12], longline[344], bad[]={0xd800,0};
+    char buf[2];
+    FILE *f=fopen("/words","w+");
+    CHECK(f && !setvbuf(f,buf,_IOFBF,sizeof(buf)) && !fwide(f,0));
+    CHECK(fputws(text,f)>=0 && fwide(f,0)>0 && fwide(f,-1)>0 && ftell(f)==10);
+    CHECK(putwc(0,f)==0 && fputwc(L'尾',f)==L'尾' && putwc(L'\n',f)==L'\n');
+    CHECK(fputws(L"末",f)>=0 && !fflush(f) && ftell(f)==18);
+    CHECK(fputc('!',f)==EOF && ferror(f) && errno==EINVAL);
+    rewind(f);
+    CHECK(fwide(f,0)>0 && !ferror(f) && fgetws(line,1,f)==line && !line[0] && !ftell(f));
+    CHECK(fgetws(line,0,f)==NULL && errno==EINVAL && !ftell(f));
+    CHECK(fgetws(line,4,f)==line && !wcscmp(line,L"Aé中") && ftell(f)==6);
+    CHECK(getwc(f)==L'🚀' && ftell(f)==10 && ungetwc(L'🚀',f)==L'🚀' && ftell(f)==6);
+    CHECK(ungetwc(L'Z',f)==WEOF && fgetwc(f)==L'🚀');
+    CHECK(fgetws(line,12,f)==line && !wmemcmp(line,L"\0尾\n",4) && ftell(f)==15);
+    CHECK(fgetws(line,12,f)==line && !wcscmp(line,L"末") && feof(f) && !ferror(f));
+    CHECK(fgetws(line,12,f)==NULL && ungetwc(WEOF,f)==WEOF && feof(f));
+    CHECK(ungetwc(L'字',f)==L'字' && !feof(f) && ungetwc('x',f)==WEOF && getwc(f)==L'字');
+    CHECK(!fseek(f,0,SEEK_SET) && fwide(f,0)>0 && fgetc(f)==EOF && ferror(f));
+    CHECK(freopen(NULL,"r",f)==f && fwide(f,0)==0);
+    CHECK(fgetc(f)=='A' && fwide(f,1)<0 && getwc(f)==WEOF && ferror(f) && errno==EINVAL);
+    CHECK(!fclose(f));
+
+    f=fopen("/badutf","w+");
+    CHECK(f && fwide(f,-42)<0 && fwrite("\xed\xa0\x80\xf0\x9f",1,5,f)==5);
+    CHECK(freopen(NULL,"r",f)==f && !setvbuf(f,buf,_IOFBF,1));
+    errno=0;
+    CHECK(fgetwc(f)==WEOF && ferror(f) && errno==EILSEQ);
+    clearerr(f);
+    errno=0;
+    CHECK(!fseek(f,3,SEEK_SET) && !fgetws(line,12,f) && ferror(f) && errno==EILSEQ);
+    CHECK(!fclose(f));
+
+    f=fopen("/longutf","w");
+    CHECK(f && fputwc(0x110000,f)==WEOF && ferror(f) && errno==EILSEQ);
+    clearerr(f);
+    CHECK(fputws(bad,f)<0 && ferror(f) && errno==EILSEQ);
+    clearerr(f);
+    wmemset(longline,L'字',341);
+    longline[341]=L'🚀'; longline[342]=0;
+    CHECK(fputws(longline,f)>=0 && ftell(f)==1027 && !fclose(f));
+    CHECK(freopen("/words","r",stdin)==stdin && getwchar()==L'A' && getwchar()==L'é');
+    return 0;
+}
+
 int main(void) {
-    if (strings() || convert() || errors() || classes() || numbers()) return 1;
+    if (strings() || convert() || errors() || classes() || numbers() || streams()) return 1;
     puts("wide UTF-8 OK");
+    if (freopen("/oututf","w",stdout)!=stdout || putwchar(L'🚀')!=L'🚀' || fflush(stdout)) return 2;
     return 0;
 }

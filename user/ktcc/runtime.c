@@ -109,6 +109,7 @@ static void put_print(char c,void *opaque,size_t idx,size_t maxlen) {
     if(s->used==sizeof(s->bytes)) flush_print(s);
 }
 static int render(FILE *file,char *dst,size_t cap,const char *fmt,__va_list_struct *ap) {
+    if(file && !byte_stream(file)) return -1;
     if(!file) return _vsnprintf(_out_buffer,dst,cap,fmt,ap);
     struct print_stream s;
     s.file=file;

@@ -11,6 +11,21 @@ typedef struct {
 } mbstate_t;
 #define WEOF ((wint_t)-1)
 
+#ifndef K64_FILE_DECLARED
+#define K64_FILE_DECLARED
+typedef struct K64File FILE;
+#endif
+int fwide(FILE *,int);
+wint_t fgetwc(FILE *);
+wint_t getwc(FILE *);
+wint_t getwchar(void);
+wint_t fputwc(wchar_t,FILE *);
+wint_t putwc(wchar_t,FILE *);
+wint_t putwchar(wchar_t);
+wint_t ungetwc(wint_t,FILE *);
+wchar_t *fgetws(wchar_t *,int,FILE *);
+int fputws(const wchar_t *,FILE *);
+
 size_t wcslen(const wchar_t *);
 size_t wcsnlen(const wchar_t *,size_t);
 wchar_t *wcscpy(wchar_t *,const wchar_t *);
