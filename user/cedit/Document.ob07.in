@@ -14,7 +14,7 @@ IMPORT SYSTEM;
 CONST
     Buffer=0; History=8; Undo=16; Redo=20; Saved=24; Size=28;
     Caret=32; Anchor=36; Mark=48; Dirty=53; Utf8=55;
-    Top=40; Left=44; Eol=54; Output=56; View=64;
+    Top=40; Left=44; Eol=54; Output=56; Source=58; View=64; Pages=72;
     (* Encodings.constants *)
     Count=8; Row=12; Column=16; Goal=20;
     Header=40; Footer=4; NoMapping=-2;
@@ -28,7 +28,7 @@ TYPE
     tString = ARRAY 128 OF WCHAR;
     tList = RECORD data, cnt: INTEGER END;
     tBuffer = RECORD dataPtr, length, map: INTEGER END;
-    tLine = RECORD data, length: INTEGER; utf8: BOOLEAN END;
+    tLine = RECORD data, length, page: INTEGER; utf8: BOOLEAN END;
     tPoint = RECORD X,Y: INTEGER END;
     tVector = RECORD size, data: INTEGER END;
     tVectorItem = INTEGER;
@@ -168,6 +168,43 @@ BEGIN
     RETURN status
 END Replace;
 
+(* The two clipboard maps are consecutive 128-entry WCHAR arrays.
+   They also supply the exact single-byte display and editing repertoire. *)
+PROCEDURE PageMap(tab: INTEGER): INTEGER;
+VAR base, enc: INTEGER;
+BEGIN
+    enc := Byte(tab+Source);
+    base := 0;
+    IF enc < UTF8 THEN
+        SYSTEM.GET(tab+Pages,base);
+        INC(base,enc*128*SYSTEM.SIZE(WCHAR))
+    END
+    RETURN base
+END PageMap;
+
+PROCEDURE ApplyFormat(tab, field, value: INTEGER);
+BEGIN
+    IF field = Source THEN
+        SYSTEM.PUT8(tab+Output,value DIV 256);
+        value := value MOD 256;
+        SYSTEM.PUT8(tab+Utf8,ORD(value >= UTF8))
+    END;
+    SYSTEM.PUT8(tab+field,value)
+END ApplyFormat;
+
+(* A code page change can turn several individually addressable bytes
+   into one Unicode scalar. Keep all three offsets on a leading byte. *)
+PROCEDURE AlignPosition(tab, field: INTEGER);
+VAR pos, doc: INTEGER;
+BEGIN
+    pos := Get(tab+field);
+    IF (Byte(tab+Utf8) # 0) & (pos > 0) & (pos < Get(tab+Size)) THEN
+        SYSTEM.GET(tab+Buffer,doc);
+        WHILE (pos > 0) & (Byte(doc+pos) DIV 64 = 2) DO DEC(pos) END;
+        SYSTEM.PUT32(tab+field,pos)
+    END
+END AlignPosition;
+
 PROCEDURE Replay(tab: INTEGER; redo: BOOLEAN): INTEGER;
 VAR log, used, p, first, before, after, pair, old, new, bookmark, status: INTEGER;
 BEGIN
@@ -181,18 +218,19 @@ BEGIN
         before := Get(p+8); after := Get(p+12);
         bookmark := Get(tab+Mark);
         IF redo THEN
-            IF first < 0 THEN SYSTEM.PUT8(tab-first,after)
+            IF first < 0 THEN ApplyFormat(tab,-first,after)
             ELSE Apply(tab,first,first+before,p+Header+before,after) END;
             INC(used,Get(p));
             pair := p+24; old := Get(p+32); new := Get(p+36)
         ELSE
-            IF first < 0 THEN SYSTEM.PUT8(tab-first,before)
+            IF first < 0 THEN ApplyFormat(tab,-first,before)
             ELSE Apply(tab,first,first+after,p+Header,before) END;
             pair := p+16; old := Get(p+36); new := Get(p+32)
         END;
         IF (old = bookmark) & (new # NoMapping) THEN SYSTEM.PUT32(tab+Mark,new) END;
         SYSTEM.PUT32(tab+Caret,Get(pair));
         SYSTEM.PUT32(tab+Anchor,Get(pair+4));
+        IF first = -Source THEN AlignPosition(tab,Mark) END;
         SYSTEM.PUT32(tab+Undo,used);
         SYSTEM.PUT8(tab+Dirty,ORD(used # Get(tab+Saved)));
         status := 1
@@ -224,8 +262,15 @@ BEGIN
     RETURN pos
 END Previous;
 
-(* Only characters recognized by Utils.isLetter or isDigit can change.
-   Map the supported Cyrillic range to WCHAR. Keep all other bytes intact. *)
+PROCEDURE PageChar(page, c: INTEGER): WCHAR;
+VAR ch: WCHAR;
+BEGIN
+    SYSTEM.GET(page+(c-128)*SYSTEM.SIZE(WCHAR),ch)
+    RETURN ch
+END PageChar;
+
+(* Only the original Latin and Cyrillic case classes and word boundaries
+   require decoding here. Leave all other UTF-8 sequences intact. *)
 PROCEDURE getChar(VAR line: tLine; pos: INTEGER): WCHAR;
 VAR c: INTEGER;
 BEGIN
@@ -233,21 +278,10 @@ BEGIN
     IF (pos >= 0) & (pos < line.length) THEN
         c := Byte(line.data+pos);
         IF c >= 128 THEN
-            IF line.utf8 THEN
-                IF (c >= 0D0H) & (c <= 0D2H) & (pos+1 < line.length) &
-                   (Byte(line.data+pos+1) DIV 64 = 2) THEN
-                    c := (c-0C0H)*64+Byte(line.data+pos+1)-128
-                ELSE c := 0FFFDH END
-            ELSIF c < 0B0H THEN INC(c,390H)
-            ELSIF (c >= 0E0H) & (c < 0F0H) THEN INC(c,360H)
-            ELSIF c < 0F0H THEN c := 0FFFDH
-            ELSIF c <= 0F7H THEN
-                CASE c DIV 2 OF
-                |120: c := 401H + (c MOD 2)*80
-                |121: c := 404H + (c MOD 2)*80
-                |122: c := 407H + (c MOD 2)*80
-                ELSE c := 40EH + (c MOD 2)*80
-                END
+            IF ~line.utf8 THEN c := ORD(PageChar(line.page,c))
+            ELSIF (c >= 0D0H) & (c <= 0D2H) & (pos+1 < line.length) &
+                  (Byte(line.data+pos+1) DIV 64 = 2) THEN
+                c := (c-0C0H)*64+Byte(line.data+pos+1)-128
             ELSE c := 0FFFDH
             END
         END
@@ -301,10 +335,18 @@ END WordSelect;
 PROCEDURE Convert(tab: INTEGER; VAR line: tLine; scratch: INTEGER; up: BOOLEAN): INTEGER;
 VAR a,b,first,last,pos,c,p,log,status: INTEGER;
     ch: WCHAR; changed,modify: BOOLEAN;
+    (* Only code points through U+0491 can result from Utils.upper/lower. *)
+    reverse: ARRAY 500H OF BYTE;
 BEGIN
     a := Get(tab+Caret); b := Get(tab+Anchor);
     first := MIN(a,b); last := MAX(a,b);
     changed := FALSE; status := 0;
+    IF ~line.utf8 THEN
+        FOR c := 128 TO 255 DO
+            ch := PageChar(line.page,c);
+            IF ORD(ch) < LEN(reverse) THEN reverse[ORD(ch)] := c END
+        END
+    END;
     Transfer(line.data+first,scratch,last-first);
     pos := first;
     WHILE pos < last DO
@@ -318,9 +360,8 @@ BEGIN
             ELSIF line.utf8 THEN
                 SYSTEM.PUT8(p,0C0H + c DIV 64);
                 SYSTEM.PUT8(p+1,80H + c MOD 64)
-            ELSIF (c >= 410H) & (c < 440H) THEN SYSTEM.PUT8(p,c-390H)
-            ELSIF (c >= 440H) & (c < 450H) THEN SYSTEM.PUT8(p,c-360H)
-            ELSE SYSTEM.PUT8(p,Byte(line.data+pos) + 1 - 2*ORD(up))
+            ELSIF (c < LEN(reverse)) & (reverse[c] >= 128) THEN
+                SYSTEM.PUT8(p,reverse[c])
             END
         END;
         pos := Advance(line,pos)
@@ -358,7 +399,7 @@ PROCEDURE Indent(VAR line: tLine; end, width: INTEGER; VAR start: INTEGER): INTE
 VAR row: tLine; n: INTEGER; found: BOOLEAN;
 BEGIN
     found := FALSE; n := 0;
-    row.utf8 := line.utf8;
+    row.utf8 := line.utf8; row.page := line.page;
     WHILE (end >= 0) & ~found DO
         start := LineStart(line,end);
         row.data := line.data+start;
@@ -451,7 +492,7 @@ VAR line: tLine; pos, result: INTEGER;
 BEGIN
     SYSTEM.GET(tab+Buffer,line.data);
     line.length := Get(tab+Size);
-    line.utf8 := Byte(tab+Utf8) # 0;
+    line.utf8 := Byte(tab+Utf8) # 0; line.page := PageMap(tab);
     pos := Get(tab+Caret);
     result := 0;
     IF cmd = 0 THEN result := Replace(tab,a,b,c,d)

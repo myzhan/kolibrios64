@@ -2,6 +2,7 @@
 assert t_buf = 0 & t_history = 8 & t_undo = 16 & t_redo_end = 20
 assert t_saved = 24 & t_len = 28 & t_pos = 32 & t_anchor = 36
 assert t_bookmark = 48 & t_dirty = 53 & t_utf8 = 55
+assert t_source = 58 & t_pages = 72 & CLIP_CP1251 = 2
 assert DOC_CAP = 320*1024 & HISTORY_HEADER = 40 & HISTORY_CAP = 2*DOC_CAP+44
 
 ; The OB07 compiler's SysV entry expects a 16-byte aligned caller.
@@ -136,6 +137,17 @@ select_all:
         mov     esi,17
         jmp     document_action
 
+; Encodings.ob07 numbers 0,1,2,3 map to clipboard tags 1,2,0,0.
+macro document_clip_page target
+        local done
+        movzx   target,byte [rbp+t_source]
+        inc     target
+        cmp     target,CLIP_CP1251
+        jbe     done
+        xor     target,target
+done:
+end macro
+
 ; The query and dialog value stay UTF-8 across tabs. SearchDocument
 ; receives one contiguous pair with a native replacement at +128.
 assert search_value = search_text + 128
@@ -162,7 +174,7 @@ search_command:
         lea     rsi,[search_value]
         mov     rdi,[scratch]
         mov     r10d,127
-        mov     r8d,CLIP_CP866
+        document_clip_page r8d
         mov     r9d,CLIP_UTF8
         call    clipboard_convert
         jc      .encoding
@@ -187,7 +199,6 @@ search_command:
 .forward:
         lea     rcx,[search_text]
         mov     r8,[scratch]
-        lea     r9,[clip_cp866_map]
         document_call cedit_search
         test    rax,rax
         js      replace_range.full
@@ -234,7 +245,7 @@ search_command:
         ret
 
 ; Copy a selected, tab-free line into the prompt without changing the
-; previous query if the user cancels. Let the platform convert CP866.
+; previous query if the user cancels. Let the platform convert the native page.
 search_prompt:
         mov     ebx,eax
         lea     rdx,[clipboard]
@@ -245,9 +256,7 @@ search_prompt:
         lea     rsi,[clipboard]
         mov     rdi,[scratch]
         mov     r10d,127
-        xor     r9d,r9d
-        cmp     byte [rbp+t_utf8],0
-        sete    r9b
+        document_clip_page r9d
         mov     r8d,CLIP_UTF8
         call    clipboard_convert
         jc      .previous
@@ -324,7 +333,7 @@ search_paste:
         mov     [status],rax
         ret
 
-replace_encoding_error db 'Replacement not available in CP866.',0
+replace_encoding_error db 'Replacement unavailable in this encoding.',0
 search_memory_error db 'Not enough memory for search.',0
 paste_search_error db 'Paste one line of up to 127 UTF-8 bytes.',0
 
@@ -430,6 +439,9 @@ set_utf8bom:
 set_utf8:
         mov     ecx,2
         jmp     choose_encoding
+set_cp1251:
+        mov     ecx,1
+        jmp     choose_encoding
 set_cp866:
         xor     ecx,ecx
 choose_encoding:
@@ -440,3 +452,82 @@ choose_format:
 
 codec_error db 'Cannot encode all characters. File unchanged.',0
 codec_size_error db 'Encoded text exceeds 320 KiB. File unchanged.',0
+
+; Reinterpret raw bytes in place. The OB07 history record saves both
+; the old interpretation and the old output selection for Ctrl+Z.
+read_cp1251:
+        mov     ecx,1
+        jmp     read_as
+read_cp866:
+        xor     ecx,ecx
+        jmp     read_as
+read_utf8:
+        mov     ecx,2
+read_as:
+        mov     esi,7
+        call    codec_action
+        test    rax,rax
+        js      .error
+        mov     qword [status],0
+        mov     dword [goal_col],-1
+        ret
+.error:
+        cmp     rax,-1
+        lea     rax,[invalid_page]
+        lea     rdx,[bom_page]
+        cmove   rax,rdx
+        mov     [status],rax
+        ret
+
+; SYS_SYSTEM returns Unicode and the original scan code independently.
+; Convert complete scalars before consuming a selected span.
+insert_unicode:
+        xor     r8d,r8d
+        call    encode_key
+        test    rax,rax
+        js      .invalid
+        mov     ecx,eax
+        jmp     insert_input
+.invalid:
+        lea     rax,[invalid_key]
+        mov     [status],rax
+        ret
+prompt_unicode:
+        mov     r8d,1
+        call    encode_key
+        test    rax,rax
+        js      .out
+        xor     ecx,ecx
+        cmp     byte [input_select],0
+        jne     .capacity
+        mov     ecx,[input_len]
+.capacity:
+        lea     edx,[rcx+rax]
+        cmp     dword [mode],M_SAVE
+        je      .path
+        cmp     dword [mode],10
+        je      .path
+        cmp     edx,127
+        ja      .out
+.path:
+        cmp     edx,PROCESS_PATH_BYTES-1
+        ja      .out
+        lea     rdi,[input_text]
+        add     rdi,rcx
+        mov     ecx,eax
+        lea     rsi,[key_input]
+        rep     movsb
+        mov     byte [rdi],0
+        mov     [input_len],edx
+        mov     byte [input_select],0
+.out:
+        ret
+encode_key:
+        mov     ecx,eax
+        lea     rdx,[key_input]
+        mov     esi,8
+        jmp     codec_action
+
+invalid_page db 'Invalid bytes for the selected encoding.',0
+bom_page db 'BOM detected. Select the output encoding instead.',0
+invalid_key db 'Character unavailable in this encoding.',0

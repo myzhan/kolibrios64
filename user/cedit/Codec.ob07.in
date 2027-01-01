@@ -7,6 +7,7 @@
    positions and undo records. The platform owns the temporary buffer. *)
 
 (* Encodings.InitCP866 *)
+(* Encodings.InitCP1251 *)
 (* RW.input *)
 
 (* Normalize in place. A CRLF pair occupies one internal byte. Never
@@ -32,6 +33,16 @@ BEGIN
     RETURN n
 END Normalize;
 
+(* Windows-1251 has no character at 98H. Keep such raw input in
+   CP866 and refuse explicit reinterpretation rather than losing a byte. *)
+PROCEDURE Defined1251(buffer, size: INTEGER): BOOLEAN;
+VAR i: INTEGER;
+BEGIN
+    i := 0;
+    WHILE (i < size) & (Byte(buffer+i) # 98H) DO INC(i) END
+    RETURN i = size
+END Defined1251;
+
 (* Prepare the entire input before allocating a tab. The returned
    descriptor packs size, output encoding and EOL in that order. *)
 PROCEDURE Decode(buffer, size, hint: INTEGER): INTEGER;
@@ -40,8 +51,11 @@ BEGIN
     n := -1;
     IF (size >= 0) & (size <= RawCapacity) THEN
         file.buffer := buffer; file.pos := 0; file.cnt := size;
-        IF hint = 1 THEN enc := CP866 ELSE enc := detectEncoding(file) END;
-        IF (hint = 2) & (enc = CP866) THEN n := -3
+        IF hint = 1 THEN enc := CP866
+        ELSIF hint = 3 THEN enc := CP1251
+        ELSE enc := detectEncoding(file) END;
+        IF ((hint = 2) & (enc < UTF8)) OR
+           ((hint = 3) & ~Defined1251(buffer,size)) THEN n := -3
         ELSE
             eol := detectEOL(file);
             IF enc = UTF8BOM THEN start := 3 ELSE start := 0 END;
@@ -60,8 +74,7 @@ BEGIN
     SYSTEM.GET(tab+Buffer,doc);
     Transfer(buffer,doc,n);
     SYSTEM.PUT32(tab+Size,n);
-    SYSTEM.PUT8(tab+Utf8,ORD(enc # CP866));
-    SYSTEM.PUT8(tab+Output,enc);
+    ApplyFormat(tab,Source,enc+enc*256);
     SYSTEM.PUT8(tab+Eol,ASR(descriptor,40));
     SYSTEM.PUT32(tab+Undo,0); SYSTEM.PUT32(tab+Redo,0);
     SYSTEM.PUT32(tab+Saved,0); SYSTEM.PUT8(tab+Dirty,0);
@@ -80,26 +93,35 @@ END putByte;
 
 (* RW.output *)
 
-(* The OEM lookup is built only for a conversion. Check the forward
-   mapping on every reverse lookup, including unused scratch slots. *)
+PROCEDURE InitPage(enc: INTEGER; VAR cp: CP);
+BEGIN
+    IF enc = CP1251 THEN
+        InitCP1251(cp);
+        cp[98H] := 0
+    ELSE InitCP866(cp) END
+END InitPage;
+
+(* When both pages are identical, retain every original byte. For
+   transcoding use separate forward and reverse maps and check the
+   forward value on every reverse lookup, including unused scratch. *)
 PROCEDURE Encode(tab, buffer: INTEGER): INTEGER;
-VAR src: tInput; dst: tOutput; cp: CP;
-    i, enc, eol, code, b, extra, result: INTEGER; utf: BOOLEAN;
+VAR src: tInput; dst: tOutput; fromPage, toPage: CP;
+    i, input, enc, eol, code, b, extra, result: INTEGER; raw: BOOLEAN;
 BEGIN
     SYSTEM.GET(tab+Buffer,src.buffer);
     src.pos := 0; src.cnt := Get(tab+Size);
-    utf := Byte(tab+Utf8) # 0;
+    input := Byte(tab+Source);
     enc := Byte(tab+Output); eol := Byte(tab+Eol);
     dst.buffer := buffer; dst.pos := 0; dst.error := 0;
     dst.eol[0] := LF; dst.eol[1] := 0X; dst.eol[2] := 0X;
     IF eol # EOL_LF THEN dst.eol[0] := CR END;
     IF eol = EOL_CRLF THEN dst.eol[1] := LF END;
-    IF utf = (enc = CP866) THEN
-        InitCP866(cp);
-        IF utf THEN
-            FOR i := 128 TO 255 DO
-                SYSTEM.PUT8(buffer+RawCapacity+cp[i],i)
-            END
+    raw := (input < UTF8) & (input = enc);
+    IF ~raw & (input < UTF8) THEN InitPage(input,fromPage) END;
+    IF ~raw & (enc < UTF8) THEN
+        InitPage(enc,toPage);
+        FOR i := 128 TO 255 DO
+            IF toPage[i] # 0 THEN SYSTEM.PUT8(buffer+RawCapacity+toPage[i],i) END
         END
     END;
     extra := 0;
@@ -107,18 +129,19 @@ BEGIN
         putCharUTF8(dst,ORD(BOM)); extra := 3
     END;
     WHILE (src.cnt > 0) & (dst.error = 0) DO
-        IF utf THEN code := getCharUTF8(src)
-        ELSIF enc = CP866 THEN code := getByte(src)
-        ELSE code := getCharCP866(src,cp) END;
+        IF raw THEN code := getByte(src)
+        ELSIF input = CP1251 THEN code := getCharCP1251(src,fromPage)
+        ELSIF input = CP866 THEN code := getCharCP866(src,fromPage)
+        ELSE code := getCharUTF8(src) END;
         IF code <= 0 THEN dst.error := -3
         ELSIF code = ORD(LF) THEN
             newLine(dst);
             IF eol = EOL_CRLF THEN INC(extra) END
-        ELSIF enc # CP866 THEN putCharUTF8(dst,code)
-        ELSIF ~utf OR (code < 128) THEN putByte(dst,code)
+        ELSIF enc >= UTF8 THEN putCharUTF8(dst,code)
+        ELSIF raw OR (code < 128) THEN putByte(dst,code)
         ELSIF code < ReverseSize THEN
             b := Byte(buffer+RawCapacity+code);
-            IF cp[b] = code THEN putByte(dst,b) ELSE dst.error := -3 END
+            IF toPage[b] = code THEN putByte(dst,b) ELSE dst.error := -3 END
         ELSE dst.error := -3 END
     END;
     result := dst.error;
@@ -134,14 +157,63 @@ PROCEDURE ChangeFormat(tab, field, value: INTEGER);
 VAR old, p: INTEGER;
 BEGIN
     old := Byte(tab+field);
+    IF field = Source THEN INC(old,256*Byte(tab+Output)) END;
     IF old # value THEN
         p := Reserve(tab,-field,old,value,Header+Footer);
+        ApplyFormat(tab,field,value);
+        IF field = Source THEN
+            AlignPosition(tab,Caret);
+            AlignPosition(tab,Anchor);
+            AlignPosition(tab,Mark);
+            SYSTEM.PUT32(p+36,Get(tab+Mark))
+        END;
         SYSTEM.PUT32(p+24,Get(tab+Caret));
         SYSTEM.PUT32(p+28,Get(tab+Anchor));
-        SYSTEM.PUT8(tab+field,value);
         SYSTEM.PUT8(tab+Dirty,1)
     END
 END ChangeFormat;
+
+(* Change interpretation and matching output together, with no reload
+   or replacement of text. A stripped BOM cannot be reinterpreted. *)
+PROCEDURE ReadAs(tab, enc: INTEGER): INTEGER;
+VAR file: tInput; result: INTEGER;
+BEGIN
+    SYSTEM.GET(tab+Buffer,file.buffer);
+    file.pos := 0; file.cnt := Get(tab+Size);
+    result := 0;
+    IF Byte(tab+Source) = UTF8BOM THEN result := -1
+    ELSIF (enc = CP1251) & ~Defined1251(file.buffer,file.cnt) THEN result := -2
+    ELSIF (enc = UTF8) & (detectEncoding(file) < UTF8) THEN result := -2
+    ELSE ChangeFormat(tab,Source,enc+256*enc)
+    END
+    RETURN result
+END ReadAs;
+
+(* Key events carry Unicode. Prompts always use UTF-8. A legacy tab
+   must have an exact match before replacing a selection. *)
+PROCEDURE KeyBytes(tab, buffer, code, prompt: INTEGER): INTEGER;
+VAR dst: tOutput; i, result, page: INTEGER;
+BEGIN
+    result := -3;
+    IF (code >= 0A0H) & (code <= 10FFFFH) &
+       ((code < 0D800H) OR (code > 0DFFFH)) THEN
+        page := PageMap(tab);
+        IF (prompt # 0) OR (page = 0) THEN
+            dst.buffer := buffer;
+            dst.pos := 0;
+            putCharUTF8(dst,code);
+            result := dst.pos
+        ELSE
+            i := 128;
+            WHILE (i <= 255) & (ORD(PageChar(page,i)) # code) DO INC(i) END;
+            IF i <= 255 THEN
+                SYSTEM.PUT8(buffer,i);
+                result := 1
+            END
+        END
+    END
+    RETURN result
+END KeyBytes;
 
 PROCEDURE PasteBytes(tab, buffer, size: INTEGER): INTEGER;
 VAR file: tInput; n: INTEGER;
@@ -150,7 +222,8 @@ BEGIN
     IF (size >= 0) & (size <= Capacity) THEN
         IF (size > 0) & (Byte(buffer+size-1) = 0) THEN DEC(size) END;
         file.buffer := buffer; file.pos := 0; file.cnt := size;
-        IF (Byte(tab+Utf8) # 0) & (detectEncoding(file) = CP866) THEN n := -3
+        IF ((Byte(tab+Utf8) # 0) & (detectEncoding(file) < UTF8)) OR
+           ((Byte(tab+Source) = CP1251) & ~Defined1251(buffer,size)) THEN n := -3
         ELSE n := Normalize(buffer,0,size) END
     END
     RETURN n
@@ -169,6 +242,8 @@ BEGIN
     ELSIF cmd = 4 THEN ChangeFormat(tab,Eol,arg)
     ELSIF cmd = 5 THEN ChangeFormat(tab,Output,arg)
     ELSIF cmd = 6 THEN result := PasteBytes(tab,buffer,arg)
+    ELSIF cmd = 7 THEN result := ReadAs(tab,arg)
+    ELSIF cmd = 8 THEN result := KeyBytes(tab,buffer,arg,hint)
     END
     RETURN result
 END CodecDocument;

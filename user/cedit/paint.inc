@@ -269,6 +269,17 @@ end if
 if ~ defined TEXTEDIT
         cmp     qword [status],0
         jne     .message
+        movzx   eax,byte [rbp+t_source]
+        cmp     al,[rbp+t_output]
+        je      .output
+        lea     rcx,[encoding_names]
+        mov     rcx,[rcx+rax*8]
+        mov     edi,337
+        mov     esi,CLIENT_H-20
+        xor     edx,edx
+        call    draw_text
+        canvas_text 426,CLIENT_H-20,0,encoding_arrow
+.output:
         lea     rcx,[encoding_names]
         movzx   eax,byte [rbp+t_output]
         mov     rcx,[rcx+rax*8]
@@ -385,6 +396,20 @@ draw_doc_glyph:
         lea     rsi, [unicode_font]
         jmp     .position
 .oem:
+if ~ defined TEXTEDIT
+        cmp     byte [rbp+t_source],1
+        jne     .dos
+        cmp     eax,128
+        jb      .unicode
+        lea     rsi,[clip_cp1251_map]
+        movzx   eax,word [rsi+rax*2-256]
+        test    eax,eax
+        jz      .unknown
+        cmp     eax,(unicode_font_end-unicode_font)/16
+        jae     .unknown
+        jmp     .unicode
+.dos:
+end if
         lea     rsi, [font866]
 .position:
         shl     eax, 4
@@ -581,10 +606,16 @@ if ~ defined TEXTEDIT
 item_encoding_3 db 'Save: UTF-8 BOM',0
 item_encoding_4 db 'Save: UTF-8',0
 item_encoding_5 db 'Save: CP866',0
+item_encoding_6 db 'Save: CP1251',0
+item_encoding_7 db 'Read as CP1251',0
+item_encoding_8 db 'Read as CP866',0
+item_encoding_9 db 'Read as UTF-8',0
+encoding_arrow db '->',0
+encoding_win db 'CP1251',0
 encoding_utf8 db 'UTF-8',0
 encoding_bom db 'UTF-8 BOM',0
 encoding_oem db 'CP866',0
-encoding_names dq encoding_oem,empty,encoding_utf8,encoding_bom
+encoding_names dq encoding_oem,encoding_win,encoding_utf8,encoding_bom
 eol_crlf db 'CRLF',0
 eol_lf db 'LF',0
 eol_cr db 'CR',0
@@ -622,7 +653,7 @@ menus:
 if defined TEXTEDIT
         dd 141, 3
 else
-        dd 141, 6
+        dd 141, 10
 end if
         dq actions_encoding
         dd 214, 1
@@ -668,6 +699,10 @@ if ~ defined TEXTEDIT
         dq item_encoding_3, set_utf8bom
         dq item_encoding_4, set_utf8
         dq item_encoding_5, set_cp866
+        dq item_encoding_6, set_cp1251
+        dq item_encoding_7, read_cp1251
+        dq item_encoding_8, read_cp866
+        dq item_encoding_9, read_utf8
 end if
 actions_view:
         dq item_view_0, toggle_numbers

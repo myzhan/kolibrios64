@@ -13,6 +13,8 @@ KEYS = {'-':'minus','/':'slash','.':'dot',' ':'spc','!':'shift-1'}
 
 
 LONG_DOC = 'longdocumentname' + 'я' * 120 + '.txt'
+WINDOWS = 'Привет, Ёж\r\nбета\r\n'
+AMBIGUOUS = 'мама'.encode('cp1251')
 BOM_SOURCE = b'\xef\xbb\xbf'+'First line\r\nПример\r\n'.encode()
 # After the edit, CR and LF at the second line break straddle 4 KiB.
 LONG_SOURCE = b'\xef\xbb\xbfFirst line\r\n' + b'x'*4079 + '\r\U0001f642\n中文'.encode()
@@ -28,8 +30,14 @@ def prepare(disk):
         oem.write_bytes('Текст\r\n'.encode('cp866'))
         long_source=Path(tmp)/'long.txt'
         long_source.write_bytes(LONG_SOURCE)
-        image,_=builder['build_image'](manifest={**manifest,'/BOM.TXT':str(doc),'/OEM.TXT':str(oem),'/'+LONG_DOC:str(long_source)},
-                                       writable_paths=('/SETTINGS/SYSTEM.INI','/BOM.TXT','/OEM.TXT','/'+LONG_DOC))
+        win=Path(tmp)/'win.txt'
+        win.write_bytes(WINDOWS.encode('cp1251'))
+        ambiguous=Path(tmp)/'amb.txt'
+        ambiguous.write_bytes(AMBIGUOUS)
+        fixtures={'/BOM.TXT':doc,'/OEM.TXT':oem,'/'+LONG_DOC:long_source,
+                  '/WIN.TXT':win,'/AMB.TXT':ambiguous}
+        image,_=builder['build_image'](manifest={**manifest,**{k:str(v) for k,v in fixtures.items()}},
+                                       writable_paths=('/SETTINGS/SYSTEM.INI',*fixtures))
         disk.write_bytes(image)
 
 
@@ -53,6 +61,17 @@ def check(art,disk):
         d.wait(value,lambda f:text(f,159,88+545-51,value))
     def tab(name,idx=0):
         d.wait('tab '+name,lambda f:text(f,158+idx*152,150,name,'000000','ffffff'))
+    def open_picker(filename):
+        d.key('ctrl-o')
+        d.wait('Open file picker',lambda f:any(h['runtime']['caption_at'](f,'Open file',x,y)
+               for x,y in ((200,204),(328,324),(328,320))))
+        volume=Fat32(disk.read_bytes(),long_names=True)
+        index=next(i for i,entry in enumerate(volume.root()) if entry.name==filename)
+        for _ in range(index//11):
+            d.key('right')
+        for _ in range(index%11):
+            d.key('down')
+        d.key('ret')
     def choose_format(row, label, codec, eol):
         d.click(304,98)
         d.wait(label,lambda f:text(f,296,113+20*row,label))
@@ -228,16 +247,7 @@ def check(art,disk):
     d.key('ret')
     tab('utf.txt',1)
     assert Fat32(disk.read_bytes()).read('/UTF.TXT')==oem.replace('\r\n','\n').encode('utf-8')
-    d.key('ctrl-o')
-    d.wait('Open file picker',lambda f:any(h['runtime']['caption_at'](f,'Open file',x,y)
-           for x,y in ((200,204),(328,324),(328,320))))
-    volume=Fat32(disk.read_bytes(),long_names=True)
-    index=next(i for i,entry in enumerate(volume.root()) if entry.name==LONG_DOC)
-    for _ in range(index//11):
-        d.key('right')
-    for _ in range(index%11):
-        d.key('down')
-    d.key('ret')
+    open_picker(LONG_DOC)
     tab('longdocumentname',2)
     d.key('ctrl-home')
     d.key('end')
@@ -249,6 +259,42 @@ def check(art,disk):
     d.key('ctrl-s')
     d.wait('unrepresentable text',lambda f:text(f,374,648,'Cannot encode all characters.'))
     assert Fat32(disk.read_bytes(),long_names=True).read('/'+LONG_DOC)==expected
+    d.key('ctrl-z')
+    d.key('ctrl-w')
+    open_picker('WIN.TXT')
+    d.wait('CP1251 detected',lambda f:text(f,612,648,'CP1251') and doc_text(f,199,171,'Привет, Ёж'))
+    d.key('ctrl-e')
+    d.key('ctrl-c')
+    d.key('ctrl-u')
+    d.key('ctrl-f')
+    prompt('Find')
+    d.key('ctrl-v')
+    d.key('ret')
+    d.wait('CP1251 case-insensitive search',lambda f:text(f,374,648,'1/1'))
+    d.key('ctrl-end')
+    d.key('ctrl-v')
+    changed=WINDOWS.replace('Привет','ПРИВЕТ')+'Привет'
+    save_exact('/WIN.TXT',changed.encode('cp1251'))
+    choose_format(4,'Save: UTF-8','UTF-8','CRLF')
+    save_exact('/WIN.TXT',changed.encode('utf8'))
+    choose_format(5,'Save: CP866','CP866','CRLF')
+    save_exact('/WIN.TXT',changed.encode('cp866'))
+    choose_format(6,'Save: CP1251','CP1251','CRLF')
+    save_exact('/WIN.TXT',changed.encode('cp1251'))
+    d.key('ctrl-w')
+    open_picker('AMB.TXT')
+    d.wait('ambiguous legacy bytes',lambda f:text(f,612,648,'CP866'))
+    choose_format(7,'Read as CP1251','CP1251','LF')
+    d.wait('reinterpreted CP1251',lambda f:doc_text(f,199,171,'мама'))
+    d.key('ctrl-z')
+    d.wait('undo interpretation',lambda f:text(f,612,648,'CP866'))
+    d.key('ctrl-y')
+    d.wait('redo interpretation',lambda f:text(f,612,648,'CP1251'))
+    save_exact('/AMB.TXT',AMBIGUOUS)
+    d.key('ctrl-a')
+    d.key('ctrl-u')
+    save_exact('/AMB.TXT','МАМА'.encode('cp1251'))
+    print('PASS: Windows-1251 byte preservation, explicit reader, case, search and transcoding')
     print('PASS: CEdit codec selection, EOL history, non-BMP, 4 KiB split and failed conversion')
     print('PASS: CP866 and UTF-8 clipboard transfers between native editors')
     print('PASS: DocPack menu and full stock syscall manual, source toolbar and glyphs, navigation, search and replace, multiple tabs, clipboard, undo/redo and exact FAT32 edits')

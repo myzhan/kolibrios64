@@ -120,6 +120,10 @@ end if
         mov     al, 9
         jmp     insert_char
 .printable:
+if ~ defined TEXTEDIT
+        cmp     eax,128
+        jae     insert_unicode
+end if
         cmp     al, ' '
         jb      ignore_key
         cmp     al, 127
@@ -347,9 +351,13 @@ copy_selection:
         mov     rsi, [rbp+t_buf]
         add     rsi, rax
         mov     edi, SYSTEM_CLIP_PUSH_TEXT
+if defined TEXTEDIT
         xor     r10d, r10d
         cmp     byte [rbp+t_utf8], 0
         sete    r10b
+else
+        document_clip_page r10d
+end if
         mov     eax, SYS_SYSTEM
         syscall
         test    rax, rax
@@ -386,9 +394,13 @@ paste_selection:
         jnz     .out
         lea     rsi, [clipboard]
         mov     rdi, [scratch]
+if defined TEXTEDIT
         xor     r8d, r8d
         cmp     byte [rbp+t_utf8], 0
         sete    r8b
+else
+        document_clip_page r8d
+end if
         mov     r10d, DOC_CAP
         call    clipboard_convert
         jc      .invalid

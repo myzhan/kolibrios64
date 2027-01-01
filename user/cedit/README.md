@@ -12,7 +12,7 @@ change logs. A rejected oversized edit leaves the log and document intact.
 Ctrl+Left and Ctrl+Right stop at runs of word characters, punctuation and
 whitespace. Ctrl+E selects a word. Home goes to the first nonspace,
 then the start of the line. Ctrl+U and Ctrl+L handle the original Latin
-and Cyrillic case pairs in UTF-8 and CP866 documents. Enter copies the
+and Cyrillic case pairs in UTF-8, CP866 and CP1251 documents. Enter copies the
 indentation of the preceding nonblank line. Backspace in leading
 whitespace restores the closest earlier line's smaller indentation.
 
@@ -30,44 +30,56 @@ F4 toggles match case and F5 toggles whole word. Both start off as in
 the original editor. The whole-word check only applies when every
 query character belongs to the original word class. Ctrl+V accepts a
 single line of up to 127 UTF-8 bytes, including non-ASCII text. The
-keyboard input path accepts printable ASCII. In the replacement prompt,
+keyboard accepts Unicode text in the prompts and characters representable
+in the current document's encoding in the editor. In the replacement prompt,
 Enter changes the selected match or the next occurrence. Ctrl+Enter
 replaces all non-overlapping matches as one undoable edit. Replacement
-text that cannot be encoded in a CP866 tab is rejected before editing.
+text that cannot be encoded in a CP866 or CP1251 tab is rejected before editing.
 
-The encoding menu changes the next save to CP866, UTF-8 or UTF-8
+The encoding menu changes the next save to CP866, CP1251, UTF-8 or UTF-8
 with a BOM. It also selects LF, CRLF or CR. These changes use the
-same undo and redo history as text edits. The output format appears
-in the status bar when there is no pending message. Changing the
+same undo and redo history as text edits. The status bar shows the
+output format and, when different, the source encoding. Changing the
 save encoding preserves the in-memory byte representation and all
 offsets. Reopen a converted file to edit it in its new encoding.
+
+If detection chose the wrong encoding, select `Read as CP1251`,
+`Read as CP866` or `Read as UTF-8` before editing. This reinterprets the
+current bytes, including any edits, without reloading the file. It also
+sets the matching save format. Ctrl+Z restores both choices. A tab whose
+UTF-8 BOM was stripped on input cannot be reinterpreted. Invalid UTF-8
+and the undefined Windows-1251 byte 98h prevent selecting those readers.
+Characters outside the bitmap font can display as `?` while retaining
+their original values.
 
 The original `programs/develop/cedit/SRC` modules `Text.ob07`, `Lines.ob07`,
 `Search.ob07`, `Utils.ob07`, `RW.ob07` and `Encodings.ob07` are preserved
 in `upstream/`.
 The generator uses the original classification
 and case procedures and adapts `leadingSpaces` and `getWordPos` to UTF-8
-and CP866 byte offsets. `Document.ob07.in` supplies the K64 implementation
+and legacy byte offsets. `Document.ob07.in` supplies the K64 implementation
 of the other editing operations. `Search.ob07.in` integrates
 `Search.find`, `Utils.streq` and the match selection loop from
 `Text.findNext`. A temporary WCHAR index decodes UTF-8 including surrogate
-pairs and CP866. Only the requested first-character bucket is built.
+pairs, CP866 and CP1251. Only the requested first-character bucket is built.
 The position map preserves exact byte spans for grouped replacement
 and bookmark mapping. The search workspace grows on demand with the
 active document and requires at most 10 bytes per input byte plus 8.
 
-`Codec.ob07.in` uses the original CP866 table initialization, buffered
+`Codec.ob07.in` uses the original CP866 and CP1251 table initialization, buffered
 byte and scalar readers, encoding and line-ending detection, UTF-8
 writer and newline routine. K64 also accepts four-byte UTF-8, rejects
 overlong sequences and surrogate code points in that encoding, and
-treats non-UTF-8 files as CP866. Plain ASCII defaults to UTF-8 and
-explicit CP866 clipboard data bypasses detection. Windows-1251 file
-detection and saving are not supported. Only an initial UTF-8 BOM is
+gives valid UTF-8 priority, including plain ASCII. For other files
+the original byte vote must favor Windows-1251, with at least two
+bytes in E0h–FFh, evidence outside the shared E0h–F1h range and no
+98h byte. Otherwise CP866 remains the fallback. Explicitly tagged CP866
+and CP1251 clipboard data bypass detection. Only an initial UTF-8 BOM is
 removed. Embedded NUL bytes fail before the tab is changed. All line
 breaks are normalized to LF and written using the first detected style
 or LF when there was none. The normalized limit is 320 KiB. A transient
 buffer can hold the full CRLF expansion plus the BOM and a small reverse
-map. Encoding failures, including a character unavailable in CP866,
+map. Encoding failures, including a character unavailable in the target page,
 are reported before opening the output transaction.
 
 `Vector.ob07.in` adapts the original Lines vector accessors to packed
@@ -112,5 +124,6 @@ boundaries. The extractor takes the code from `SelectSpan` up to
 branches, nonlocal memory references and relocations. It uses ndisasm
 (tested with 3.02) to generate `document-core.inc` and requires fasm2
 to reproduce every byte. After assembling CEdit, `--image` verifies
-the core and all five calls from the desktop. The ordinary application build
+the core, the two contiguous Unicode lookup tables and all five calls
+from the desktop. The ordinary application build
 uses the checked-in includes without a guest or disassembler.

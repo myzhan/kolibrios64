@@ -29,6 +29,9 @@ new_tab:
         mov     byte [rbp+t_used], 1
         mov     byte [rbp+t_utf8], 1
 if ~ defined TEXTEDIT
+        lea     rax,[clip_cp866_map]
+        mov     [rbp+t_pages],rax
+        mov     byte [rbp+t_source],2
         mov     byte [rbp+t_output],2 ; UTF8
         mov     byte [rbp+t_eol],1    ; EOL_LF
 end if

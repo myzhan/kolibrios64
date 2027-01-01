@@ -91,7 +91,7 @@ def render(code, document=None, exports=None):
         elif mnemonic not in {
                 'push', 'pop', 'mov', 'movzx', 'lea', 'add', 'sub', 'inc', 'dec',
                 'xor', 'and', 'or', 'shl', 'shr', 'neg', 'cmp', 'test', 'nop', 'ret',
-                'leave', 'setz', 'setnz', 'sete', 'setne', 'setl', 'setle', 'setg', 'setge', 'cmovg', 'cmovl'}:
+                'leave', 'setz', 'setnz', 'sete', 'setne', 'setl', 'setle', 'setg', 'setge', 'setnl', 'cmovg', 'cmovl'}:
             if document is None or mnemonic not in {
                     'movsx', 'movsxd', 'cmovge', 'cmovle', 'imul', 'sar', 'not',
                     'seta', 'setae', 'setb', 'setbe', 'cmova', 'cmovb', 'cmovbe', 'cmovae'}:

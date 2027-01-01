@@ -79,7 +79,7 @@ VAR row: tLine;
 BEGIN
     row.data := text.line.data+RowStart(text,text.cursor.Y);
     row.length := RowEnd(text,text.cursor.Y)+text.line.data-row.data;
-    row.utf8 := text.line.utf8
+    row.utf8 := text.line.utf8; row.page := text.line.page
     RETURN Width(row.data,leadingSpaces(row))
 END Indentation;
 
@@ -122,7 +122,7 @@ BEGIN
     text.tab := tab;
     SYSTEM.GET(tab+Buffer,text.line.data);
     text.line.length := Get(tab+Size);
-    text.line.utf8 := Byte(tab+Utf8) # 0;
+    text.line.utf8 := Byte(tab+Utf8) # 0; text.line.page := PageMap(tab);
     IF cmd = 0 THEN SYSTEM.PUT(tab+View,x) END;
     SYSTEM.GET(tab+View,view);
     SYSTEM.GET(view,text.LinesVector.data);

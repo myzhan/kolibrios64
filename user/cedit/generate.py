@@ -42,19 +42,21 @@ def prepare_codec(proc):
     read=read.replace('IF n = -1 THEN','''IF (n = -1) OR ((width = 1) & (code < 80H)) OR
        ((width = 2) & (code < 800H)) OR ((width = 3) & (code < 10000H)) OR
        ((code >= 0D800H) & (code <= 0DFFFH)) OR (code > 10FFFFH) THEN''')
-    # ASCII is UTF-8 on K64 and the compatibility fallback is CP866.
-    # Do not guess Windows-1251. Explicit OEM clipboard data bypasses
-    # this detector. LF/CR bytes cannot appear within a UTF-8 scalar.
-    detect=rw('detectEncoding')
-    detect=detect.replace('    b: BYTE;\n    cp866, cp1251: INTEGER;\n','')
-    detect=detect.replace('res := CP866','res := UTF8',1)
-    start=detect.index('            text.cnt := cnt;',detect.index('res := UTF8BOM'))
-    end=detect.index('        text.cnt := cnt;\n        text.pos := pos\n',start)
-    detect=detect[:start]+'''            res := CP866
-        END;
-'''+detect[end:]
+    # Start with RW's UTF-8 test and legacy byte votes. The overlapping
+    # E0..F1 range alone is inconclusive. Require both lowercase text
+    # and evidence outside that range before preferring Windows-1251.
+    detect=rw('detectEncoding').replace('res := CP866','res := UTF8',1)
+    detect=detect.replace('cp866, cp1251: INTEGER;', 'cp866, cp1251, letters: INTEGER; outside, defined: BOOLEAN;')
+    detect=detect.replace('cp1251 := 0;', 'cp1251 := 0; letters := 0; outside := FALSE; defined := TRUE;')
+    detect=detect.replace('IF b > 127 THEN', """IF b = 98H THEN defined := FALSE END;
+                IF b >= 0E0H THEN INC(letters) END;
+                IF ((b >= 0C0H) & (b < 0E0H)) OR (b > 0F1H) THEN outside := TRUE END;
+                IF b > 127 THEN""")
+    detect=detect.replace('IF cp1251 > cp866 THEN',
+                           'IF defined & outside & (letters >= 2) & (cp1251 > cp866) THEN')
     eol=rw('detectEOL').replace('text.getChar(text)','getByte(text)')
     eol=eol.replace('IF res = -1 THEN\n\t\tres := EOL_CRLF','IF res = -1 THEN\n\t\tres := EOL_LF')
+    windows=rw('getCharCP1251').replace('tInput)', 'tInput; VAR cp1251: CP)')
     oem=rw('getCharCP866').replace('tInput)', 'tInput; VAR cp866: CP)')
     write=rw('putCharUTF8').replace('    ELSE\n', '''    ELSIF (10000H <= code) & (code <= 10FFFFH) THEN
         putByte(file, code DIV 40000H + 0F0H);
@@ -67,7 +69,8 @@ def prepare_codec(proc):
     codec=(HERE/'Codec.ob07.in').read_text()
     cp='\n\n'.join(proc('Encodings',name) for name in ('InitCP','Init8','InitCP866'))
     codec=codec.replace('(* Encodings.InitCP866 *)',cp)
-    codec=codec.replace('(* RW.input *)','\n\n'.join((rw('getByte'),rw('peakByte'),read,oem,detect,eol)))
+    codec=codec.replace('(* Encodings.InitCP1251 *)',proc('Encodings','InitCP1251'))
+    codec=codec.replace('(* RW.input *)','\n\n'.join((rw('getByte'),rw('peakByte'),read,oem,windows,detect,eol)))
     codec=codec.replace('(* RW.output *)',write+'\n\n'+newline)
     return constants, codec
 
@@ -235,6 +238,12 @@ def generate(work,args):
         image=args.image.read_bytes()
         if image[:8]!=b'K64APP01' or image.count(code)!=1:
             raise ValueError('The assembled CEdit image does not contain this document core')
+        # PageMap indexes the two consecutive 128-entry WCHAR tables.
+        # CP1251 byte 98h is unassigned and must keep its zero sentinel.
+        pages=b''.join(struct.pack('<H',ord(bytes([b]).decode(page,'ignore') or '\0'))
+                       for page in ('cp866','cp1251') for b in range(128,256))
+        if image.count(pages)!=1:
+            raise ValueError('CEdit requires adjacent CP866 and CP1251 Unicode tables')
         start=image.index(code)
         for offset in offsets:
             entry=start+offset

@@ -78,6 +78,10 @@ end if
         je      .cancel
         cmp     dword [mode], M_DISCARD
         jne     .input
+if ~ defined TEXTEDIT
+        cmp     eax,127
+        ja      .out
+end if
         or      al, 32
         cmp     al, 'y'
         je      .discard
@@ -116,6 +120,10 @@ end if
         je      .submit
         cmp     dl, 0x0e
         je      .edit
+if ~ defined TEXTEDIT
+        cmp     eax,128
+        jae     prompt_unicode
+end if
         cmp     al, 32
         jb      .out
         cmp     al, 127

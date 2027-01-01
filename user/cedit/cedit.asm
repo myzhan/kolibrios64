@@ -14,6 +14,9 @@ include '../common/events.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/clipboard.inc'
+if ~ defined TEXTEDIT
+include '../common/keyboard-layout.inc'
+end if
 TABS = 4
 include '../common/editor-limits.inc'
 DOC_CAP = CEDIT_CAPACITY
@@ -71,8 +74,10 @@ t_output db ?                    ; Encodings.ob07 output codec
 end if
 t_lang db ?
 if ~ defined TEXTEDIT
+t_source db ?                    ; interpretation of native tab bytes
 align 8
 t_view rq 1
+t_pages rq 1                     ; address of CP866 and CP1251 tables
 end if
 t_name rb PROCESS_PATH_BYTES
 t_label rb 20
@@ -220,6 +225,13 @@ end if
         jne     .unavailable
         cmp     r9d, CLIP_CP866
         je      .oem
+if ~ defined TEXTEDIT
+        cmp     r9d,CLIP_CP1251
+        jne     .as_utf8
+        mov     r9d,3
+        jmp     .oem
+.as_utf8:
+end if
         mov     rsi, [scratch]
         lea     rdi, [clipboard]
         mov     r8d, CLIP_UTF8
@@ -315,7 +327,12 @@ run:
         call    load_document
         jmp     .draw
 .key:
+if defined TEXTEDIT
         mov     eax, SYS_READ_KEY
+else
+        mov     edi,SYSTEM_READ_KEY_TEXT
+        mov     eax,SYS_SYSTEM
+end if
         syscall
         mov     ecx, edx
         and     ecx, 0x17f

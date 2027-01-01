@@ -15,14 +15,14 @@ BEGIN
 END StringLen;
 
 (* Input has passed the loader, keyboard or clipboard UTF-8 validator. *)
-PROCEDURE Scalar(VAR line: tLine; VAR pos: INTEGER; cp866: INTEGER): INTEGER;
+PROCEDURE Scalar(VAR line: tLine; VAR pos: INTEGER; page: INTEGER): INTEGER;
 VAR c, n: INTEGER; ch: WCHAR;
 BEGIN
     c := Byte(line.data+pos);
     INC(pos);
     IF c >= 128 THEN
         IF ~line.utf8 THEN
-            SYSTEM.GET(cp866+(c-128)*SYSTEM.SIZE(WCHAR),ch);
+            SYSTEM.GET(page+(c-128)*SYSTEM.SIZE(WCHAR),ch);
             c := ORD(ch)
         ELSE
             IF c < 224 THEN n := 1; c := c MOD 32
@@ -75,7 +75,7 @@ BEGIN
 END next;
 
 PROCEDURE Index(VAR line: tLine; VAR text: tBuffer; VAR list: tList;
-                cp866, work: INTEGER; first: WCHAR; cs: BOOLEAN);
+                page, work: INTEGER; first: WCHAR; cs: BOOLEAN);
 VAR pos, start, count, c: INTEGER; ch: WCHAR;
 BEGIN
     (* At most one UTF-16 unit per input byte. Include the end offset
@@ -86,7 +86,7 @@ BEGIN
     pos := 0; count := 0; list.cnt := 0;
     WHILE pos < line.length DO
         start := pos;
-        c := Scalar(line,pos,cp866);
+        c := Scalar(line,pos,page);
         IF c > 0FFFFH THEN
             DEC(c,10000H);
             ch := WCHR(0D800H+c DIV 1024);
@@ -153,7 +153,7 @@ END ReplaceAll;
 (* cmd 0 find, 1 replace current or next, 2 replace all.
    params begins with a UTF-8 query and the replacement in the current
    tab encoding at offset 128. flags hold backwards, case, whole word. *)
-PROCEDURE [systemv] SearchDocument* (tab, cmd, flags, params, scratch, cp866: INTEGER): INTEGER;
+PROCEDURE [systemv] SearchDocument* (tab, cmd, flags, params, scratch: INTEGER): INTEGER;
 VAR line: tLine; text: tBuffer; list: tList; s: tString;
     length, size, n, pos, first, last, a, b, num, result: INTEGER;
     cs, prev, whole: BOOLEAN;
@@ -167,7 +167,7 @@ BEGIN
     result := 0;
     IF (length > 0) & (length < 128) & (size < 128) THEN
         n := Needle(params,length,cs,s);
-        Index(line,text,list,cp866,scratch+Capacity,s[0],cs);
+        Index(line,text,list,PageMap(tab),scratch+Capacity,s[0],cs);
         find(text,s,n,whole,list,0);
         IF list.cnt > 0 THEN
             IF cmd = 2 THEN
