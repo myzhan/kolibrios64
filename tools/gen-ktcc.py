@@ -1794,7 +1794,11 @@ void __run_atexit(void) {
     itoa = libc_source('stdlib/itoa.c').replace('NULL','0')
     itoa = itoa.replace('void itoa(int n, char s[])','void itoa(int input, char s[])')
     itoa = itoa.replace('int i, sign;', 'int i, sign; unsigned n=input;').replace('sign = n','sign = input')
-    runtime += itoa + (app/'strntold.c').read_text()
+    # Expose the callback-based number reader only in the CRT. The
+    # compiler's own copy in platform.c still has internal linkage.
+    fp = (app/'strntold.c').read_text()
+    runtime += itoa + '#define fp_number __k64_fp_number\n'
+    runtime += ktcc_wchar.change(fp, 'static int fp_number(', 'int fp_number(')
     for unit in ('strtold','strtod','strtof','atof'):
         code = re.sub(r'^#include.*$', '', libc_source('stdlib/'+unit+'.c'),
                       flags=re.M).replace('UINT_MAX','(size_t)-1')

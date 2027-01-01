@@ -18,14 +18,16 @@ INTEGERS = 'wcstol wcstoul wcstoll_r wcstoll wcstoull_r wcstoull'.split()
 FLOATS = ['wcstod', 'wcstold']
 STREAMS = 'fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fputws'.split()
 PRINT = 'vfwprintf vswprintf swprintf fwprintf vwprintf wprintf'.split()
+SCAN = 'vfwscanf vswscanf swscanf fwscanf vwscanf wscanf'.split()
 SOURCES = {
-    'stdio': STREAMS + PRINT,
+    'stdio': STREAMS + PRINT + SCAN,
     'string': STRINGS + CASE + WIDTH,
     'stdlib': CONVERSIONS + INTEGERS + FLOATS,
     'ctype': CTYPE,
 }
 HEADERS = ['ctype/local.h', 'ctype/utf8alpha.h', 'ctype/utf8print.h', 'include/wctype.h']
 EXPORTS = {
+    'widescan': SCAN,
     'wideprint': PRINT,
     'widestdio': STREAMS,
     'widestr': STRINGS,
@@ -99,6 +101,65 @@ def change(text, old, new):
     if text.count(old) != 1:
         raise ValueError('Unexpected newlib or TinyCC source at '+repr(old))
     return text.replace(old, new)
+
+
+def scan_unit(name, text, adapter):
+    """Share the newlib wscanf grammar between wide FILE and string input."""
+    text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)
+    if name != 'vfwscanf':
+        # Keep the six public va_list and variadic wrappers. The private
+        # _vswscanf_r consumes wchar_t directly instead of fabricating FILE.
+        start = re.search(r'(?m)^int[ \t]*\n'+name+r'\s*\(', text).start()
+        wrapper = text[start:text.index('\n}', start)+2]
+        if name == 'swscanf':
+            wrapper = wrapper[:wrapper.index('  FILE f;')] + wrapper[wrapper.index('  va_start'):]
+            wrapper = change(wrapper, '__ssvfwscanf_r (_REENT, &f,', '_vswscanf_r (_REENT, str,')
+        return wrapper
+
+    def part(first, stop, after=0):
+        start = text.index(first, after)
+        return text[start:text.index(stop, start)]
+
+    flags = part('#define\tLONG\t', '#define INCCL')
+    lookup = part('static _CONST short basefix', '#ifndef _NO_POS_ARGS')
+    digits = part('switch (c)', 'if (c != WEOF)', text.index('flags |= SIGNOK | NDIGITS | NZDIGITS;'))
+    digits = change(digits, 'p == buf + 1 +', 'count == 1 +')
+    # Preserve literal, suppression, length and field handling, including
+    # %n and its length variants. Only consume accepted scalars.
+    parser = part('for (;;)', 'if ((flags & NOSKIP) == 0)', text.index('ccls = ccle = NULL;'))
+    begin = parser.index('while ((c = _fgetwc_r')
+    parser = parser[:begin] + 'wide_spaces(in);\n          ' + parser[parser.index('continue;',begin):]
+    begin = parser.index('if ((wi = _fgetwc_r')
+    end = parser.index('continue;',begin)
+    parser = parser[:begin]+'''if ((wi=wide_peek(in))==WEOF) goto input_failure;
+          if (wi!=c) goto match_failure;
+          wide_take(in);
+          '''+parser[end:]
+    parser = change(parser, 'width = width * 10 + c - L\'0\';', '''if (width > ((size_t)-1-(c-'0'))/10) {
+              errno=EOVERFLOW;
+              goto match_failure;
+          }
+          width = width * 10 + (c-'0');''')
+    parser = parser.replace('ccfn = (unsigned long (*)CCFN_PARAMS)_wcstol_r;', 'signed_value=1;')
+    parser = parser.replace('ccfn = _wcstoul_r;', 'signed_value=0;')
+    parser = change(parser, 'ccle = fmt;', '''if (!*fmt) { errno=EINVAL; goto match_failure; }
+          ccls+=cclcompl;
+          ccle = fmt;''')
+    parser = parser.replace('= nread;', '= in->used;')
+    parser = change(parser, '_newlib_flockfile_exit (fp);', 'errno=EINVAL;')
+    # On K64 pointers and both long types are eight bytes. The parsed
+    # magnitude already holds the full value for these destinations.
+    store = part('if (flags & POINTER)', 'nassigned++;', text.index('res = (*ccfn)'))
+    start = store.index('#ifndef _NO_LONGLONG')
+    store = store[:start] + store[store.index('*vp = (void *) (uintptr_t) res;', start):]
+    start = store.index('unsigned long long resll;')
+    store = store[:start] + store[store.index('llp = GET_ARG',start):].replace('*llp = resll;', '*llp = res;')
+    for tag, fragment in (('FLAGS',flags), ('BASEFIX',lookup), ('DIGITS',digits),
+                          ('FORMAT',parser), ('STORE',store)):
+        adapter = change(adapter, '/* NEWLIB_'+tag+' */', fragment)
+    public = part('int\n_DEFUN(VFWSCANF,', 'int\n_DEFUN(__SVFWSCANF,')
+    private = part('int\n_DEFUN(_VFWSCANF_R,', '#endif')
+    return adapter+'\n'+public+'static '+private
 
 
 def print_unit(name, text):
@@ -323,6 +384,8 @@ def build(app, source):
         result = ''
         for name in names:
             text = adapt(name, raw(Path(kind)/(name+'.c')))
+            if name in SCAN:
+                text = scan_unit(name, text, (app/'newlib/widescan.h').read_text())
             if name == 'vfwprintf':
                 text = change(text, '/* K64_WIDE_OUTPUT */', (app/'newlib/wideprint.h').read_text())
             if name in ('iswalpha', 'iswprint'):
@@ -354,8 +417,12 @@ def build(app, source):
     stdio = (app/'include/stdio.h').read_text()
     file_type = stdio[stdio.index('struct K64File {'):stdio.index('#pragma pack(pop)')]
     flags = (app/'streams.c').read_text().split('/* Export the objects')[0]
+    variadic = compact((app/'include/stdarg.h').read_text())
+    fp_input = (app/'strntold.c').read_text().split('static int fp_peek(')[0]
     return {
-        'wideprint': (compact((app/'include/stdarg.h').read_text()) + common + limits +
+        'widescan': (variadic + classified + limits + file_type + flags + compact(fp_input)
+                     + body('stdio', SCAN)),
+        'wideprint': (variadic + common + limits +
                       file_type + flags + '#define _PTR void *\n#define _NO_POS_ARGS\n#define _WANT_IO_C99_FORMATS\n'
                       + body('stdio', PRINT)),
         'widestdio': (common + file_type + flags + compact((app/'newlib/streams.h').read_text())

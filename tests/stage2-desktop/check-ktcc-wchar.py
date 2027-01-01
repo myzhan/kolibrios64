@@ -19,6 +19,7 @@ mbsrtowcs wcsrtombs mblen mbtowc wctomb mbstowcs wcstombs'''.split())
 
 
 UNITS = {
+    'widescan.o': set('fwscanf wscanf swscanf vfwscanf vwscanf vswscanf'.split()),
     'wideprint.o': set('fwprintf wprintf swprintf vfwprintf vwprintf vswprintf'.split()),
     'widestdio.o': set('fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fputws'.split()),
     'widestr.o': WIDE,
@@ -72,6 +73,15 @@ int main(void) {
 }
 ''')
     extra['/SINGLE.C'] = single
+    onlyscan = work/'scan.c'
+    onlyscan.write_text('''#include <wchar.h>
+int main(void) {
+    int n;
+    long v;
+    return swscanf(L"　0x10000002a字",L"%li%n",&v,&n)==1 && v==4294967338L && n==12 ? 42 : 1;
+}
+''')
+    extra['/SCAN.C'] = onlyscan
     _, index = inspect(Path(files[LIB+'LIBC.A']).read_bytes())
     providers = dict(index)
     for unit, exports in UNITS.items():
@@ -98,6 +108,11 @@ int main(void) {
         '!/single',
         '-nostdlib /crt.o /single.o -lc -o /onlylib',
         '!/onlylib',
+        '-Werror -c /scan.c -o /scan.o',
+        '/scan.o -o /scanner',
+        '!/scanner',
+        '-nostdlib /crt.o /scan.o -lc -o /scanlib',
+        '!/scanlib',
     ]
     errors = {}
     for i, value in enumerate((br'\u123', br'\U00110000', br'\ud800',
@@ -111,7 +126,7 @@ int main(void) {
     results = suite['run_batch'](work, bin_dir, extra, commands, memory=384)
     for i, (cmd,(rc,out)) in enumerate(zip(commands,results,strict=True)):
         marker = b'wide UTF-8 OK' if cmd in ('!/direct','!/archive','!/again','!/embedded') else errors.get(i,b'')
-        status = 42 if cmd in ('!/number','!/numlib','!/single','!/onlylib') else int(i in errors)
+        status = 42 if cmd in ('!/number','!/numlib','!/single','!/onlylib','!/scanner','!/scanlib') else int(i in errors)
         assert rc == status and marker in out, (cmd,rc,out[-480:])
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     assert disk.read('/WORDS') == "Aé中🚀\0尾\n末".encode()
@@ -123,12 +138,12 @@ int main(void) {
     table = symbols(obj)
     used = {n for n,(_,section,_,_) in table.items() if not section}
     expected = set.union(*UNITS.values())
-    assert len(expected)==85 and expected <= used, expected-used
+    assert len(expected)==91 and expected <= used, expected-used
     for wrapper in ('wcstoimax', 'wcstoumax'):
         bind,section,_,_ = table[wrapper]
         assert bind==0 and section, (wrapper,table[wrapper])
-    print('PASS 85 runtime symbols, 2 local intmax helpers and standalone wcstod and swprintf dependencies')
-    print('PASS all 87 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
+    print('PASS 91 runtime symbols, 2 local intmax helpers and standalone wcstod, swprintf and swscanf dependencies')
+    print('PASS all 93 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
     print('PASS byte-identical AMD64 objects, invalid literal diagnostics and output preservation')
 
 

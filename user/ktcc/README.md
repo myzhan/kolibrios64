@@ -1797,9 +1797,9 @@ int main(void) {
 }
 ```
 
-The SDK installs 90 original newlib C sources and four headers under
-`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile eight runtime
-units on demand. The same units in `libc.a` export 85 functions.
+The SDK installs 96 original newlib C sources and four headers under
+`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile nine runtime
+units on demand. The same units in `libc.a` export 91 functions.
 
 | Member | Functions | Header and purpose |
 | --- | ---: | --- |
@@ -1811,6 +1811,7 @@ units on demand. The same units in `libc.a` export 85 functions.
 | `widefloat.o` | 3 | `<wchar.h>` float, double and long double parsing |
 | `widestdio.o` | 10 | `<wchar.h>` stream orientation, scalar and line I/O |
 | `wideprint.o` | 6 | `<wchar.h>` formatted stream and string output, including `va_list` forms |
+| `widescan.o` | 6 | `<wchar.h>` formatted stream and string input, including `va_list` forms |
 
 The classification tables follow the upstream Unicode 5.2 data. Case
 mapping operates on single scalars. For terminal layout, `wcwidth` and
@@ -1871,7 +1872,19 @@ int main(void) {
 The newlib parser handles flags, width, precision and LP64 integer
 arguments. Floating fields use the K64 formatter, with a maximum field
 width of 4,096 and precision of 1,074. Numbered arguments and locale
-grouping are unavailable. Formatted wide input is still pending.
+grouping are unavailable.
+
+`wscanf`, `fwscanf`, `swscanf` and their `v` forms count input scalars for
+field widths and `%n`. The count includes skipped whitespace and suppressed
+fields. Use `%lc`, `%ls` and `%l[` for wide destinations. For `%c`, `%s`
+and `%[`, allow up to four UTF-8 bytes per scalar and space for a final
+zero except with `%c`. For example, `%3s` needs up to 13 bytes.
+
+Integer fields accumulate directly in 64 bits. Floating fields share the
+decimal and hexadecimal parser with byte input. A failed conversion can
+consume an incomplete prefix such as `0x` or `1e+`. The scanner returns
+one lookahead scalar to the stream and reports invalid encoding through
+`EILSEQ`. Numbered arguments are unavailable.
 
 ## Sorting and searching
 

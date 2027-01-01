@@ -1404,6 +1404,7 @@ static int link_runtime(TCCState *s,const char *entry) {
        link_optional(s,option_symbols,getopt_source) ||
        link_optional(s,wideint_symbols,wideint_source) ||
        link_optional(s,widefloat_symbols,widefloat_source) ||
+       link_optional(s,widescan_symbols,widescan_source) ||
        link_optional(s,widectype_symbols,widectype_source) ||
        link_optional(s,widewidth_symbols,widewidth_source) ||
        link_optional(s,wideprint_symbols,wideprint_source) ||

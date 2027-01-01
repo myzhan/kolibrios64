@@ -267,8 +267,91 @@ static int formatted(void) {
     return 0;
 }
 
+static int read_string(const wchar_t *str,const wchar_t *fmt,...) {
+    va_list ap;
+    va_start(ap,fmt);
+    int rc=vswscanf(str,fmt,ap);
+    va_end(ap);
+    return rc;
+}
+
+static int read_stream(FILE *file,const wchar_t *fmt,...) {
+    va_list ap;
+    va_start(ap,fmt);
+    int rc=file ? vfwscanf(file,fmt,ap) : vwscanf(fmt,ap);
+    va_end(ap);
+    return rc;
+}
+
+static int scanned(void) {
+    wchar_t word[16], last, large[2050], invalid[]={0xd800,0};
+    char bytes[32], small;
+    int n=-1, d;
+    long off;
+    short sh;
+    long long ll;
+    uintmax_t j;
+    size_t z;
+    void *p;
+    CHECK(swscanf(L"　前中文🚀 42%",L" 前%2ls%lc %d%%%n",word,&last,&d,&n)==3);
+    CHECK(!wcscmp(word,L"中文") && last==L'🚀' && d==42 && n==9);
+    CHECK(read_string(L"中🚀!x",L"%2s%lc%ln",bytes,&last,&off)==2);
+    CHECK(!strcmp(bytes,"中🚀") && last=='!' && off==3);
+    memset(bytes,33,sizeof(bytes));
+    CHECK(swscanf(L"🚀字",L"%c%lc%hhn",bytes,&last,&small)==2);
+    CHECK(!memcmp(bytes,"🚀",4) && bytes[4]=='!' && last==L'字' && small==2);
+    CHECK(swscanf(L"10子😀🚀",L"%*[0-9]%l[一-龥]%[😀-🙏]%lc%n",word,bytes,&last,&n)==3);
+    CHECK(!wcscmp(word,L"子") && !strcmp(bytes,"😀") && last==L'🚀' && n==5);
+    CHECK(swscanf(L"]-字:9",L"%l[]-]%[^:]%*c%hd",word,bytes,&sh)==3);
+    CHECK(!wcscmp(word,L"]-") && !strcmp(bytes,"字") && sh==9);
+    CHECK(swscanf(L"Z",L"%l[abc]",word)==0 && swscanf(L"中",L"文")==0);
+    CHECK(swscanf(L"",L"%d",&d)==EOF && swscanf(L"1",L"%d%d",&n,&d)==1 && n==1);
+    CHECK(swscanf(L"1",L"%2lc",word)==EOF);
+    errno=0;
+    CHECK(swscanf(L"xx",L"%l[xy",word)==0 && errno==EINVAL);
+    CHECK(swscanf(invalid,L"%lc",&last)==EOF && errno==EILSEQ);
+    CHECK(read_string(L"-9223372036854775808 0xffffffffffffffff 4294967297 017 -128 0x100000001",
+        L"%lld %jx %zu %i %hhd %p",&ll,&j,&z,&d,&small,&p)==6);
+    CHECK(ll==LLONG_MIN && j==UINTMAX_MAX && z==4294967297UL && d==15 && small==-128);
+    CHECK((uintptr_t)p==0x100000001UL);
+    wmemset(large,'0',2046);
+    wcscpy(large+2046,L"42!");
+    CHECK(swscanf(large,L"%d%n%lc",&d,&n,&last)==2 && d==42 && n==2048 && last=='!');
+    errno=0;
+    CHECK(swscanf(L"18446744073709551616",L"%zu",&z)==1 && z==ULONG_MAX && errno==ERANGE);
+    errno=0;
+    CHECK(swscanf(L"5",L"%18446744073709551616d",&n)==0 && errno==EOVERFLOW);
+    float a;
+    double b;
+    long double x;
+    CHECK(swscanf(L"0x1.8p1 -2.5e2 0x1.0000000000000002p0元",L"%a %le %Lf%lc",&a,&b,&x,&last)==4);
+    CHECK(a==3 && b==-250 && x>1.0L && last==L'元');
+    CHECK(swscanf(L"INF nan",L"%f %lf",&a,&b)==2 && a>1e100 && b!=b);
+
+    char buf[2];
+    FILE *f=fopen("/scanutf","w+");
+    CHECK(f && fputws(L"中文🚀 0x100000001| -1.25尾",f)>=0 && !fputwc(0,f));
+    CHECK(freopen(NULL,"r",f)==f && !setvbuf(f,buf,_IOFBF,2));
+    CHECK(fwscanf(f,L"%l[一-龥]%n",word,&n)==1 && n==2 && !wcscmp(word,L"中文"));
+    CHECK(ftell(f)==6 && fwide(f,0)>0);
+    CHECK(fwscanf(f,L"%d",&d)==0 && ftell(f)==6 && fgetwc(f)==L'🚀');
+    CHECK(read_stream(f,L"%zi%n",&off,&n)==1 && off==4294967297L && n==12);
+    CHECK(fwscanf(f,L"| %lf",&b)==1 && b==-1.25);
+    CHECK(read_stream(f,L"%2lc%n",word,&n)==1 && word[0]==L'尾' && word[1]==0 && n==2);
+    CHECK(fwscanf(f,L"%lc",&last)==EOF && feof(f) && !ferror(f));
+    CHECK(freopen("/badutf","r",f)==f);
+    errno=0;
+    CHECK(fwscanf(f,L"%lc",&last)==EOF && ferror(f) && errno==EILSEQ);
+    CHECK(freopen("/words","r",f)==f && fgetc(f)=='A');
+    CHECK(fwscanf(f,L"%lc",&last)==EOF && ferror(f) && errno==EINVAL && !fclose(f));
+    CHECK(freopen("/words","r",stdin)==stdin && wscanf(L"%2lc",word)==1);
+    CHECK(word[0]=='A' && word[1]==L'é' && read_stream(NULL,L"%2c",bytes)==1);
+    CHECK(!memcmp(bytes,"中🚀",7));
+    return 0;
+}
+
 int main(void) {
-    if (strings() || convert() || errors() || classes() || numbers() || streams() || formatted()) return 1;
+    if (strings() || convert() || errors() || classes() || numbers() || streams() || formatted() || scanned()) return 1;
     puts("wide UTF-8 OK");
     if (freopen("/oututf","w",stdout)!=stdout || putwchar(L'🚀')!=L'🚀' ||
         wprintf(L"%ls%d",L"结果",42)!=4 || format_file(NULL,L" %s","中")!=2 ||

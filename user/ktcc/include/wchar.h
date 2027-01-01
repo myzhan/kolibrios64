@@ -28,6 +28,12 @@ wchar_t *fgetws(wchar_t *,int,FILE *);
 int fputws(const wchar_t *,FILE *);
 
 #ifdef _VA_LIST_DEFINED
+int fwscanf(FILE *,const wchar_t *,...);
+int wscanf(const wchar_t *,...);
+int swscanf(const wchar_t *,const wchar_t *,...);
+int vfwscanf(FILE *,const wchar_t *,va_list);
+int vwscanf(const wchar_t *,va_list);
+int vswscanf(const wchar_t *,const wchar_t *,va_list);
 int fwprintf(FILE *,const wchar_t *,...);
 int wprintf(const wchar_t *,...);
 int swprintf(wchar_t *,size_t,const wchar_t *,...);

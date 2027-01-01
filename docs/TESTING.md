@@ -3282,7 +3282,7 @@ python3 -B tests/stage2-desktop/check-ktcc-wchar.py --bin-dir build/fasm2
 
 - `check-ktcc-hexfloat.py` 在 x86-64 或可运行 x86-64 程序的 macOS 宿主上，对照系统 `strtof`、`strtod` 和 `strtold` 完成 36,000 次十六进制输入转换。客机覆盖舍入边界、次正规数、无穷、NaN、字段宽度和文件分隔符。
 - `check-ktcc-stream-scan.py` 先用二进制文件和终端按键验证读取位置、宽度与跨行输入。随后用内置运行库和显式 `-lc` 各编译执行一次 `ktcc-wide-scan.c`，检查 UTF-8 字符范围、按字节计数的 `%n`、缓冲区边界、四字节分隔符回读、截断序列及 `EILSEQ`。
-- `check-ktcc-wchar.py` 核对 libc.a 中八个成员的 85 个符号与两个内联函数。自动链接、显式 `-lc`、客机自举编译器和 libtcc 使用同一份 UTF-8 源文件。检查流方向、短缓冲区、嵌入零、四字节字符回退、非法编码和标准流重定向。另测只引用 swprintf 的按需链接、64 位整数、x87 精度、缓冲区截断和按宽字符计数的字段。从 FAT 读回四个输出文件核对字节。
+- `check-ktcc-wchar.py` 核对 libc.a 中九个成员的 91 个符号与两个内联函数。自动链接、显式 `-lc`、客机自举编译器和 libtcc 使用同一份 UTF-8 源文件。检查流方向、短缓冲区、嵌入零、四字节字符回退、非法编码和标准流重定向。另测单独引用 wcstod、swprintf 或 swscanf 的按需链接、64 位整数、x87 精度、缓冲区截断和按宽字符计数的字段。宽字符扫描覆盖字符集与范围、跳过赋值、超长数字、读回分隔符和 %n 计数。从 FAT 读回四个输出文件核对字节。
 
 ### 原版 TinyCC 测试和 libtcc
 
