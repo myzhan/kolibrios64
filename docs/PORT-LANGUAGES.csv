@@ -63,7 +63,7 @@ build/user-beat/beat.bin,,C,C,user/beat/beat.asm,user/beat/core.inc user/kpack/d
 build/user-beep/beep.bin,,,,user/beep/beep.asm,,/PROGRAMS/BEEP.BIN
 build/user-bgitest/bgitest.bin,,,compiler output,user/bgitest/bgitest.asm,user/bgitest/bgitest.inc,/PROGRAMS/BGITEST.BIN /SYS/BGITEST
 build/user-bi/bi.bin,,,,user/bi/bi.asm,,/PROGRAMS/BI.BIN /SYS/BI
-build/user-blocks/blocks.bin,,C++,C,user/blocks/blocks.asm,user/blocks/core.inc user/blocks/imports.inc,/KOLIBRIOS/3D/BLOCKS/BLOCKS.KEX /PROGRAMS/BLOCKS.BIN
+build/user-blocks/blocks.bin,,C++,C++/C,user/blocks/blocks.asm,user/blocks/core.inc user/blocks/imports.inc,/KOLIBRIOS/3D/BLOCKS/BLOCKS.KEX /PROGRAMS/BLOCKS.BIN
 build/user-bnc/bnc.bin,,,,user/bnc/bnc.asm,,/KOLIBRIOS/GAMES/BNC /PROGRAMS/BNC.BIN
 build/user-board/board.bin,programs/system/board/board,ASM,,user/board/board.asm,,/PROGRAMS/BOARD.BIN /SYS/DEVELOP/BOARD
 build/user-bomber/bomber.bin,programs/games/bomber/bomber,ASM,includes C,user/bomber/bomber.asm,user/bomber/game.inc user/bomber/platform.inc,/KOLIBRIOS/GAMES/BOMBER/BOMBER /PROGRAMS/BOMBER.BIN
@@ -135,8 +135,8 @@ build/user-cpuspeed/cpuspeed.bin,,,,user/cpuspeed/cpuspeed.asm,,/PROGRAMS/CPUSPE
 build/user-cropflat/cropflat.bin,programs/system/cropflat/cropflat,ASM,,user/cropflat/cropflat.asm,,/PROGRAMS/CROPFLAT.BIN /SYS/CROPFLAT
 build/user-crownscr/crownscr.bin,programs/demos/crownscr/crownscr,ASM,,user/crownscr/crownscr.asm,,/PROGRAMS/CROWNSCR.BIN /SYS/3D/CROWNSCR
 build/user-cslide/cslide.bin,programs/demos/cslide/cslide,ASM,,user/cslide/cslide.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CSLIDE /PROGRAMS/CSLIDE.BIN
-build/user-cubeline/cubeline.bin,,C++,C,user/cubeline/cubeline.asm,user/cubeline/core.inc,/PROGRAMS/CUBELINE.BIN
-build/user-cubetext/cubetext.bin,,C++,C,user/cubetext/cubetext.asm,user/cubetext/core.inc user/cubetext/imports.inc,/PROGRAMS/CUBETEXT.BIN /SYS/DEMOS/CUBETEXT
+build/user-cubeline/cubeline.bin,,C++,C++,user/cubeline/cubeline.asm,user/cubeline/core.inc,/PROGRAMS/CUBELINE.BIN
+build/user-cubetext/cubetext.bin,,C++,C++,user/cubetext/cubetext.asm,user/cubetext/core.inc user/cubetext/imports.inc,/PROGRAMS/CUBETEXT.BIN /SYS/DEMOS/CUBETEXT
 build/user-dbgboard/dbgboard.bin,programs/system/dbgboard/dbgboard,ASM,,user/dbgboard/dbgboard.asm,,/PROGRAMS/DBGBOARD.BIN /SYS/DEVELOP/DBGBOARD
 build/user-deskcfg/deskcfg.bin,,,,user/deskcfg/deskcfg.asm,,/DESKCFG /PROGRAMS/DESKCFG.BIN
 build/user-dgen/dgen.bin,programs/emulator/dgen-sdl-1.33/dgen,C/C++,C/C++,user/dgen/dgen.asm,,/KOLIBRIOS/EMUL/DGEN/DGEN /PROGRAMS/DGEN.BIN
@@ -342,7 +342,7 @@ build/user-libs-v2/uniq.bin,,,compiler output,user/libs-v2/uniq.asm,user/libs-v2
 build/user-libunicode/unicode.bin,,,,user/libunicode/unicode.asm,,/PROGRAMS/UNICODE.BIN /SYS/UNICODE
 build/user-libunicode/unicode.k64,,,,user/libunicode/libunicode.asm,,/LIB/UNICODE.K64
 build/user-life/life.bin,,,,user/life/life.asm,,/DEMOS/LIFE /PROGRAMS/LIFE.BIN
-build/user-life2/life2.bin,,C++,C,user/life2/life2.asm,user/life2/core.inc,/KOLIBRIOS/DEMOS/LIFE2 /PROGRAMS/LIFE2.BIN
+build/user-life2/life2.bin,,C++/ASM,C++/ASM,user/life2/life2.asm,user/life2/core.inc user/life2/sse2.inc,/KOLIBRIOS/DEMOS/LIFE2 /PROGRAMS/LIFE2.BIN
 build/user-life3/life3.bin,programs/games/life3/life3,ASM,includes C,user/life3/life3.asm,user/life3/core.inc,/KOLIBRIOS/DEMOS/LIFE3 /PROGRAMS/LIFE3.BIN
 build/user-lights/lights.bin,,,,user/lights/lights.asm,,/PROGRAMS/LIGHTS.BIN
 build/user-lines/lines.bin,programs/games/lines/lines,ASM,includes C,user/lines/lines.asm,user/lines/core.inc,/PROGRAMS/LINES.BIN /SYS/GAMES/LINES

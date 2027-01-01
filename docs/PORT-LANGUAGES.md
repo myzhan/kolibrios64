@@ -37,6 +37,13 @@
 
 ## 额外工具与共享入口
 
+以下四项在固定目标表之外。原件保存在各项目的 `upstream/`，LLVM 18 编译 C++，fasm2 组装入口与编译产物。审计会查找原版输入、启动调用与生成函数，带 `--upstream` 时还逐文件核对原件。
+
+* [CUBELINE](../user/cubeline/k64/cubeline.cpp) 编译原版主循环和 FPS 计算。K64 使用专门的 GL_LINES 软件绘制后端。
+* [CUBETEXT](../user/cubetext/k64/cubetext.cpp) 编译原版主循环、BMP 解码与 FPS 计算，使用 TinyGL 模块。文件接口限于内嵌的 logio.bmp。
+* [LIFE2](../user/life2/k64/app.cpp) 使用原版 C++ 位图、编辑、菜单和键盘代码，复用原版 SSE2 宏。K64 负责窗口、文件和 64 位寻址。客户区固定为 500×400。
+* [BLOCKS](../user/blocks/README.md) 恢复原版 C++ 的灯光、显示列表、层级变换与相机控制。BJS 校验、几何读取与窗口调整仍保留 C 实现。未执行 BJS 脚本或动画。
+
 * [IMGVIEW](../user/imgview/README.md) 已恢复原版 C++ 的图像绘制、裁剪、缩放与 BMP、PCX、TGA 类。目录、文件访问、窗口管理和内存使用 K64 的 C++ 适配层。八个上游文件逐字节保留。
 
 * [BINCLOCK](../user/bcc_lib/binclock.c) 对应上游 `programs/develop/libraries/newlib_example/main.c`，使用 KTCC 的图形程序入口。[RECLEVEL](../user/reclevel/reclevel.c) 是 K64 新增的 C 录音电平工具，使用 KTCC 的命令行入口。两者的 fasm2 启动段均进入 C 编译生成的 `kt_entry`。
@@ -64,7 +71,7 @@
 |完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录。原版 XML、Encoding、LISTS、tables 及适配的 ReadFile、Strings、Search 已用 OB07 在客机独立编译，尚未接入桌面入口|
 |部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。额外的 `/PROGRAMS/XDPK.BIN` 仍是 C 兼容前端。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
-|其他改语言实现|BLOCKS、CUBETEXT、CUBELINE、LIFE2 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
+|其他改语言实现|LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
 
 原版 MARBLEMATCH3 的正式路径调用 [C 构建](../tools/gen-marble.py)，额外的 `/PROGRAMS/MARBLEMATCH3.BIN` 是 C-- 简化版。JUMPBUMP 的上游安装规则复制二进制，版本和 SDL 字串与 C 项目吻合，当前为 C-- 简化版，未能确认原件的精确源码。Knight、KosChess 也只有预编译包证据。PIG 的 C-- 简化版未安装，清单里的 PIGEX 是启动器。此类结果不能计为已完成同语言移植。

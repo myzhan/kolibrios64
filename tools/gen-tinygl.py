@@ -4,6 +4,8 @@ import argparse
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 from native_fasm import compile_c, fasm_source
 
@@ -114,6 +116,18 @@ def generate_viewer(wd, exports):
     (viewer/'toolbar.raw').write_bytes(toolbar.convert('RGB').tobytes())
 
 
+def generate_cpp(app):
+    command = [sys.executable, '-B', root/f'tools/gen-{app}.py', '--clang', args.clang]
+    if app == 'blocks':
+        command.extend(['--tinygl', args.tinygl])
+    subprocess.run(command, check=True)
+
+
+if args.blocks or args.cubetext:
+    generate_cpp('blocks' if args.blocks else 'cubetext')
+    raise SystemExit
+
+
 with tempfile.TemporaryDirectory() as tmp:
     wd = Path(tmp)
     for sub in ('src', 'include', 'examples'):
@@ -131,13 +145,6 @@ float powf(float,float);
 #define M_PI 3.14159265358979323846
 ''')
     (wd/'include/GL/glx.h').write_text('/* Native window instead of X11. */\n')
-    if args.blocks or args.cubetext:
-        app = 'blocks' if args.blocks else 'cubetext'
-        names = re.findall(r'^name_(\w+) db ', (lib/'exports.inc').read_text(), re.M)
-        unit = wd/f'{app}.c'
-        shutil.copyfile(root/'user'/app/unit.name,unit)
-        generate(unit, 'demo', root/'user'/app/'core.inc', names)
-        raise SystemExit
     if args.vox_tgl or args.info3ds:
         names = re.findall(r'^name_(\w+) db ', (lib/'exports.inc').read_text(), re.M)
         if args.info3ds:
@@ -210,12 +217,8 @@ void gluDeleteQuadric(GLUquadricObj *obj);''')
         unit.write_text('#include <stdlib.h>\n#include "examples/'+name+'.c"\n')
         generate(unit, 'demo', root/'user'/name/'core.inc', exports)
     generate_info3ds(wd, exports)
-    unit = wd/'cubetext.c'
-    shutil.copyfile(root/'user/cubetext/cubetext.c',unit)
-    generate(unit, 'demo', root/'user/cubetext/core.inc', exports)
-    unit = wd/'blocks.c'
-    shutil.copyfile(root/'user/blocks/blocks.c',unit)
-    generate(unit, 'demo', root/'user/blocks/core.inc', exports)
+    generate_cpp('cubetext')
+    generate_cpp('blocks')
     generate_viewer(wd, exports)
     unit = wd/'md2view.c'
     shutil.copyfile(root/'user/md2view/md2view.c', unit)

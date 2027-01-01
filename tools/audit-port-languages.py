@@ -58,7 +58,9 @@ SPECIAL = {
     **{n: ('C (GNU)', 'C') for n in ('ar', 'ranlib', 'objcopy', 'strip')},
     'as': ('C (GNU)', 'C (KTCC)'), 'ld': ('C (GNU)', 'C (KTCC)'),
     'imgview': ('C++', 'C++'),
-    **{n: ('C++', 'C') for n in 'blocks cubeline cubetext life2'.split()},
+    'blocks': ('C++', 'C++/C'),
+    'cubeline': ('C++', 'C++'), 'cubetext': ('C++', 'C++'),
+    'life2': ('C++/ASM', 'C++/ASM'),
 }
 # The Pascal example and ray names also occur in unrelated applications.
 FP_SOURCES = {
@@ -70,6 +72,10 @@ EXTRA_ORIGINS = {
     'binclock': 'programs/develop/libraries/newlib_example/main.c',
     'cmd': 'programs/other/outdated/cmd/cmd.asm',
     'imgview': 'programs/other/outdated/imgview/main.cpp',
+    'blocks': 'programs/bcc32/games/blocks/blocks.cpp',
+    'cubeline': 'programs/demos/cubeline/main.cpp',
+    'cubetext': 'programs/demos/cubetext/main.cpp',
+    'life2': 'programs/demos/life2/life2.cpp',
     'goexample': 'programs/develop/golang/example/example.go',
     'ac97snd': 'programs/media/ac97snd/ac97snd/ac97wav.c',
     'skinsel': 'programs/other/outdated/skinsel/skinsel.asm',
@@ -178,6 +184,10 @@ CALLS = {
     '2048': ('2048.asm', 'game.inc', 'main'),
     'passwordgen': ('passwordgen.asm', 'core.inc', 'main'),
     'imgview': ('imgview.asm', 'core.inc', 'imgview_main'),
+    'blocks': ('blocks.asm', 'core.inc', 'blocks_main'),
+    'cubeline': ('cubeline.asm', 'core.inc', 'cubeline_main'),
+    'cubetext': ('cubetext.asm', 'core.inc', 'cube_main'),
+    'life2': ('life2.asm', 'core.inc', 'life_main'),
     'graph': ('graph.asm', 'graph-cpp.inc', 'graph_load'),
     'tcc': ('tcc.asm', 'tcc.inc', 'graph_start'),
     'fontconv': ('fontconv.asm', 'core.inc', 'fontconv_start'),
@@ -209,6 +219,22 @@ ALIAS_MODES = {
     'listplay': r'LISTPLAY_APP\s*=\s*1',
     'ranlib': r'TOOL_RANLIB\s*=\s*1',
     'strip': r'mov\s+esi,\s*1',
+}
+
+
+# The generators stage the original files in a temporary build directory.
+# Verify the C++ inputs independently of the fasm2 startup and output labels.
+CPP_INPUTS = {
+    'blocks': ('app.cpp', ('blocks.cpp',),
+               ('_Z8SetLightv', '_Z7draw_3dv', '_Z12compile_listP9BlockList',
+                '_Z14KolibriOnPaintv', '_Z17KolibriOnKeyPressi', '_Z14KolibriOnMouseiiib')),
+    'cubeline': ('cubeline.cpp', ('main.cpp', 'fps.cpp'),
+                 ('_Z3Fpsll', '_ZL9glRotatefffff', '_ZL10glVertex3ffff')),
+    'cubetext': ('cubetext.cpp', ('main.cpp', 'fps.cpp', 'bmp.cpp'),
+                 ('cube_application', '_Z6DrawGLv', '_Z9DrawQUADSP2V3iiiiP2T2iiii',
+                  '_Z11LoadFileBMPPKcPPhPiS3_b', '_Z3Fpsll')),
+    'life2': ('app.cpp', ('life2.cpp', 'lifegen.h'),
+              ('_Z11SetPoleSizeii', '_Z8DrawLineiiiibPh', '_Z10FillCircleiiibPh', '_Z10RandomDrawPh')),
 }
 
 
@@ -336,6 +362,20 @@ def check_code(payload, entry, seen, generated):
             if ("stock.index('while(1)'" not in generator or '#include "events.c"' not in generator
                     or 'weather_event(' not in (entry.parent/'events.c').read_text()):
                 raise ValueError('Weather lost the original C event loop or K64 dispatch')
+        if name in CPP_INPUTS:
+            client, units, compiled = CPP_INPUTS[name]
+            source = (entry.parent/'k64'/client).read_text()
+            for unit in units:
+                if not (entry.parent/'upstream'/unit).is_file() or f'#include "{unit}"' not in source:
+                    raise ValueError(f'{name} missing original C++ input {unit}')
+            symbols.extend(compiled)
+            if name == 'life2':
+                wrapper = entry.parent/'k64/generation.inc'
+                if (entry.with_name('sse2.inc') not in generated or wrapper not in seen
+                        or not (entry.parent/'upstream/sse2life.inc').is_file()
+                        or not re.search(r'(?m)^\s*live_cycle\s+', wrapper.read_text())
+                        or not re.search(r'(?m)^\s*call\s+evolve_blocks\b', body.read_text())):
+                    raise ValueError('LIFE2 lost original SSE2 generation')
         if name == 'imgview':
             source = (entry.parent/'k64/app.cpp').read_text()
             for unit in ('main.cpp', 'formats/bmp.cpp', 'formats/pcx.cpp', 'formats/tga.cpp'):
@@ -372,7 +412,9 @@ def generated_native(path):
 
 def report(upstream):
     if upstream:
-        for name, origin in (('graph','programs/other/graph'),('imgview','programs/other/outdated/imgview')):
+        origins = {name: Path(EXTRA_ORIGINS[name]).parent for name in (*CPP_INPUTS, 'imgview')}
+        origins['graph'] = Path('programs/other/graph')
+        for name, origin in origins.items():
             snapshot = Path('user',name,'upstream')
             for source in snapshot.rglob('*'):
                 if source.is_file():
