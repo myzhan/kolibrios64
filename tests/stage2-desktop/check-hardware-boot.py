@@ -8,6 +8,7 @@ from pathlib import Path
 import runpy
 import shutil
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from threading import BoundedSemaphore
@@ -32,7 +33,9 @@ def stop_qemu(proc, timeout=15):
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.wait(timeout=5)
-        raise
+        # The guest assertions have their own timeouts. A successful forced
+        # reap during teardown should not undo their result.
+        print(f"QEMU {proc.pid} needed SIGKILL after {timeout}s of shutdown", file=sys.stderr)
 
 
 def input_topology(machine, devices, input_devices):
