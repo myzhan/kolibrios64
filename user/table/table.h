@@ -20,7 +20,7 @@ typedef struct {
     unsigned short width[SIDE], height[SIDE];
 } Sheet;
 
-extern long native_call(long syscall, long operation, long a, long b, long c);
+#include "k64/abi.h"
 #define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
 
 static unsigned length(const char *s) {
@@ -38,9 +38,9 @@ static void copy_string(char *out, const char *in, unsigned capacity) {
     out[i] = 0;
 }
 
-static char upper(char c) { return c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c; }
-static int letter(char c) { return upper(c) >= 'A' && upper(c) <= 'Z'; }
-static int digit(char c) { return c >= '0' && c <= '9'; }
+static constexpr char upper(char c) { return c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c; }
+static constexpr int letter(char c) { return upper(c) >= 'A' && upper(c) <= 'Z'; }
+static constexpr int digit(char c) { return c >= '0' && c <= '9'; }
 
 static unsigned uint_text(char *out, unsigned n) {
     char reverse[10];

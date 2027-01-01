@@ -1,0 +1,2 @@
+upstream/** -text -whitespace
+k64/parser.patch -text -whitespace

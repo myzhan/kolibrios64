@@ -1,0 +1,183 @@
+--- parser.cpp
++++ parser.cpp
+@@ -20,7 +20,7 @@
+ 
+ // structure for most parser functions
+ 
+-	char token[80];
++	char *token;
+ 	int token_type;
+ 	char *prog;
+ 
+@@ -36,6 +36,7 @@
+ 	double_list *next; 
+ };
+ 
++#ifndef K64_TABLE
+ double tg(double d)
+ {
+ 	double cosd = cos(d);
+@@ -125,9 +126,10 @@
+ 	return exp(y * log(x)); // 
+ }
+ 
++#endif
+ double func_pi()
+ {
+-	return 3.14159265358979;
++	return 3.14159265358979323846;
+ }
+ 
+ double func_eps()
+@@ -227,6 +229,7 @@
+ 	return res / count;
+ }
+ 
++#ifndef K64_TABLE
+ double func_isnull(char *str)
+ {
+ 	if (code != 0)
+@@ -274,6 +277,7 @@
+ 	__asm fild x
+ }
+ 
++#endif
+ double logic_xor(double a, double b)
+ {
+ 	if (a == 0.0)
+@@ -305,11 +309,12 @@
+ 		if (b == 0.0)
+ 			return 0.0;
+ 		else
+-			return 1.1;
++			return 1.0;
+ 	else
+ 		return 1.0;
+ }
+ 
++#ifndef K64_TABLE
+ double rand_seed;
+ double func_rand(double max)
+ {
+@@ -318,6 +323,7 @@
+ 	return q - max * func_floor(q / max);	 // для модуля
+ }
+ 
++#endif
+ /*
+ double func_case(double_list *p)
+ {
+@@ -387,12 +393,12 @@
+ {
+ 	char name[10];
+ 	int args;
+-	void * f;
++	Callable f;
+ } func;
+ 
+ // the list of functions
+ const int max_func = 28;
+-func functions[max_func] = 
++constexpr func functions[max_func] = 
+ {
+ 	"", 1, NULL,								// не помню, с какой целью
+ 	"sin", 1, &sin,
+@@ -432,6 +438,7 @@
+ 
+ int isdelim(char c)
+ {
++	if (c == ':' || c == '\t') return 1;
+ 	//return strchr(delim, c) != 0;
+ 	for (int i = 0; i < MAXDELIM; i++)
+ 		if (c == delim[i])
+@@ -467,6 +474,7 @@
+ 	prog = exp;
+ }
+ 
++#ifndef K64_TABLE
+ int get_token()
+ {
+ 	int tok;
+@@ -519,6 +527,7 @@
+ 	return (token_type);
+ }
+ 
++#endif
+ double sign(double d)
+ {
+   if (d > 0.0)
+@@ -614,6 +623,7 @@
+ 	}
+ }
+ 
++#ifndef K64_TABLE
+ void level4(double *hold)
+ {
+ 	double h;
+@@ -642,6 +652,10 @@
+ 	if (op)
+ 		unary(op, hold);
+ }
++
++#else
++void level4(double *hold) { operand(hold); }
++#endif
+ 
+ void level6(double *hold)
+ {
+@@ -657,6 +671,7 @@
+ 		primitive( hold);
+ }
+ 
++#ifndef K64_TABLE
+ void calc_function(double *hold)
+ {
+   double_list *args = NULL, *last = NULL, *t;		
+@@ -750,6 +765,7 @@
+ 
+ }
+ 
++#endif
+ void primitive(double *hold)
+ {
+ 	switch (token_type)
+@@ -759,12 +775,7 @@
+ 		get_token();
+ 		return;
+ 	case NUMBER:
+-    //
+-		*hold = atof((token));
+-    //if (sscanf(token, "%lf", hold) != 1)
+-	*hold = convert(token);
+-	if (convert_error == ERROR)
+-      serror( ERR_BADNUMER);
++		*hold = literal;
+ 		get_token();
+ 		return;
+ 	case FUNCTION:
+@@ -774,6 +785,7 @@
+ 		get_token();
+ 		return;
+ 	default:	// error
++		serror(ERR_BADPARAM);
+ 		return;
+ 	}
+ }
+@@ -815,7 +827,7 @@
+ 
+ void logic(char *op, double *r, double *h)
+ {
+-	double t;
++	double t = 0;
+ 	switch (*op)
+ 	{
+ 	case '<':
+@@ -853,7 +865,7 @@
+ 		*r = -(*r);
+ }
+ 
+-bool strcmp(char *s1, char *s2)
++bool strcmp(char *s1, const char *s2)
+ {
+ 	int i;
+ 

@@ -9,14 +9,6 @@ enum { WHITE = 0xffffff, GRID = 0xa0a0a0, PAPER = 0xe9e7e3, ACTIVE = 0xe0e0ff,
        HEADER_ACTIVE = 0xc4c5ba, INK = 0, ACCENT = 0x304f86 };
 
 U32 frame[WIDTH * HEIGHT];
-extern unsigned char *glyphs(void);
-extern int key_event(void);
-extern int click_event(void);
-extern unsigned long table_pointer(void);
-extern int table_modifiers(void);
-extern unsigned long clock_ticks(void);
-extern void present(int width, int height);
-
 static unsigned current_row, current_col, anchor_row, anchor_col, top_row, left_col;
 static unsigned clip_rows, clip_cols, clip_origin_row, clip_origin_col;
 static unsigned row_edge[SIDE+1], col_edge[SIDE+1], visible_rows, visible_cols;

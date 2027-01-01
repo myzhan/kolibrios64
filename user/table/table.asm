@@ -1,10 +1,14 @@
 ; Native KolibriTable window and SysV ABI glue.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
-        dd 24, entry - APP_BASE
-        dq 0
+        ; Nested formulas may recursively evaluate other cells. Reserve
+        ; demand-paged stack space for the original C++ parsing levels.
+        dd PROCESS_IMAGE_IMPORT_HEADER, entry - APP_BASE
+        dq PROCESS_IMAGE_STACK
+        dd 0,0,0,512 shl 10
 
 WINDOW_CLIENT_WIDTH = 718
 WINDOW_CLIENT_HEIGHT = 490

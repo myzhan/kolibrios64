@@ -3,11 +3,11 @@
 enum { FILE_LIMIT = 6 * 1024 * 1024, HEAP_RESIZE = 57,
        STREAM_BEGIN = 6, STREAM_APPEND = 7, STREAM_COMMIT = 8, STREAM_CANCEL = 9 };
 
-typedef struct {
+struct Storage {
     Sheet sheet, incoming;
     char clipboard[SIDE][SIDE][CELL_BYTES];
-    char file[];
-} Storage;
+    char *file() { return reinterpret_cast<char *>(this + 1); }
+};
 
 static Storage *storage;
 static const char signature[] = "KolibriTable File";
@@ -16,14 +16,14 @@ static unsigned write_size;
 static int write_failed;
 
 void *memset(void *dst, int value, Size size) {
-    unsigned char *d = dst;
+    auto *d = static_cast<unsigned char *>(dst);
     for (Size i = 0; i < size; ++i) d[i] = value;
     return dst;
 }
 
 void *memcpy(void *dst, const void *src, Size size) {
-    unsigned char *d = dst;
-    const unsigned char *s = src;
+    auto *d = static_cast<unsigned char *>(dst);
+    const auto *s = static_cast<const unsigned char *>(src);
     for (Size i = 0; i < size; ++i) d[i] = s[i];
     return dst;
 }
@@ -158,7 +158,7 @@ static int load_sheet(const char *path) {
     Size pos = 0;
     if (fd >= 0) {
         while (pos < stat.size) {
-            long got = OS(SYS_READ,fd,storage->file+pos,stat.size-pos,0);
+            long got = OS(SYS_READ,fd,storage->file()+pos,stat.size-pos,0);
             if (got <= 0) break;
             pos += got;
         }
@@ -169,11 +169,11 @@ static int load_sheet(const char *path) {
     }
     int ok = 0;
     if (fd >= 0 && pos == stat.size) {
-        storage->file[pos] = 0;
-        if (length(storage->file) == pos) {
+        storage->file()[pos] = 0;
+        if (length(storage->file()) == pos) {
             empty_sheet(&storage->incoming);
-            ok = csv_name(path) ? import_csv(&storage->incoming,storage->file) :
-                                  import_table(&storage->incoming,storage->file);
+            ok = csv_name(path) ? import_csv(&storage->incoming,storage->file()) :
+                                  import_table(&storage->incoming,storage->file());
             if (ok) memcpy(&storage->sheet, &storage->incoming, sizeof(Sheet));
         }
     }
