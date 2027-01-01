@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise MenuetLibC ftw with C runtime injection and isolated -lc linkage."""
+"""Exercise MenuetLibC and Mesa command APIs in native and embedded KTCC."""
 import argparse
 from pathlib import Path
 import runpy
@@ -22,7 +22,17 @@ def check(work,bin_dir):
             assert dict(index)[name]==member+'.o',name
     (work/'outer').write_bytes(b'first')
     (work/'inner').write_bytes(b'abc')
+    (work/'emit.c').write_text('''#include <libtcc.h>
+int main(void) {
+    TCCState *s=tcc_new();
+    if(!s || tcc_set_options(s,"-Werror") || tcc_set_output_type(s,TCC_OUTPUT_EXE) ||
+       tcc_add_file(s,"/args.c",TCC_FILETYPE_C) || tcc_output_file(s,"/embed.bin")) return 1;
+    tcc_delete(s);
+    return 0;
+}
+''')
     extra = {archive:files[archive], '/CRT.O':files[LIB+'CRT0.O'],
+             LIB+'LIBTCC.A':files[LIB+'LIBTCC.A'],'/EMIT.C':work/'emit.c',
              '/TREE/ROOT.TXT':work/'outer', '/TREE/SUB/Long 文件 name.txt':work/'inner',
              '/FTW.C':HERE/'ktcc-ftw.c','/ARGS.C':HERE/'ktcc-commands.c'}
     sdk = suite['SDK']
@@ -35,20 +45,22 @@ def check(work,bin_dir):
                 '!/again.bin',
                 '-Werror -c /args.c -o /args.o','/args.o -o /cmd.bin','!/cmd.bin',
                 '-nostdlib /crt.o /args.o -lc -o /lib.bin','!/lib.bin',
-                '!/tc2.bin -Werror /args.c -o /new.bin','!/new.bin']
+                '!/tc2.bin -Werror /args.c -o /new.bin','!/new.bin',
+                '/emit.c -ltcc -o /emit.bin','!/emit.bin','!/embed.bin']
     results = suite['run_batch'](work,bin_dir,extra,commands,memory=256)
     for cmd,(status,out) in zip(commands,results,strict=True):
         print(cmd,status,out[:300],flush=True)
         assert status==0
         if cmd in ('!/walk.bin','!/archive.bin','!/again.bin'):
             assert out.strip()==b'MenuetLibC ftw OK'
-        if cmd in ('!/cmd.bin','!/lib.bin','!/new.bin'):
+        if cmd in ('!/cmd.bin','!/lib.bin','!/new.bin','!/embed.bin'):
             assert out.strip()==b'KTCC command SDK OK'
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     assert fs.read('/TC1.BIN')==fs.read('/TC2.BIN')
     assert fs.read('/FTW.O')==fs.read('/AGAIN.O')
     assert fs.read('/WALK.BIN')==fs.read('/AGAIN.BIN')
-    print('PASS Mesa getopt, long options, suboptions and MenuetLibC glob/fnmatch in all three builds')
+    assert fs.read('/NEW.BIN')==fs.read('/EMBED.BIN')
+    print('PASS Mesa getopt, long options, suboptions and MenuetLibC glob/fnmatch in all four builds')
     print('PASS guest-built KTCC reproduces the compiler, client ELF and native ftw program')
     print('PASS MenuetLibC ftw callbacks, depth, exit propagation and cleanup in both C runtimes')
 

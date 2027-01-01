@@ -3767,6 +3767,14 @@ python3 -B tests/stage2-desktop/check-ktcc-libjbig2dec.py --bin-dir build/fasm2
 
 用 `python3 -B tests/stage2-desktop/check-ktcc-jbig2dec.py --bin-dir build/fasm2` 验证命令行。KTCC 与自举 TinyCC 各自从 `BUILD/JBIG2DEC.RSP` 编译并执行，核对标准输出、文档摘要、单页 PNG 的黑白像素、三页 PBM 的完整字节和分离输入。脚本还验证错误退出、保留已有文件和多页 PNG 失败后的清理。
 
+### KTCC 的命令行和文件名处理
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-ftw.py --bin-dir build/fasm2
+```
+
+从 libc.a 的索引查找 ftw、getopt、fnmatch、glob 各组函数和数据符号。用预装 KTCC、显式 CRT0.O 与 -lc、自举第二代 KTCC、libtcc 分别生成命令行客户程序，在客机核对参数排列、错误返回、长文件名、嵌套目录、通配符、偏移和追加。自举编译器与 libtcc 的客户程序逐字节比较。
+
 ### 在系统内重建 OpenJPEG 1.4.0
 
 ```sh
