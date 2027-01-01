@@ -191,7 +191,29 @@ def check(work, bin_dir, tools):
         print('PASS LLVM reads rewritten symbols, COMDAT records and relocations')
 
 
-def verify_debug(data, offsets, *, stripped=False, extracted=False, remove_locals=False):
+def indirect_markers(data, *, implicit):
+    """Use string-table C_FCN names and optionally the adjacent .bf convention."""
+    out = bytearray(data)
+    big = out[:4] == b'\0\0\xff\xff'
+    rec = coff['BIG_SYMBOL'] if big else coff['SYMBOL']
+    table, count = struct.unpack_from('<II', out, 48 if big else 8)
+    strings = table+count*rec.size
+    assert out[strings:] == struct.pack('<I', 4)
+    i = 0
+    while i < count:
+        at = table+i*rec.size
+        name, _, _, kind, storage, aux = rec.unpack_from(out, at)
+        if storage == 101:
+            struct.pack_into('<II', out, at, 0, len(out)-strings)
+            out.extend(name.rstrip(b'\0')+b'\0')
+        elif implicit and kind == 32 and aux:
+            struct.pack_into('<I', out, at+rec.size, 0)
+        i += 1+aux
+    struct.pack_into('<I', out, strings, len(out)-strings)
+    return bytes(out)
+
+
+def verify_debug(data, offsets, *, stripped=False, extracted=False, markers=b'ble'):
     big = data[:4] == b'\0\0\xff\xff'
     rec = coff['BIG_SYMBOL'] if big else coff['SYMBOL']
     head = 56 if big else 20
@@ -206,7 +228,7 @@ def verify_debug(data, offsets, *, stripped=False, extracted=False, remove_local
     if extracted:
         assert text[3:9] == (0,)*6
     lines = list(struct.iter_unpack('<IH', data[pos:pos+6*n]))
-    starts, blocks = [], []
+    starts, blocks, sequence = [], [], bytearray()
     i = 0
     while i < count:
         at = table+rec.size*i
@@ -220,14 +242,16 @@ def verify_debug(data, offsets, *, stripped=False, extracted=False, remove_local
                 assert section == 1 and aux == 1
                 starts.append((i, value, *struct.unpack_from('<IIII', data, at)))
         if storage == 101:
-            assert not (stripped or extracted or remove_locals)
+            assert not (stripped or extracted)
             assert section == 1 and name in (b'.bf', b'.lf', b'.ef')
+            sequence.append(name[1])
             if name == b'.bf':
                 blocks.append((i, value, *struct.unpack_from('<IIII', data, at)))
             elif name == b'.lf':
                 assert value == 3 and aux == 0
             else:
                 assert value in (2, 6) and aux == 1
+                assert struct.unpack_from('<IIII', data, at) == (0, 505 if value==2 else 499, 0, 0)
         if storage == 3 and kind == 0 and aux:
             assert struct.unpack_from('<IHH',data,at) == (text[3], text[7], n)
         i += 1+aux
@@ -235,12 +259,13 @@ def verify_debug(data, offsets, *, stripped=False, extracted=False, remove_local
     if stripped or extracted:
         return
     assert [s[1] for s in starts] == list(offsets)
-    assert len(blocks) == (0 if remove_locals else len(offsets))
+    assert sequence == markers*len(offsets), (sequence, markers)
+    assert len(blocks) == (len(offsets) if markers else 0)
     for j, (idx, value, tag, size, ptr, nxt) in enumerate(starts):
         assert ptr == pos+18*j and size in (2, 6)
         assert lines[3*j:3*j+3] == [(idx, 0), (value, 1), (value+size-1, 65535)]
         assert nxt == (starts[j+1][0] if j+1<len(starts) and starts[j+1][3]==2 else 0)
-        if remove_locals:
+        if not markers:
             assert tag == 0
         else:
             successor = blocks[j+1][0] if j+1<len(blocks) else 0
@@ -253,6 +278,14 @@ def check_lines(work, bin_dir, tools):
     link = runpy.run_path(str(HERE/'check-clink.py'))
     sources = {}
     link['line_cases'](sources, [])
+    sources['/byname.obj'] = indirect_markers(sources['/line2.obj'], implicit=False)
+    sources['/adjacent.obj'] = indirect_markers(sources['/lineB.obj'], implicit=True)
+    # A C_FCN reference to a short suffix of the string table cannot
+    # borrow a terminator or adjacent bytes from outside the object.
+    broken = bytearray(sources['/byname.obj'])
+    table, count = struct.unpack_from('<II', broken, 8)
+    struct.pack_into('<I', broken, table+4*18+4, len(broken)-(table+count*18)-2)
+    sources['/lnerrname.obj'] = broken
     sources['/pad.obj'] = link['standard'](bytes(4), [coff['SYMBOL'].pack(b'pad', 0, 1, 0, 2, 0)])
     tools_used = ('/SYS/DEVELOP/OBJCOPY', '/SYS/DEVELOP/STRIP', '/SYS/DEVELOP/CLINK', '/SYS/DEVELOP/AR')
     manifest = suite['fixture_manifest'](suite['builder'], suite['ROOT']/'user/desktop-manifest.json')
@@ -273,6 +306,15 @@ def check_lines(work, bin_dir, tools):
         (copy+'--prefix-symbols demo_ /line2.obj /prefix.obj', 0),
         (copy+'-N tail /line2.obj /single.obj', 0),
         (copy+'-x /merged.obj /nolocal.obj', 0),
+        (strip+'-x -K tail /lineB.obj -o /kept.obj', 0),
+        (copy+'--prefix-symbols p_ /byname.obj /prefixed.obj', 0),
+        (copy+'--add-symbol pad=1,before=.bf /adjacent.obj /gap.obj', 0),
+        (clink+'/line0.obj /line1.obj /gap.obj -o /linkedgap.obj', 0),
+        (copy+'-N tail /adjacent.obj /droptail.obj', 0),
+        (copy+'-N .bf /merged.obj /nobegin.obj', 0),
+        (strip+'-N .lf /byname.obj -o /nocount.obj', 0),
+        (copy+'-w -N .[le]f /adjacent.obj /begin.obj', 0),
+        (strip+'-S /adjacent.obj -o /nomarks.obj', 0),
         (copy+'--extract-symbol /large.obj /symbols.obj', 0),
         (strip+'-S -o /lean.obj /named.obj', 0),
         (copy+'-g /large.obj /leanbig.obj', 0),
@@ -289,6 +331,7 @@ def check_lines(work, bin_dir, tools):
         (clink+'/lean.obj -o /nodebug.obj', 0),
         (copy+'--reverse-bytes=2 /line2.obj /named.obj', 1),
         (copy+'--redefine-sym .bf=oops /line2.obj /named.obj', 1),
+        (copy+'--redefine-sym .ef=oops /byname.obj /named.obj', 1),
         (copy+'-N need /merged.obj /named.obj', 1),
     ]
     for path in sources:
@@ -306,8 +349,15 @@ def check_lines(work, bin_dir, tools):
         verify_debug(data, (0, 6, 12, 18))
     verify_debug(read('/single.obj'), (0,))
     verify_debug(read('/prefix.obj'), (0, 6))
-    verify_debug(read('/nolocal.obj'), (0, 6, 12), remove_locals=True)
-    for name in ('lean', 'leanbig', 'needed', 'raw', 'nodebug'):
+    verify_debug(read('/nolocal.obj'), (0, 6, 12))
+    for name in ('kept', 'prefixed', 'gap'):
+        verify_debug(read('/'+name+'.obj'), (0, 6))
+    verify_debug(read('/linkedgap.obj'), (0, 6, 12, 18))
+    verify_debug(read('/droptail.obj'), (0,))
+    verify_debug(read('/nobegin.obj'), (0, 6, 12, 18), markers=b'')
+    verify_debug(read('/nocount.obj'), (0, 6), markers=b'be')
+    verify_debug(read('/begin.obj'), (0, 6), markers=b'b')
+    for name in ('lean', 'leanbig', 'needed', 'raw', 'nodebug', 'nomarks'):
         verify_debug(read('/'+name+'.obj'), (), stripped=True)
     # The ordinary COFF flag belongs to STRIP output. A subsequent
     # partial link emits a new file header, while BigObj has no such bit.
@@ -337,7 +387,7 @@ def check_lines(work, bin_dir, tools):
             assert ('PointerToLineNumber:' in output) == (not name.startswith('lean'))
         if (tools/'lld-link').is_file():
             link['compare_text'](work, read, ('named','large','lean','leanbig','needed','fromlib',
-                                             'fromlean','relinked','nodebug','nolocal'),
+                                             'fromlean','relinked','nodebug','nolocal','nobegin','linkedgap'),
                                  tools/'lld-link', ('/line0.obj','/line1.obj','/line2.obj'))
 
 

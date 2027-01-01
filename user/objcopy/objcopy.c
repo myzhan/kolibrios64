@@ -3214,15 +3214,24 @@ static int coff_additions(unsigned pos,unsigned base) {
 // PE/COFF legacy line records. Follow BFD coff_write_native_symbol:
 // the zero-line marker is a symbol index, while the auxiliary pointer
 // names the marker's file position. Neither is a section address.
+// owner is a one-based symbol index. Functions and .bf markers point
+// at each other. The other C_FCN markers point at their opening .bf.
 typedef struct { unsigned line,owner,next; } CoffDebug;
 static int coff_function(const byte *s) {
     unsigned kind=s[coff_width-2];
     return hdr.machine==COFF_AMD64 && (kind==2 || kind==3) &&
            (u16(s+coff_width-4)&0x30)==0x20;
 }
-static int coff_mark(const byte *s) {
-    if(hdr.machine!=COFF_AMD64 || s[coff_width-2]!=101 ||
-       s[0]!='.' || s[2]!='f' || s[3]) return 0;
+static int coff_mark(const byte *s,const byte *strings,unsigned len) {
+    if(hdr.machine!=COFF_AMD64 || s[coff_width-2]!=101) return 0;
+    // C_FCN names can also be stored by offset. The terminating NUL
+    // must be part of the string table, even for a three-byte name.
+    if(!u32(s)) {
+        unsigned off=u32(s+4);
+        if(off<4 || off>=len || len-off<4) return 0;
+        s=strings+off;
+    }
+    if(s[0]!='.' || s[2]!='f' || s[3]) return 0;
     return s[1]=='b' || s[1]=='e' || s[1]=='l'?s[1]:0;
 }
 static int coff_claim(byte *seen,unsigned off,unsigned n) {
@@ -3285,13 +3294,15 @@ static int coff_scan_lines(CoffDebug *d,const byte *table,unsigned count,unsigne
     return 1;
 }
 static int coff_scan_debug(CoffDebug *d,const byte *table,unsigned count,unsigned len,int lines) {
-    unsigned w=coff_width,owner=0;
+    unsigned w=coff_width,begin=0,adjacent=0;
+    const byte *strings=table+count*w;
     memset(d,0,count*sizeof(*d));
     if(lines && !coff_scan_lines(d,table,count,len)) return 0;
     for(unsigned i=0;i<count;) {
         const byte *s=table+i*w,*a=s+w;
         unsigned aux=s[w-1],sec=coff_sec(s,w);
-        int mark=coff_mark(s),fn=coff_function(s);
+        int mark=coff_mark(s,strings,len),fn=coff_function(s);
+        if(fn && sec && (aux || d[i].line)) begin=0;
         if(mark || (fn && aux)) {
             if(!sec || sec>=original_count || aux>1 || (mark=='l' && aux)) return 0;
             if(fn) {
@@ -3299,24 +3310,34 @@ static int coff_scan_debug(CoffDebug *d,const byte *table,unsigned count,unsigne
                 if(u32(a+8) && !d[i].line) return 0;
                 if(tag) {
                     if(tag<=i || tag>=count || sym_index[tag]==~1u || d[tag].owner ||
-                       coff_mark(table+w*tag)!='b' || coff_sec(table+w*tag,w)!=sec) return 0;
+                       coff_mark(table+w*tag,strings,len)!='b' || coff_sec(table+w*tag,w)!=sec) return 0;
                     d[tag].owner=i+1;
+                    d[i].owner=tag+1;
                 }
-            } else {
-                if(mark=='b') owner=d[i].owner;
-                else if(owner) {
-                    if(coff_sec(table+w*(owner-1),w)!=sec) return 0;
-                    d[i].owner=owner;
-                    if(mark=='e') owner=0;
+            } else if(mark=='b') {
+                // BFD's line lookup also recognizes a .bf immediately
+                // following a function with no explicit TagIndex. Record
+                // the pair before --add-symbol can separate the records.
+                if(!d[i].owner && adjacent && coff_sec(table+w*(adjacent-1),w)==sec) {
+                    d[i].owner=adjacent;
+                    d[adjacent-1].owner=i+1;
                 }
+                begin=i+1;
+            } else if(begin) {
+                // Make .lf and .ef depend on .bf itself. Dropping the
+                // marker must not leave these attached to another block.
+                if(coff_sec(table+w*(begin-1),w)!=sec) return 0;
+                d[i].owner=begin;
+                if(mark=='e') begin=0;
             }
             if(aux && (fn || mark=='b')) {
                 unsigned k=u32(a+12);
                 if(k && (k<=i || k>=count || sym_index[k]==~1u ||
-                   (fn?!coff_function(table+w*k):coff_mark(table+w*k)!='b'))) return 0;
+                   (fn?!coff_function(table+w*k):coff_mark(table+w*k,strings,len)!='b'))) return 0;
                 d[i].next=k;
             }
         }
+        adjacent=fn && sec && (!aux || !u32(a))?i+1:0;
         i+=1+aux;
     }
     return 1;
@@ -3474,7 +3495,7 @@ static int emit_coff(void) {
         const byte *s=table+width*i;
         unsigned sec=coff_sec(s,width),aux=s[width-1];
         if(aux>=count-i || (sec>=original_count && sec<dbg)) return 0;
-        if((aux && coff_function(s)) || coff_mark(s)) has_functions=1;
+        if((aux && coff_function(s)) || coff_mark(s,strings,len)) has_functions=1;
         if(required[i]==2) required[i]=0;
         for(unsigned j=1;j<=aux;j++) {
             if(required[i+j]) return 0;
@@ -3508,7 +3529,7 @@ static int emit_coff(void) {
         char buf[9];
         const char *original=coff_symbol(s,strings,len,buf);
         if(!original) return 0;
-        int mark=coff_mark(s),function=coff_function(s);
+        int mark=coff_mark(s,strings,len),function=coff_function(s);
         const char *name=mark?original:output_name(original);
         if(!name) return 0;
         for(unsigned j=0;j<add_count;j++) {
@@ -3519,7 +3540,9 @@ static int emit_coff(void) {
                 kept+=coff_slots(a);
             }
         }
-        int local=storage!=2 && storage!=105;
+        // BFD classifies C_FCN as BSF_DEBUGGING, not a local. -x
+        // removes a static function's group only if its owner is gone.
+        int local=storage!=2 && storage!=105 && !mark;
         int discard=all || (debug && (storage==103 || sec==dbg)) ||
                     (local && (locals || unused || (temporary && starts(name,".L")))) ||
                     (unused && !sec && !u32(s+8));
@@ -3586,7 +3609,7 @@ static int emit_coff(void) {
         unsigned sec=coff_sec(s,width),aux=s[width-1],storage=s[width-2];
         if(sym_index[i]<kept) {
             byte *out=result_bytes+pos+width*sym_index[i];
-            int function=coff_function(s),mark=coff_mark(s);
+            int function=coff_function(s),mark=coff_mark(s,strings,len);
             unsigned keep_aux=function && (debug || extract_symbol)?0:aux;
             memcpy(out,s,width*(1+keep_aux));
             out[width-1]=keep_aux;
@@ -3618,8 +3641,8 @@ static int emit_coff(void) {
                 if(big) put32(out+12,coff_index[sec]);
                 else put16(out+12,coff_index[sec]);
                 if(keep_aux && function) {
-                    unsigned tag=u32(a);
-                    put32(a,tag && sym_index[tag]<kept?sym_index[tag]:0);
+                    unsigned tag=records[i].owner;
+                    put32(a,tag && sym_index[tag-1]<kept?sym_index[tag-1]:0);
                     put32(a+8,records[i].line);
                     put32(a+12,records[i].next);
                 } else if(keep_aux && mark=='b') {

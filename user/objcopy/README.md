@@ -300,8 +300,18 @@ strip --strip-debug /named.obj -o /lean.obj
 clink --no-undefined /lean.obj -o /ready.obj
 ```
 
-Removing a function drops its own group of lines. The special `.bf`,
-`.lf` and `.ef` records retain their names under `--prefix-symbols`.
+Removing a function drops its own group of lines. As in the PE backend
+of `bfd/coffcode.h`, `.bf`, `.lf` and `.ef` are debug symbols.
+`-x` retains them for surviving functions, including a static function
+kept with `-K`. Their names stay intact under `--prefix-symbols` even
+when the input uses the string table for these short names. If a function
+auxiliary has a zero tag and an immediately following `.bf` in the same
+section, the writer records the association explicitly so that inserted
+symbols cannot break it.
+
+`-N .lf` removes just the count markers. `-N .bf` clears the function
+tags and removes dependent `.lf` and `.ef` markers while preserving
+the six-byte line records for each retained function.
 Explicitly renaming these markers or transforming bytes with retained
 line records is unsupported. `--strip-debug`, `--strip-unneeded`,
 `--strip-all` and `--extract-symbol` remove the line records, function
