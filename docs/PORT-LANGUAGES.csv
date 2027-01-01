@@ -280,7 +280,8 @@ build/user-kpm/kpm.bin,,,compiler output,user/kpm/kpm.asm,user/kpm/kpm.inc,/PROG
 build/user-kruler/kruler.bin,programs/other/kruler/kruler,ASM,,user/kruler/kruler.asm,,/KOLIBRIOS/UTILS/KRULER /PROGRAMS/KRULER.BIN
 build/user-ktcc/as.bin,,C (GNU),C (KTCC),user/ktcc/ktcc.asm,user/ktcc/core.inc,/PROGRAMS/AS.BIN /SYS/DEVELOP/AS
 build/user-ktcc/crt0.o,,,,user/ktcc/fasm/crt0.asm,,/KOLIBRIOS/DEVELOP/TCC/LIB/CRT0.O
-build/user-ktcc/gen_entropy.bin,,,,user/ktcc/mbedtls/gen_entropy.inc,user/ktcc/mbedtls/gen_entropy.inc,/KOLIBRIOS/DEVELOP/TCC/MBEDTLS/GEN_ENTROPY.BIN
+build/user-ktcc/gen_entropy.bin,,C,C,user/ktcc/mbedtls/gen_entropy.inc,user/ktcc/mbedtls/gen_entropy.inc,/KOLIBRIOS/DEVELOP/TCC/MBEDTLS/GEN_ENTROPY.BIN
+build/user-ktcc/gen_random_ctr_drbg.bin,,C,C,user/ktcc/mbedtls/gen_random_ctr_drbg.inc,user/ktcc/mbedtls/gen_random_ctr_drbg.inc,/KOLIBRIOS/DEVELOP/TCC/MBEDTLS/GEN_RANDOM_CTR_DRBG.BIN
 build/user-ktcc/i386.bin,,C,C,user/ktcc/i386.asm,user/ktcc/i386.asm user/ktcc/i386.inc,/KOLIBRIOS/DEVELOP/TCC/TCC-I386.BIN /PROGRAMS/TCC-I386.BIN /SYS/DEVELOP/TCC-I386
 build/user-ktcc/impdef.bin,,C,C,user/ktcc/impdef.asm,user/ktcc/impdef.asm user/ktcc/tiny_impdef.inc,/KOLIBRIOS/DEVELOP/TCC/TINY_IMPDEF.BIN /PROGRAMS/IMPDEF.BIN
 build/user-ktcc/ktcc.bin,programs/develop/ktcc/source/tcc,C,C,user/ktcc/ktcc.asm,user/ktcc/core.inc,/KOLIBRIOS/DEVELOP/TCC/TCC /PROGRAMS/TCC.BIN
@@ -314,9 +315,10 @@ build/user-ktcc/opjluts.bin,,C,C,user/ktcc/opjluts.asm,user/ktcc/opjluts.asm use
 build/user-ktcc/setjmp.o,,,,user/ktcc/fasm/setjmp.asm,,/KOLIBRIOS/DEVELOP/TCC/LIB/SETJMP.O
 build/user-ktcc/sprintf_test.o,,,,user/ktcc/fasm/sprintf_test.asm,,/KOLIBRIOS/DEVELOP/TCC/SAMPLES/FASM/SPRINTF_TEST.O
 build/user-ktcc/sqlite.bin,,C,C,user/ktcc/sqlite/sqlite.asm,,/KOLIBRIOS/DEVELOP/SQLITE3/SQLITE3 /PROGRAMS/SQLITE.BIN
+build/user-ktcc/ssl_client1.bin,,C,C,user/ktcc/mbedtls/ssl_client1.inc,user/ktcc/mbedtls/ssl_client1.inc,/KOLIBRIOS/DEVELOP/TCC/MBEDTLS/SSL_CLIENT1.BIN
 build/user-ktcc/tiny.o,,,,user/ktcc/fasm/tiny.asm,,/KOLIBRIOS/DEVELOP/TCC/LIB/TINY.O
 build/user-ktcc/tinycc.bin,,C,C,user/ktcc/tinycc.asm,user/ktcc/tinycc.asm user/ktcc/tinycc.inc,/KOLIBRIOS/DEVELOP/TCC/TINYCC.BIN /PROGRAMS/TINYCC.BIN /SYS/DEVELOP/TINYCC
-build/user-ktcc/tlsloop.bin,,,,user/ktcc/mbedtls/tlsloop.inc,user/ktcc/mbedtls/tlsloop.inc,/KOLIBRIOS/DEVELOP/TCC/MBEDTLS/TLSLOOP.BIN
+build/user-ktcc/tlsloop.bin,,,C,user/ktcc/mbedtls/tlsloop.inc,user/ktcc/mbedtls/tlsloop.inc,/KOLIBRIOS/DEVELOP/TCC/MBEDTLS/TLSLOOP.BIN
 build/user-kterm/kterm.bin,programs/other/kterm/kterm,?,C,user/kterm/kterm.asm,user/kterm/core.inc,/KOLIBRIOS/UTILS/KTERM/KTERM /PROGRAMS/KTERM.BIN
 build/user-lasertank/lasertank.bin,programs/games/LaserTank/LaserTank,C++,C++,user/lasertank/lasertank.asm,user/lasertank/core.inc,/KOLIBRIOS/GAMES/LASERTANK/LASERTANK /PROGRAMS/LASERTANK.BIN
 build/user-latency/latency.bin,,,,user/latency/latency.asm,,/DEVELOP/LATENCY /PROGRAMS/LATENCY.BIN

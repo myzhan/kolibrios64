@@ -60,6 +60,9 @@ DEFINE = re.compile(r"""^\s*(?:define\s+)?(\w+)\s+(?:equ\s+|=\s*)?(['"])([^"']+)
 MARKER = re.compile(rb'generated|compiled by|do not edit|translated by', re.I)
 
 
+MBED_SAMPLES = {'gen_entropy', 'gen_random_ctr_drbg', 'tlsloop', 'ssl_client1'}
+
+
 def entry_for(payload, direct):
     if payload in direct:
         return direct[payload]
@@ -68,7 +71,7 @@ def entry_for(payload, direct):
         return Path('boot/legacy', name.stem.lower()+'.asm')
     if name.suffix == '.a':
         return Path('user/ktcc/lib', name.stem+'.inc')
-    if name.stem in ('tlsloop', 'gen_entropy'):
+    if name.stem in MBED_SAMPLES:
         return Path('user/ktcc/mbedtls', name.stem+'.inc')
     folder = name.parent.name.removeprefix('user-')
     for directory in (folder, folder.replace('-', '_')):
@@ -125,6 +128,8 @@ def sdk_inputs():
 
 def classify(payload, fixed, sdk):
     name = Path(payload).stem
+    if name in MBED_SAMPLES:
+        return ('' if name == 'tlsloop' else 'C'), 'C'
     if name in SPECIAL:
         return SPECIAL[name]
     if payload in fixed:
@@ -158,6 +163,14 @@ CALLS = {
 
 
 def check_code(name, entry, seen, generated):
+    if name in MBED_SAMPLES:
+        if entry not in generated or not entry.with_suffix('.c').is_file():
+            raise ValueError(f'{entry}: missing KTCC sample source or generated image')
+        with entry.open() as stream:
+            marker = stream.readline()
+        if 'tools/gen-ktcc-mbedtls.py' not in marker:
+            raise ValueError(f'{entry}: expected KTCC generator')
+        return
     if name == 'sqlite':
         if 'sqlite/cli.img' not in entry.read_text() or not entry.with_name('cli.img.xz').is_file():
             raise ValueError('SQLite compiled C image missing')
@@ -260,6 +273,14 @@ def report(upstream):
         name = Path(payload).stem
         original, current = classify(payload, fixed, sdk)
         target = fixed.get(payload, '')
+        if upstream and name in MBED_SAMPLES and original == 'C':
+            path = Path('user/ktcc/mbedtls')
+            folder = 'ssl' if name == 'ssl_client1' else 'random'
+            if folder == 'ssl':
+                path /= 'upstream'
+            expected = upstream/'programs/develop/libraries/kos_mbedtls/programs'/folder/(name+'.c')
+            if expected.read_bytes() != (path/(name+'.c')).read_bytes():
+                raise ValueError(f'{name}: upstream C source mismatch')
         if target and upstream and original == 'ASM':
             rules = (upstream/target).parent/'Tupfile.lua'
             text = rules.read_text(errors='replace').lower()
