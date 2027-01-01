@@ -642,8 +642,17 @@ if ~ defined TEXTEDIT
         je      .options
         cmp     dword [mode],M_REPLACE+5
         jne     .input
-        canvas_text 144,EDIT_BOTTOM-51,0,replace_all_hint
+        canvas_text 112,EDIT_BOTTOM-51,0,replace_all_hint
 .options:
+        lea     rcx,[search_backward_off]
+        test    byte [search_flags],1
+        jz      .backward
+        lea     rcx,[search_backward_on]
+.backward:
+        mov     edi,237
+        mov     esi,EDIT_BOTTOM-51
+        xor     edx,edx
+        call    draw_text
         lea     rcx,[search_case_off]
         test    byte [search_flags],2
         jz      .case
@@ -685,6 +694,8 @@ lower_text db 'ab',0
 prompt_save db 'Save as',0
 if ~ defined TEXTEDIT
 replace_all_hint db 'Ctrl+Enter: all',0
+search_backward_off db 'F6 [ ] Back',0
+search_backward_on db 'F6 [x] Back',0
 search_case_off db 'F4 [ ] Case',0
 search_case_on db 'F4 [x] Case',0
 search_whole_off db 'F5 [ ] Whole word',0
@@ -763,6 +774,7 @@ else
 item_search_4 db 'Toggle    Ctrl+F2',0
 item_search_5 db 'Next           F2',0
 item_search_6 db 'Previous Shift+F2',0
+item_search_7 db 'Find prev Shift+F3',0
 end if
 menu_encoding db 'encoding',0
 item_encoding_0 db 'Line endings: LF',0
@@ -826,7 +838,7 @@ menus:
 if defined TEXTEDIT
         dd 84, 6
 else
-        dd 84, 7
+        dd 84, 8
 end if
         dq actions_search
 if defined TEXTEDIT
@@ -876,6 +888,7 @@ actions_search:
         dq item_search_5, goto_bookmark
 if ~ defined TEXTEDIT
         dq item_search_6, previous_bookmark
+        dq item_search_7, previous_match
 end if
 actions_encoding:
         dq item_encoding_0, set_lf

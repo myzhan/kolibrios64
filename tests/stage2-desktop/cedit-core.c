@@ -420,6 +420,88 @@ static void highlights(void) {
     puts("PASS CEdit word highlighting, live search, F3, replace-all, cache invalidation and full bitmap");
 }
 
+struct Panel {
+    char query[128], native[128], replacement[128], draft[3][128];
+    unsigned char options, hidden, replace_mode;
+};
+_Static_assert(offsetof(struct Panel, options) == 768, "CEdit panel state");
+
+static void panel_keys(void) {
+    enum { ESC = 1, TAB = 15, ENTER = 28, F3 = 61, F4, F5, F6, OPEN = 255,
+           SHIFT = 1 << 16, CTRL = 4 << 16, FIND = 3, REQUEST = 4, GOTO = 5, WITH = 9 };
+    struct Panel panel = { .query="old", .replacement="new" };
+    char input[129] = "ёлка";
+    #define PRESS(mode, key) search(&tab, 5, ((mode) << 8) | (key), (const char *)&panel, input)
+    load("ёлка\nЁЛКА\nёлка");
+    assert(PRESS(FIND, OPEN) == 1);
+    assert(PRESS(FIND, TAB) == WITH && !strcmp(input, "new"));
+    strcpy(input, "🙂");
+    assert(PRESS(WITH, TAB) == GOTO && !input[0]);
+    strcpy(input, "2");
+    assert(PRESS(GOTO, TAB) == FIND && !strcmp(input, "ёлка"));
+    assert(PRESS(FIND, SHIFT | TAB) == GOTO && !strcmp(input, "2"));
+    assert(PRESS(GOTO, SHIFT | TAB) == WITH && !strcmp(input, "🙂"));
+    assert(PRESS(WITH, SHIFT | TAB) == FIND && !strcmp(input, "ёлка"));
+    assert(PRESS(FIND, ESC) == 2 && !panel.hidden);
+    assert(!strcmp(panel.query, "old") && !strcmp(panel.replacement, "new"));
+    assert(!tab.undo && !tab.dirty);
+
+    /* Ctrl+H, Enter, F3 in Replace With. The input stays in place, and
+       Shift reverses Backwards for just one find. */
+    assert(PRESS(REQUEST, OPEN) == 1);
+    assert(PRESS(REQUEST, ENTER) == WITH && !strcmp(input, "new"));
+    strcpy(input, "🙂");
+    assert(PRESS(WITH, SHIFT | TAB) == REQUEST && !strcmp(input, "ёлка"));
+    assert(PRESS(REQUEST, ENTER) == WITH && !strcmp(input, "🙂"));
+    assert(PRESS(WITH, F6) == 1 && panel.options == 1);
+    assert(PRESS(WITH, F3) == 10 && !strcmp(input, "🙂"));
+    assert(!strcmp(panel.query, "ёлка") && !strcmp(panel.replacement, "new"));
+    assert(search(&tab, 0, panel.options, panel.query, workspace) == (INT64_C(3)<<32) + 3);
+    assert(tab.anchor == 18 && tab.caret == 26);
+    assert(PRESS(WITH, SHIFT | F3) == 10);
+    assert(search(&tab, 0, panel.options | 8, panel.query, workspace) == (INT64_C(3)<<32) + 1);
+    assert(tab.anchor == 0 && tab.caret == 8 && !tab.dirty);
+    assert(PRESS(WITH, F4) == 1 && PRESS(WITH, F5) == 1 && panel.options == 7);
+    assert(PRESS(WITH, F3) == 10);
+    assert(search(&tab, 0, panel.options, panel.query, workspace) == (INT64_C(2)<<32) + 2);
+    assert(PRESS(WITH, ENTER) == 12 && !strcmp(panel.replacement, "🙂"));
+    strcpy(panel.native, panel.replacement);
+    assert(search(&tab, 1, panel.options, (const char *)&panel, workspace) == 1);
+    save_as("ёлка\nЁЛКА\n🙂");
+    assert(edit(&tab, 1, 0, 0, 0, 0) == 1);
+    save_as("ёлка\nЁЛКА\nёлка");
+
+    strcpy(input, "next");
+    assert(PRESS(FIND, OPEN) == 1);
+    assert(PRESS(FIND, CTRL | 34) == GOTO && !input[0]);
+    strcpy(input, "2");
+    assert(PRESS(GOTO, CTRL | 35) == REQUEST && !strcmp(input, "next"));
+    assert(PRESS(REQUEST, CTRL | 33) == FIND);
+    assert(PRESS(FIND, SHIFT | ESC) == 2 && panel.hidden && !strcmp(panel.query, "next"));
+    input[0] = 0;
+    assert(PRESS(GOTO, OPEN) == 1 && !panel.hidden);
+    strcpy(input, "2");
+    assert(PRESS(GOTO, ENTER) == 13);
+    assert(navigate(&tab, 4, (intptr_t)input, 0, 0, GRID) == 1);
+    assert(tab.caret == lines[1] && tab.anchor == tab.caret);
+
+    input[0] = 0;
+    assert(PRESS(FIND, OPEN) == 1);
+    assert(PRESS(FIND, F3) == 1 && PRESS(FIND, ENTER) == 1);
+    assert(!strcmp(panel.query, "next"));
+    memset(input, 'x', 128);
+    input[128] = 0;
+    assert(PRESS(FIND, TAB) == 1 && !panel.draft[0][0]); /* never overrun a field */
+    input[127] = 0;
+    assert(PRESS(FIND, TAB) == WITH && PRESS(WITH, SHIFT | TAB) == FIND);
+    assert(strlen(input) == 127 && !strcmp(panel.replacement, "🙂"));
+    assert(PRESS(FIND, ENTER) == 11 && strlen(panel.query) == 127);
+    assert(PRESS(FIND, F6) == 1 && PRESS(FIND, F5) == 1 && PRESS(FIND, F4) == 1);
+    assert(panel.options == 0);
+    #undef PRESS
+    puts("PASS CEdit three search fields, draft limits, hide/cancel, backward F3 and UTF-8 replace/undo");
+}
+
 int main(void) {
     uintptr_t base = (uintptr_t)cedit_core;
     edit = (__typeof__(edit))(base + cedit_core[0]);
@@ -430,6 +512,7 @@ int main(void) {
     search = (__typeof__(search))(base + cedit_core[5]);
     demo();
     highlights();
+    panel_keys();
     menu_commands();
     selections();
     transfers();

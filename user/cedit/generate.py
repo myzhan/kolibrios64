@@ -369,6 +369,21 @@ END findNext;'''
     sensitive=('ini','json','ob07','c','h','cpp','lua','zator')
     conditions=['(ext = '+str(int.from_bytes(name.encode(),'big'))+')' for name in sensitive]
     search=search.replace('(* Languages.isCS *)',' OR '.join(conditions))
+    # Map the stock panel's edit-box references to K64 prompt modes.
+    keys=proc('CEdit','KeyDown')
+    for field in ('FindEdit','ReplaceEdit','GotoEdit'):
+        branch=keys[keys.index('EditBox_Focus('+field+') THEN'):]
+        start=branch.index('IF shift THEN')
+        tab=branch[start:branch.index('END',start)+3]
+        tab=tab.replace('SetFocus(', 'focus := ').replace(', TRUE)','')
+        if tab.count('focus := ')!=2 or not tab.endswith('END'):
+            raise ValueError('unexpected Tab focus transitions for '+field)
+        search=search.replace('(* CEdit.KeyDown '+field+' *)',tab)
+    f3=keys[keys.index('IF shift THEN',keys.index('(* F3 *)')):keys.index('ELSIF keyCode = 60')].strip()
+    f3=f3[:f3.index('END')+3].replace('notFound := ~T.findNext(text, ','prev := ').replace('BKW.value)','value')
+    if f3.count('prev := ')!=2:
+        raise ValueError('unexpected original F3 direction')
+    search=search.replace('(* CEdit.KeyDown F3 *)',f3)
     # The original vector stores a tLine pointer. K64 stores a bounded
     # byte offset in a 32-bit field, with a 64-bit pointer to the vector.
     line_ops=[]

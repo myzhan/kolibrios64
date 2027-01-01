@@ -91,7 +91,16 @@ case-sensitive extensions from CEDIT.INI (ini, json, ob07, c, h, cpp,
 lua, zator). Other documents fold case. Runtime changes to language
 definitions are not read. The selection limit is 127 word characters.
 
-In either prompt, F4 toggles match case and F5 toggles whole word. Both start off as in
+Tab and Shift+Tab cycle between Find, Replace with and Go to line.
+The K64 panel displays one field at a time and keeps all three drafts.
+F3 works in every field and leaves the draft in place. F6 selects
+backward search. Shift+F3 and Find prev reverse the chosen direction
+once. Shift+Esc hides the panel and keeps highlighting the current query.
+Esc clears a hidden search. In the panel, Esc drops any unsubmitted
+draft. A query already used for F3 remains available.
+
+Click a checkbox or use its function key. F4 toggles match case and
+F5 toggles whole word. Both start off as in
 the original editor. The whole-word check only applies when every
 query character belongs to the original word class. Ctrl+V accepts a
 single line of up to 127 UTF-8 bytes, including non-ASCII text. The
@@ -131,6 +140,10 @@ pairs, CP866 and CP1251. Only the requested first-character bucket is built.
 The position map preserves exact byte spans for grouped replacement
 and bookmark mapping. The search workspace grows on demand with the
 active document and requires at most 10 bytes per input byte plus 8.
+The `CEdit.KeyDown` Tab branches and F3 direction selection are extracted
+into `Search.ob07.in`. `PanelKey` stages the UTF-8 drafts and routes
+actions to the existing navigation, Find and Replace commands. The two-step
+Ctrl+H and Enter shortcut for replacement remains available on K64.
 The original `Text.wordSel` validation and `Search.find` feed a 40 KiB
 bitmap shared by the active view. Each bit identifies a matched byte.
 The painter uses one bit test per visible glyph outside the selection.

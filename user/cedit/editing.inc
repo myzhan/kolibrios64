@@ -72,7 +72,17 @@ end if
         test    byte [mods], 12
         jnz     control_key
         cmp     dl, 1
+if ~ defined TEXTEDIT
+        jne     .not_escape
+        cmp     byte [search_hidden],0
         je      close_current
+        mov     byte [search_hidden],0
+        mov     qword [status],0
+        ret
+.not_escape:
+else
+        je      close_current
+end if
         cmp     dl, 0x3c
         je      goto_bookmark
         cmp     dl, 0x3d

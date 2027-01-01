@@ -38,7 +38,11 @@ end if
 goto_prompt:
         mov     eax, M_GOTO
         lea     rsi, [empty]
+if ~ defined TEXTEDIT
+        jmp     begin_panel
+else
         jmp     start_prompt
+end if
 if defined TEXTEDIT
 close_current:
         cmp     byte [rbp+t_dirty], 0
@@ -77,6 +81,15 @@ prompt_key:
 if defined TEXTEDIT
         cmp     dword [mode],TE_KEYWORDS
         je      te_key
+else
+        cmp     dword [mode],M_FIND
+        je      panel_key
+        cmp     dword [mode],M_REPLACE
+        je      panel_key
+        cmp     dword [mode],M_REPLACE+5
+        je      panel_key
+        cmp     dword [mode],M_GOTO
+        je      panel_key
 end if
         cmp     dl, 1
         je      .cancel
@@ -97,23 +110,8 @@ end if
         jmp     close_tab
 .input:
 if ~ defined TEXTEDIT
-        cmp     dword [mode], M_FIND
-        je      .search_options
-        cmp     dword [mode], M_REPLACE
-        je      .search_options
-        cmp     dword [mode], M_REPLACE+5
-        jne     .key
-.search_options:
-        cmp     dl, 0x3e
-        jne     .whole
-        xor     byte [search_flags],2
-        ret
-.whole:
-        cmp     dl, 0x3f
-        jne     .paste
-        xor     byte [search_flags],4
-        ret
-.paste:
+        jmp     .key
+.panel_input:
         cmp     dl, 0x2f
         jne     .key
         test    byte [mods],12
@@ -184,6 +182,7 @@ end if
         je      .go
         cmp     ebx, M_SAVE
         je      .save
+if defined TEXTEDIT
         cmp     ebx, M_REPLACE+5
         je      .substitute
         lea     rdi, [search_text]
@@ -198,14 +197,13 @@ end if
         lea     rdi, [replace_text]
         mov     ecx, 127
         call    copy_bounded_text
-if defined TEXTEDIT
         call    find_command
         jc      .out
         mov     ecx, [input_len]
         lea     rsi, [replace_text]
         jmp     insert_text
 else
-        jmp     replace_command
+        ret
 end if
 .program:
         lea     rdi, [program_path]
@@ -344,6 +342,12 @@ else
         mov     dword [tab_pending],0
         test    edx,POLL_MIDDLE_PRESS
         jnz     .out
+        cmp     dword [mode],M_FIND
+        je      panel_click
+        cmp     dword [mode],M_REPLACE
+        je      panel_click
+        cmp     dword [mode],M_REPLACE+5
+        je      panel_click
 end if
         cmp     dword [mode], 0
         jne     .out

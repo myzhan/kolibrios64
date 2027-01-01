@@ -180,9 +180,14 @@ preview_matches:
         je      .explicit
         cmp     eax,M_REPLACE
         je      .explicit
-        lea     r12,[search_text]
+        lea     r12,[draft_find]
         cmp     eax,M_REPLACE+5
         je      .explicit
+        cmp     eax,M_GOTO
+        je      .explicit
+        lea     r12,[search_text]
+        cmp     byte [search_hidden],0
+        jne     .explicit
         lea     rax,[search_message]
         cmp     [status],rax
         je      .explicit
@@ -218,6 +223,10 @@ preview_matches:
 ; The query and dialog value stay UTF-8 across tabs. SearchDocument
 ; receives one contiguous pair with a native replacement at +128.
 assert search_value = search_text + 128
+previous_match:
+        mov     r14d,8
+        xor     ebx,ebx
+        jmp     run_search
 find_command:
         xor     ebx,ebx
         jmp     search_command
@@ -227,6 +236,11 @@ replace_command:
         jz      search_command
         inc     ebx
 search_command:
+        xor     r14d,r14d
+        test    byte [mods],3
+        jz      run_search
+        mov     r14d,8
+run_search:
         cmp     byte [search_text],0
         je      find_prompt
         mov     byte [search_value],0
@@ -253,10 +267,7 @@ search_command:
         mov     rdi,rbp
         mov     esi,ebx
         movzx   edx,byte [search_flags]
-        test    byte [mods],3
-        jz      .forward
-        or      edx,1
-.forward:
+        or      edx,r14d
         lea     rcx,[search_text]
         mov     r8,[scratch]
         document_call cedit_search
@@ -327,7 +338,82 @@ search_prompt:
         lea     rsi,[search_text]
 .show:
         mov     eax,ebx
+begin_panel:
+        call    start_prompt
+        mov     edx,255
+        jmp     panel_event
+
+assert replace_text = search_text+256 & draft_find = search_text+384
+assert draft_replace = search_text+512 & draft_goto = search_text+640
+assert search_flags = search_text+768 & search_hidden = search_text+769 & search_replace = search_text+770
+assert M_FIND = 3 & M_REPLACE = 4 & M_GOTO = 5
+
+; Key 255 initializes the drafts. PanelKey owns field transitions and
+; returns a mode or an action. Leave ordinary typing to the UTF-8 widget.
+panel_event:
+        movzx   edx,dl
+        mov     dh,byte [mode]
+        mov     eax,[mods]
+        shl     eax,16
+        or      edx,eax
+        mov     rdi,rbp
+        mov     esi,5
+        lea     rcx,[search_text]
+        lea     r8,[input_text]
+        document_call cedit_search
+        ret
+
+panel_key:
+        push    rax
+        push    rdx
+        call    panel_event
+        mov     ecx,eax
+        pop     rdx
+        pop     rax
+        test    ecx,ecx
+        jz      prompt_key.panel_input
+        cmp     ecx,1
+        je      .out
+        cmp     ecx,10
+        je      find_command             ; F3 keeps the editor field active
+        mov     qword [status],0
+        mov     dword [mode],0
+        cmp     ecx,2
+        je      .out
+        cmp     ecx,11
+        je      find_command
+        cmp     ecx,12
+        je      replace_command
+        lea     rsi,[input_text]
+        cmp     ecx,13
+        je      goto_document
+        mov     eax,ecx
         jmp     start_prompt
+.out:
+        ret
+
+; Reuse PanelKey for pointer clicks on the three prompt checkboxes.
+panel_click:
+        sub     esi,EDIT_BOTTOM-51
+        cmp     esi,16
+        jae     .out
+        cmp     edi,237
+        jb      .out
+        mov     edx,64
+        cmp     edi,325
+        jb      panel_key
+        cmp     edi,337
+        jb      .out
+        mov     edx,62
+        cmp     edi,425
+        jb      panel_key
+        sub     edi,476
+        cmp     edi,136
+        jae     .out
+        mov     edx,63
+        jmp     panel_key
+.out:
+        ret
 
 ; Ctrl+V for both fields. Accept a complete single line only, never
 ; truncate a UTF-8 sequence or insert a partial oversized paste.

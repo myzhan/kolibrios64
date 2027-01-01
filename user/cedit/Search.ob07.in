@@ -223,11 +223,120 @@ BEGIN
     SYSTEM.PUT32(view+HighlightLen,n)
 END MarkMatches;
 
+(* CEdit.KeyDown binds three edit boxes. Keep independent drafts while the
+   K64 prompt displays one at a time. The persistent pair at offsets 0,256
+   changes only on an explicit search, replacement or Shift+Esc. Offset
+   128 remains the native-encoding staging buffer for ReplaceAll. *)
+PROCEDURE Field(panel, mode: INTEGER): INTEGER;
+VAR ptr: INTEGER;
+BEGIN
+    ptr := panel+384;
+    IF mode = 9 THEN INC(ptr,128)
+    ELSIF mode = 5 THEN INC(ptr,256) END
+    RETURN ptr
+END Field;
+
+PROCEDURE Focus(mode, keyCode: INTEGER; shift, ctrl, replace: BOOLEAN): INTEGER;
+CONST FindEdit=3; ReplaceEdit=9; GotoEdit=5;
+VAR focus: INTEGER;
+BEGIN
+    focus := mode;
+    IF keyCode = 15 THEN
+        IF (mode = FindEdit) OR (mode = 4) THEN
+            (* CEdit.KeyDown FindEdit *)
+        ELSIF mode = ReplaceEdit THEN
+            (* CEdit.KeyDown ReplaceEdit *)
+        ELSE
+            (* CEdit.KeyDown GotoEdit *)
+        END;
+        IF (focus = FindEdit) & replace THEN focus := 4 END
+    ELSIF ctrl & (keyCode = 34) THEN focus := GotoEdit
+    ELSIF ctrl & (keyCode = 33) THEN focus := FindEdit
+    ELSIF ctrl & (keyCode = 35) THEN focus := 4
+    ELSIF (keyCode = 28) & (mode = 4) THEN focus := ReplaceEdit
+    END
+    RETURN focus
+END Focus;
+
+(* Returns 0 for ordinary typing, 1 for handled options, 2 to close,
+   3/4/5/9 to change fields, 10 for F3, 11/12/13 for Find/Replace/Goto.
+   The low byte is a scan code, then the prompt mode and K64 modifiers. *)
+PROCEDURE PanelKey(panel, input, event: INTEGER): INTEGER;
+CONST Flags=768; Hidden=769; ReplaceMode=770;
+VAR code, mode, mods, n, action, focus, options, addr: INTEGER;
+    shift, ctrl: BOOLEAN;
+BEGIN
+    code := event MOD 256; mode := (event DIV 256) MOD 256;
+    mods := event DIV 65536; shift := mods MOD 4 # 0; ctrl := mods DIV 4 # 0;
+    n := StringLen(input); action := 0;
+    IF (mode = 3) OR (mode = 4) OR (mode = 5) OR (mode = 9) THEN
+        IF n = 128 THEN action := 1
+        ELSIF code = 255 THEN
+            Transfer(panel,panel+384,128);
+            Transfer(panel+256,panel+512,128);
+            SYSTEM.PUT8(panel+640,0);
+            SYSTEM.PUT8(panel+ReplaceMode,ORD(mode = 4));
+            SYSTEM.PUT8(panel+Hidden,0);
+            Transfer(input,Field(panel,mode),n+1);
+            action := 1
+        ELSIF (code >= 62) & (code <= 64) THEN
+            options := Byte(panel+Flags);
+            IF code = 62 THEN options := options+2-4*ORD(ODD(options DIV 2))
+            ELSIF code = 63 THEN options := options+4-8*ORD(ODD(options DIV 4))
+            ELSE options := options+1-2*ORD(ODD(options)) END;
+            SYSTEM.PUT8(panel+Flags,options);
+            action := 1
+        ELSIF (code = 1) OR (code = 15) OR (code = 28) OR (code = 61) OR
+              (ctrl & (code >= 33) & (code <= 35)) THEN
+            addr := Field(panel,mode);
+            Transfer(input,addr,n+1);
+            focus := Focus(mode,code,shift,ctrl,Byte(panel+ReplaceMode) # 0);
+            IF focus # mode THEN
+                IF (focus = 3) OR (focus = 4) THEN
+                    SYSTEM.PUT8(panel+ReplaceMode,ORD(focus = 4))
+                END;
+                addr := Field(panel,focus);
+                Transfer(addr,input,StringLen(addr)+1);
+                action := focus
+            ELSIF code = 1 THEN
+                SYSTEM.PUT8(panel+Hidden,ORD(shift));
+                IF shift THEN
+                    Transfer(panel+384,panel,128);
+                    Transfer(panel+512,panel+256,128)
+                END;
+                action := 2
+            ELSIF (code = 28) & (mode = 5) THEN action := 13
+            ELSIF (code = 61) OR (code = 28) THEN
+                IF Byte(panel+384) = 0 THEN action := 1
+                ELSE
+                    Transfer(panel+384,panel,128);
+                    IF code = 61 THEN action := 10
+                    ELSIF mode = 9 THEN
+                        Transfer(panel+512,panel+256,128);
+                        action := 12
+                    ELSE action := 11 END
+                END
+            ELSE action := 1 END
+        END
+    END
+    RETURN action
+END PanelKey;
+
+(* Bit 0 is CEdit's backward checkbox. Bit 3 reverses direction once,
+   as in the original Shift+F3 and Find Previous menu command. *)
+PROCEDURE Backwards(flags: INTEGER): BOOLEAN;
+VAR shift, value, prev: BOOLEAN;
+BEGIN
+    shift := ODD(flags DIV 8); value := ODD(flags);
+    (* CEdit.KeyDown F3 *)
+    RETURN prev
+END Backwards;
+
 (* cmd 0 find, 1 replace current or next, 2 replace all.
    3 previews the UTF-8 prompt, 4 highlights the selected word. Neither
    preview touches selection, history, scroll position or Find settings.
    A zero scratch pointer asks if a new index is needed. *)
-PROCEDURE [systemv] SearchDocument* (tab, cmd, flags, params, scratch: INTEGER): INTEGER;
+PROCEDURE RunSearch(tab, cmd, flags, params, scratch: INTEGER): INTEGER;
 VAR line: tLine; text: tBuffer; list: tList; s: tString;
     length, size, n, pos, first, last, a, b, num, result: INTEGER;
     cs, prev, whole: BOOLEAN; view, tag: INTEGER;
@@ -235,7 +344,7 @@ BEGIN
     SYSTEM.GET(tab+Buffer,line.data);
     line.length := Get(tab+Size);
     line.utf8 := Byte(tab+Utf8) # 0;
-    prev := ODD(flags); cs := ODD(flags DIV 2); whole := ODD(flags DIV 4);
+    prev := Backwards(flags); cs := ODD(flags DIV 2); whole := ODD(flags DIV 4);
     line.page := PageMap(tab);
     SYSTEM.GET(tab+View,view);
     size := 0; n := 0; result := 0;
@@ -289,5 +398,13 @@ BEGIN
             END
         END
     END
+    RETURN result
+END RunSearch;
+
+PROCEDURE [systemv] SearchDocument* (tab, cmd, flags, params, scratch: INTEGER): INTEGER;
+VAR result: INTEGER;
+BEGIN
+    IF cmd = 5 THEN result := PanelKey(params,scratch,flags)
+    ELSE result := RunSearch(tab,cmd,flags,params,scratch) END
     RETURN result
 END SearchDocument;

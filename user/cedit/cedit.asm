@@ -174,10 +174,17 @@ program_path rb PROCESS_PATH_BYTES
 search_text rb 128
 if ~ defined TEXTEDIT
 search_value rb 128
-search_flags db 0
-search_message rb 34
 end if
 replace_text rb 128
+if ~ defined TEXTEDIT
+draft_find rb 128
+draft_replace rb 128
+draft_goto rb 128
+search_flags db 0
+search_hidden db 0
+search_replace db 0
+search_message rb 34
+end if
 input_text rb PROCESS_PATH_BYTES
 input_len rd 1
 input_select db 1
