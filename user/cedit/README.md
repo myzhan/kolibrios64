@@ -177,6 +177,17 @@ lifetime. Scrollbar sampling stops on release, focus loss or leaving
 the client. Only the platform event and drawing layer uses assembly
 for these controls.
 
+## Document tests
+
+`python3 -B tests/stage2-desktop/check-cedit-core.py` assembles the two
+checked-in components with fasm2 and links them into an AMD64 C test on
+the host. The test exercises the document functions directly without
+starting the editor. It checks the BOM and CRLF bytes after a block move,
+undo, redo and indent, then covers overlapping transfers with each byte
+remainder and verifies the bytes after the document and undo record.
+The partial-word loops in `Transfer` use `SYSTEM.PUT8` because the
+Oberon compiler widens BYTE variables to INTEGER for `SYSTEM.PUT`.
+
 ## Regeneration
 
 ```sh

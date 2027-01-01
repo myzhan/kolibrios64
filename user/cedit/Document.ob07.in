@@ -84,7 +84,9 @@ BEGIN
     RETURN c
 END Byte;
 
-(* memmove with explicit direction. Both ends may have arbitrary alignment. *)
+(* memmove with explicit direction. Both ends may have arbitrary alignment.
+   Akron promotes BYTE variables to INTEGER for SYSTEM.PUT. The partial
+   words must use PUT8, including when the source and target overlap. *)
 PROCEDURE Transfer(src, dst, n: INTEGER);
 VAR q: INTEGER; c: BYTE;
 BEGIN
@@ -95,7 +97,7 @@ BEGIN
         END;
         WHILE n > 0 DO
             DEC(n);
-            SYSTEM.GET(src+n,c); SYSTEM.PUT(dst+n,c)
+            SYSTEM.GET(src+n,c); SYSTEM.PUT8(dst+n,c)
         END
     ELSIF dst # src THEN
         WHILE n >= 8 DO
@@ -103,7 +105,7 @@ BEGIN
             INC(src,8); INC(dst,8); DEC(n,8)
         END;
         WHILE n > 0 DO
-            SYSTEM.GET(src,c); SYSTEM.PUT(dst,c);
+            SYSTEM.GET(src,c); SYSTEM.PUT8(dst,c);
             INC(src); INC(dst); DEC(n)
         END
     END
