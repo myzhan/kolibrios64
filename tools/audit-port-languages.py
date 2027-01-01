@@ -500,6 +500,17 @@ def check_code(payload, entry, seen, generated):
                            ('(* Utils.ob07 *)', '(* Text.getWordPos *)', '(* Text.leadingSpaces *)',
                             'PROCEDURE Replace(', 'PROCEDURE Replay(', 'EditDocument* ('))):
             raise ValueError(f'{entry}: missing CEdit document core or input procedures')
+        keyboard = entry.with_name('Input.ob07.in').read_text()
+        if ('(* Input.ob07.in *)' not in source
+                or not all(marker in keyboard for marker in
+                           ('(* Text.input *)', '(* Text.changeCase *)',
+                            '(* Text.getSelCnt charCnt *)', 'PROCEDURE CommitSpan('))
+                or 'result := input(tab,a,b,c # 0)' not in source
+                or 'result := getSelCnt(tab,line)' not in source
+                or 'document_input:' not in entry.with_name('editing.inc').read_text()
+                or 'toggle_brackets:' not in entry.with_name('controls.inc').read_text()
+                or 'call    paint_count' not in entry.with_name('paint.inc').read_text()):
+            raise ValueError(f'{entry}: missing CEdit typing or selection handling')
         search = entry.with_name('Search.ob07.in').read_text()
         if not all(marker in search for marker in
                    ('(* Search.find *)', '(* Text.findNext *)', 'SearchDocument* (')):
