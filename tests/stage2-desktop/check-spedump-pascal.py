@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import runpy
 import struct
+import sys
 import tempfile
 
 from fixture_manifest import fixture_manifest
@@ -12,16 +13,25 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCE = '/KOLIBRIOS/DEVELOP/SPEDUMP/SPEDUMP.PAS'
 NATIVE = '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/'
-setup = runpy.run_path(str(HERE / 'check-setup.py'))
-ktcc = runpy.run_path(str(HERE / 'check-ktcc.py'))
 spe = runpy.run_path(str(HERE / 'check-spedump.py'))
-builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+suite = spe['suite']
+builder = suite['builder']
 
 
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {name: files[name] for name in
                 ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN', SOURCE)}
+    # Compile the installed entry with the same guest backend as the portable
+    # example and compare the whole native image before its launch trampoline.
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        source = runpy.run_path(str(ROOT / 'tools/gen-spedump.py'))['native_source']()
+    finally:
+        sys.path.pop(0)
+    (work / 'native.pas').write_bytes(source)
+    manifest['/N.PAS'] = work / 'native.pas'
+    manifest['/PROGRAMS/SPEDUMP.BIN'] = files['/PROGRAMS/SPEDUMP.BIN']
     # Relocate the standalone Pascal backend with its adjacent units.
     manifest['/X.KEX'] = files[NATIVE + 'X64.KEX']
     for unit in ('SYSTEM.PAS', 'STARTUP.BIN'):
@@ -45,49 +55,41 @@ def check(work, bin_dir):
         path = work / name
         path.write_bytes(blob)
         manifest['/' + name] = path
-    disk = work / 'disk.img'
-    disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
-    art = work / 'vm'
-    with setup['machine'](art, bin_dir, disk, pcie=True):
-        ui, run, line, _ = ktcc['compiler_session'](art, disk)
-
-        def execute(command, message, status=0):
-            run(command)
-            line(message)
-            line(f'[Program exited] Status {status}')
-            ui.key('esc')
-
-        def inspect(program):
-            command = 'term --exec ' + program
-            run(command + ' /good sample.spe')
-            line('    write_object')
-            line('  Name = OUT.SPE')
-            line('[Program exited] Status 0')
-            ui.key('pgup')
-            line('    read_object')
-            line('    Ordinal 2A')
-            line('  Flags = C0000040')
-            ui.key('pgup')
-            line('  Name = SPE_DATA')
-            ui.key('pgup')
-            line('  AddressOfEntryPoint = 1000')
-            ui.key('esc')
-            for name in ('short', 'badname', 'overflow'):
-                execute(command + ' /' + name + '.spe', 'File corrupted or invalid.', 1)
-            execute(command + ' /fallback.spe', '    read_object')
-            execute(command + ' /absent.spe', 'Could not read the file.', 1)
-            execute(command, 'Usage: SPEDump [<file>]')
-            print('PASS SPEDump', program, 'headers, imports, exports and malformed images', flush=True)
-
-        execute('term --exec /x.kex ' + SOURCE.lower() + ' /p.kex', 'Complete. Code size:')
-        execute('xdpk -o /c.kex ' + SOURCE.lower(), 'XDPK: /c.kex')
-        inspect('/p.kex')
-        inspect('/c.kex')
-    fs = ktcc['Fat32'](disk.read_bytes(), long_names=True)
+    commands = ['!/x.kex ' + SOURCE.lower() + ' /p.kex',
+                '!/programs/xdpk.bin -o /c.kex ' + SOURCE.lower(),
+                '!/x.kex /n.pas /n.kex']
+    programs = ('/p.kex', '/c.kex', '/programs/spedump.bin')
+    cases = [('/good sample.spe', 0, b'    write_object'),
+             ('/short.spe', 1, b'File corrupted or invalid.'),
+             ('/badname.spe', 1, b'File corrupted or invalid.'),
+             ('/overflow.spe', 1, b'File corrupted or invalid.'),
+             ('/fallback.spe', 0, b'    read_object'),
+             ('/absent.spe', 1, b'Could not read the file.'),
+             ('', 0, b'Usage: SPEDump [<file>]')]
+    commands.extend('!' + program + ' ' + arg for arg, _, _ in cases for program in programs)
+    results = suite['run_batch'](work, bin_dir, manifest, commands)
+    for (code, output), message in zip(results[:3],
+                                       (b'Complete. Code size:', b'XDPK: /c.kex', b'Complete. Code size:')):
+        assert code == 0 and message in output, (code, output)
+    for i, (arg, expected, message) in enumerate(cases):
+        rows = results[3 + i * 3:6 + i * 3]
+        code, output = rows[0]
+        assert code == expected and message in output, (arg, code, output)
+        assert rows[0] == rows[1] == rows[2], (arg, rows)
+    for field in (b'AddressOfEntryPoint = 1000', b'Name = SPE_DATA', b'Flags = C0000040',
+                  b'Name = CORE.DLL', b'    read_object', b'    Ordinal 2A', b'Name = OUT.SPE'):
+        assert field in results[3][1], field
+    print('PASS identical reports from native Pascal, XDPK and the installed program')
+    fs = suite['fat']['Fat32']((work / 'disk.img').read_bytes(), long_names=True)
     native = fs.read('/P.KEX')
     via_c = fs.read('/C.KEX')
     assert native[:8] == via_c[:8] == b'K64APP01' and native != via_c
     assert native[40:2048] == fs.read('/UNITS/STARTUP.BIN')[40:]
+    installed = fs.read('/PROGRAMS/SPEDUMP.BIN')
+    rebuilt = fs.read('/N.KEX')
+    assert installed[:12] == rebuilt[:12] and installed[16:len(rebuilt)] == rebuilt[16:]
+    assert struct.unpack_from('<I', installed, 12)[0] == len(rebuilt) < len(installed)
+    print('PASS guest XD Pascal exactly reproduced the installed Pascal payload')
     for name, blob in samples.items():
         assert fs.read('/' + name) == blob
     print('PASS X64 and XDPK builds and input preservation')

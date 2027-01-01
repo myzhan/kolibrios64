@@ -67,7 +67,8 @@ def check_native_tinygl(original, source, exports):
           len(constants), 'constants and', len(requested), 'module symbols')
 
 
-def bootstrap_native(root, work, host, clang, check):
+def build_stage0(root, work, host, clang):
+    """Create the native XD Pascal cross-compiler and its runtime in work."""
     # Stage zero runs only on the build machine. Its C input is generated
     # from the same six Pascal sources installed on the guest disk.
     source = root/'user/xdpk'
@@ -98,7 +99,15 @@ int k64_write(const char *s,unsigned long n){return write(1,s,n);}
     subprocess.run([clang, '-std=gnu11', '-O1', '-fwrapv', '-fno-strict-aliasing',
                     '-Wno-pointer-sign', '-Wno-incompatible-pointer-types',
                     '-fno-builtin', '-Wno-parentheses-equality', 'stage0.c', '-o', 'stage0'], cwd=work, check=True)
-    subprocess.run([work/'stage0', 'XDPK.pas', 'stage1.kex'], cwd=work, check=True)
+    return work/'stage0', assemble
+
+
+def bootstrap_native(root, work, host, clang, check):
+    source = root/'user/xdpk'
+    asm = source/'amd64'
+    units = work/'units'
+    stage0, assemble = build_stage0(root, work, host, clang)
+    subprocess.run([stage0, 'XDPK.pas', 'stage1.kex'], cwd=work, check=True)
     template = (units/'startup.bin').read_bytes()
     assert len(template) == 2048 and template[:8] == b'K64APP01'
 

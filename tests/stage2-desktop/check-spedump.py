@@ -2,21 +2,17 @@
 """Check the Stripped PE parser and its native Terminal frontend."""
 
 import argparse
-import ctypes
 from pathlib import Path
 import runpy
 import struct
-import subprocess
 import tempfile
 
 from fixture_manifest import fixture_manifest
 
 HERE = Path(__file__).resolve().parent
-HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
-DESKTOP = runpy.run_path(str(HERE / 'demo-session.py'))
-AC97SND = runpy.run_path(str(HERE / 'check-ac97snd.py'))
-MATCH = AC97SND['mp3info']['matches']
-ROOT = HW['REPO']
+ROOT = HERE.parents[1]
+suite = runpy.run_path(str(HERE / 'check-ktcc-upstream.py'))
+setup, ktcc = suite['setup'], suite['ktcc']
 
 
 def stripped_pe():
@@ -38,82 +34,79 @@ def stripped_pe():
     return data
 
 
-def check_parser(art, data):
-    sink = art / 'sink.c'
-    sink.write_text(
-        '#include <stddef.h>\n#include <string.h>\n'
-        'static char output[8192]; static size_t used;\n'
-        'const char *report(void) { return output; }\n'
-        'void reset(void) { used = 0; output[0] = 0; }\n'
-        'int spe_write(const char *s, size_t n) {\n'
-        '    if (n >= sizeof(output) - used) return -1;\n'
-        '    memcpy(output + used, s, n); used += n; output[used] = 0; return (int)n;\n'
-        '}\n'
-    )
-    shared = art / 'spedump.so'
-    subprocess.run(['cc', '-shared', '-fPIC', '-Wall', '-Wextra', '-Werror',
-                    ROOT / 'user/spedump/spedump.c', sink, '-o', shared], check=True)
-    native = ctypes.CDLL(str(shared))
-    native.spe_dump.argtypes = (ctypes.c_char_p, ctypes.c_size_t)
-    native.spe_dump.restype = ctypes.c_int
-    native.report.restype = ctypes.c_char_p
-
-    def report(blob):
-        native.reset()
-        status = native.spe_dump(bytes(blob), len(blob))
-        return status, native.report().decode('ascii')
-
-    status, output = report(data)
-    assert status == 0
-    for expected in ('AddressOfEntryPoint = 1000', 'Name = SPE_DATA', 'Name = CORE.DLL',
-                     'read_object', 'Ordinal 2A', 'Name = OUT.SPE', 'write_object'):
-        assert expected in output, output
-    for length in (0, 35, 51, len(data) - 1):
-        assert report(data[:length])[0] == 1, length
-
+def check(art, bin_dir):
+    builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+    files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    manifest = {k: files[k] for k in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN',
+                                       '/PROGRAMS/SPEDUMP.BIN')}
+    data = stripped_pe()
+    # A single raw argument can contain two consecutive spaces and can
+    # extend past the end of a normal XD Pascal String.
+    long_name = '/' + 'ab' * 70 + '/' + 'cd' * 64 + '.spe'
+    crossing = bytearray(data)
+    struct.pack_into('<I', crossing, 36, 0)  # exports only
+    for field in (44, 64, 0x14c, 0x160, 0x1b0):
+        address = struct.unpack_from('<I', data, field)[0]
+        struct.pack_into('<I', crossing, field, address + 0x7fffeff0)
+    # A section mapped across two 64 KiB slices must remain contiguous.
+    split = data[:0x100] + bytes(0xfef0) + data[0x100:]
+    struct.pack_into('<I', split, 72, 0xfff0)
+    samples = {'/Good Sample.spe': data, '/a  b.spe': split, long_name: crossing}
+    errors = {f'/cut{i}.spe': data[:i] for i in (0, 35, 51, len(data) - 1)}
     bad_import = bytearray(data)
     struct.pack_into('<I', bad_import, 0x10c, 0x11ff)
     bad_import[-1] = ord('x')
-    assert report(bad_import)[0] == 1, 'unterminated import name'
-    bad_export = bytearray(data)
-    struct.pack_into('<I', bad_export, 0x158, 0xffffffff)
-    assert report(bad_export)[0] == 1, 'export name table outside the file'
-
-
-def check(art, bin_dir):
-    data = stripped_pe()
-    check_parser(art, data)
-    sample = art / 'sample.spe'
-    sample.write_bytes(data)
-    truncated = art / 'short.spe'
-    truncated.write_bytes(data[:35])
-    builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
-    files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    files['/Good Sample.spe'] = sample
-    files['/SHORT.SPE'] = truncated
+    errors['/badname.spe'] = bad_import
+    for file, pos, value in (('badexport', 0x158, 0xffffffff),
+                             ('badoffset', 72, 0x80000000),
+                             ('badsize', 68, 0xfffffffe),
+                             ('shortdir', 40, 19),
+                             ('badthunk', 0x100, 0x11fe)):
+        sample = bytearray(data)
+        struct.pack_into('<I', sample, pos, value)
+        errors['/' + file + '.spe'] = sample
+    for i, (name, blob) in enumerate({**samples, **errors}.items()):
+        path = art / f'sample{i}'
+        path.write_bytes(blob)
+        manifest[name] = path
+    # Keep the desktop path in this check. The direct batch console cannot
+    # verify that a detached process hands itself off to Terminal.
     disk = art / 'desktop.img'
-    disk.write_bytes(builder['build_image'](manifest=files)[0])
-    serial = art / 'serial.log'
-
-    def report(label, indent=0):
-        ink, back = bytes.fromhex('e9edf2'), bytes.fromhex('10171f')
-        return lambda frame: any(MATCH(frame, x + indent * 8, y + row * 16, label, ink, back)
-                                 for x, y in ((204, 234), (332, 354)) for row in range(17))
-
-    with HW['machine'](art, bin_dir, disk, serial=f'file:{serial}'):
-        ui = DESKTOP['Desktop'](art)
-        ui.wait('boot', lambda _: serial.is_file() and 'K64-FOUNDATION-OK' in serial.read_text())
-        AC97SND['run_command'](ui, 'spedump /good sample.spe')
-        ui.wait('native export name', report('write_object', 4))
-        ui.wait('successful exit status', report('[Program exited] Status 0'))
+    disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
+    vm = art / 'desktop'
+    with setup['machine'](vm, bin_dir, disk, pcie=True):
+        ui, run, line, _ = ktcc['compiler_session'](vm, disk)
+        run('spedump /good sample.spe')
+        line('    write_object')
+        line('[Program exited] Status 0')
         ui.key('pgup')
-        ui.wait('native import name', report('read_object', 4))
-        ui.wait('native ordinal import', report('Ordinal 2A', 4))
+        line('    read_object')
+        line('    Ordinal 2A')
         ui.key('esc')
-        AC97SND['run_command'](ui, 'spedump /short.spe')
-        ui.wait('native malformed file error', report('File corrupted or invalid.'))
-        ui.wait('failed exit status', report('[Program exited] Status 1'))
-    print('PASS: SPEDump file and section headers, name and ordinal imports, exports and malformed input')
+
+        run('spedump /cut35.spe')
+        line('File corrupted or invalid.')
+        line('[Program exited] Status 1')
+
+    # Capture the complete console output for large paths and malformed
+    # inputs in one VM, without keyboard timing on hundreds of characters.
+    cases = [('"/a  b.spe"', b'    write_object', 0),
+             ('/a  b.spe', b'    write_object', 0),
+             (long_name, b'    write_object', 0),
+             ('', b'Usage: SPEDump [<file>]', 0),
+             ('/missing.spe', b'Could not read the file.', 1)]
+    cases.extend((name, b'File corrupted or invalid.', 1) for name in errors)
+    commands = ['!/programs/spedump.bin ' + name for name, _, _ in cases]
+    results = suite['run_batch'](art, bin_dir, manifest, commands)
+    for (name, expected, status), (code, output) in zip(cases, results):
+        assert code == status and expected in output, (name, code, output)
+    assert results[0] == results[1]
+    assert b'Dump of "' + long_name.encode() + b'"' in results[2][1]
+    fs = ktcc['Fat32']((art / 'disk.img').read_bytes(), long_names=True)
+    for name, blob in {**samples, **errors}.items():
+        assert fs.read(name) == blob
+    print('PASS installed Pascal SPEDump, raw/quoted paths, cross-page data, high RVAs,',
+          len(errors), 'malformed images and missing file')
 
 
 if __name__ == '__main__':

@@ -7,6 +7,13 @@
    term --exec /dump.kex /sample.spe }
 Program SPEDump;
 
+Type
+  { Both compilers provide 32-bit LongInt. The high bit of a file
+     quantity is significant, so check ranges before using it as a size. }
+  Dword = LongInt;
+  TImage = Array[0..16383, 0..65535] Of Byte;
+  PImage = ^TImage;
+
 Const
   STRIPPED_PE_SIGNATURE   = $4503; // 'PE' Xor 'S'
   SPE_DIRECTORY_IMPORT    = 0;
@@ -16,12 +23,6 @@ Const
   SPE_MAX_DIRECTORY_ENTRIES = SPE_DIRECTORY_BASERELOC;
 
 Type
-  { Both compilers provide 32-bit LongInt. The high bit of a file
-     quantity is significant, so check ranges before using it as a size. }
-  Dword = LongInt;
-  TImage = Array[0..1023, 0..65535] Of Byte;
-  PImage = ^TImage;
-
   TStrippedPEHeader = Packed Record
     Signature:           Word;
     Characteristics:     Word;
@@ -60,6 +61,10 @@ Type
 
   PDataDirectory = ^TDataDirectory;
 
+  TDataDirectoryArray = Packed Array[0..SPE_MAX_DIRECTORY_ENTRIES] Of TDataDirectory;
+
+  PDataDirectoryArray = ^TDataDirectoryArray;
+
   TImportDescriptor = Packed Record
     OriginalFirstThunk: Dword;
     TimeDateStamp:      Dword;
@@ -88,9 +93,8 @@ Type
   PDword = ^Dword;
 
 Var
-  FileName: String;
   FileInfo: TFileAttributes;
-  BytesRead, Arg: Integer;
+  BytesRead: Integer;
   Data: Pointer;
   Image: PImage;
   Buffer: PStrippedPEHeader;
@@ -366,6 +370,22 @@ Begin
   Else DumpExports(Offset, Remaining)
 End;
 
+Procedure DumpImage;
+Begin
+  Image := PImage(Data);
+  Buffer := PStrippedPEHeader(Data);
+  CheckHeaders;
+  DumpHeader;
+  DumpSections;
+  DumpDirectory(SPE_DIRECTORY_IMPORT);
+  DumpDirectory(SPE_DIRECTORY_EXPORT)
+End;
+
+{ SDK entry }
+Procedure RunPortable;
+Var
+  FileName: String;
+  Arg: Integer;
 Begin
   WriteLn('Simple Stripped PE Binary File Dumper Version 0.1; 2018.');
   If ParamCount = 0 Then Begin
@@ -388,13 +408,12 @@ Begin
   If FileInfo.SizeLo < SizeOf(TStrippedPEHeader) Then Invalid;
   GetMem(Data, FileInfo.SizeLo);
   Buffer := PStrippedPEHeader(Data);
-  Image := PImage(Data);
   If ReadFile(FileName, Buffer^, FileInfo.SizeLo, 0, 0, BytesRead) <> 0 Then ReadError;
   If BytesRead <> FileInfo.SizeLo Then ReadError;
-  CheckHeaders;
-  DumpHeader;
-  DumpSections;
-  DumpDirectory(SPE_DIRECTORY_IMPORT);
-  DumpDirectory(SPE_DIRECTORY_EXPORT);
+  DumpImage;
   FreeMem(Data)
+End;
+
+Begin
+  RunPortable
 End.
