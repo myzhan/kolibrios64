@@ -116,6 +116,9 @@ start:
         launch '4',conditional,PROCESS_SPAWN_IDENTIFIED,17
         launch '5',shorter,PROCESS_SPAWN_CHECKED,17
         launch '6',legacy,PROCESS_SPAWN_CHECKED,-1
+        launch 'n',linux_image,PROCESS_SPAWN_CHECKED,-1
+        launch 'o',packed_elf,PROCESS_SPAWN_CHECKED,-1
+        launch 'p',elf_object,PROCESS_SPAWN_CHECKED,-1
         launch '7',oversize,PROCESS_SPAWN_CHECKED,-1
         launch '8',broken,PROCESS_SPAWN_CHECKED,-9
         launch '9',bad_entry,PROCESS_SPAWN_CHECKED,-1
@@ -173,6 +176,9 @@ jump db '/JUMP.BIN',0
 conditional db '/JCC.BIN',0
 shorter db '/SHRINK.BIN',0
 legacy db '/LEGACY.BIN',0
+linux_image db '/LINUX.BIN',0
+packed_elf db '/ELFPACK.BIN',0
+elf_object db '/OBJECT.BIN',0
 oversize db '/OVERSIZE.BIN',0
 broken db '/BROKEN.BIN',0
 bad_entry db '/ENTRY.BIN',0

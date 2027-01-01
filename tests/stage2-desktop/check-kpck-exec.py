@@ -31,10 +31,17 @@ def pack(raw, method=1, target=0x12000):
 def check(work, bin_dir):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
-    for name, source, flags in [('leaf', 'sample-library-v2.asm', []),
+    for name, source, flags in [('linux', 'linux-exit64.asm', []),
+                                ('object', 'ktcc-object.asm', []),
+                                ('leaf', 'sample-library-v2.asm', []),
                                 ('module', 'library-link-fixture.asm', ['-iLINK_CASE = 1'])]:
         subprocess.run([assembler, "-iInclude 'fasm2.inc'", *flags, HERE / source,
                         work / name], env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
+    linux = (work / 'linux').read_bytes()
+    obj = (work / 'object').read_bytes()
+    for data, kind in ((linux, 2), (obj, 1)):
+        assert data[:7] == b'\x7fELF\x02\x01\x01' and struct.unpack_from('<HH', data, 16) == (kind, 62)
+    assert linux[7] == 3
     leaf = pack((work / 'leaf').read_bytes())
     module = (work / 'module').read_bytes()
     assert module.count(b'SAMPLE2.K64') == 1
@@ -56,6 +63,7 @@ def check(work, bin_dir):
     files = {
         'Тест': root, 'Пуск': packed,
         'BADDEP': bad_dep,
+        'LINUX': linux, 'ELFPACK': pack(linux), 'OBJECT': obj,
         'PROGRAMS/RUN': pack((work / 'probe').read_bytes()),
         'PLAIN': plain, 'ONE': packed, 'JUMP': pack(plain, 65), 'JCC': pack(plain, 129),
         'SHRINK': pack(shorter), 'LEGACY': pack(b'MENUET01'+bytes(40)),
@@ -93,6 +101,7 @@ def check(work, bin_dir):
                          'K64-FOUNDATION-OK' in serial.read_text())
         paths['Desktop'](guest).key('meta_l-r')
         HW['wait_frame'](guest, 'kpck-launch', done)
+    print('PASS rejected Linux x86-64 ET_EXEC, KPCK-wrapped ET_EXEC and AMD64 ET_REL as applications')
     print('PASS 70.7/80.7 encoded spawn, KPCK 1/65/129, suspend, page growth/shrink, corrupt and foreign images')
     print('PASS memory KPCK root, corrupt stream, decoded size, nested imports and slot rollback')
     print('PASS 68.18/19 CP866, UTF-16LE, UTF-8, packed K64LIB03 + K64LIB02, import rollback')
