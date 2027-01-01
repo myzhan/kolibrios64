@@ -91,32 +91,50 @@ def check(work,bin_dir,write_map=False):
         binding, section, _, _ = members[provider[name]][name]
         assert binding in (1,2) and section, name
     clients = generate(work, expected)
-    extra = {archive:files[archive], '/TRACE.H':work/'trace.h'}
-    netlib = LIB+'LIBNETWORK.A'
-    extra.update({netlib:files[netlib],'/LIB/NETWORK.K64':files['/LIB/NETWORK.K64']})
-    commands = []
-    with socketserver.ThreadingTCPServer(('127.0.0.1',0), Peer) as peer:
+    evidence = {name:[] for name in expected}
+    objects = {'mbedtls_test_cas_pem','mbedtls_test_cas_pem_len'}
+    # Keep the local certificate round trips in a separate offline boot.
+    # Each batch has its own guest time budget and independently read ELF files.
+    check_clients(work,bin_dir,files,clients,expected,objects,evidence,work/'trace.h')
+    offline = work/'offline'
+    offline.mkdir()
+    check_clients(offline,bin_dir,files,{'writer':HERE/'sdk-writer.c'},expected,objects,evidence,work/'trace.h')
+    observed = {name for name,owners in evidence.items() if owners}
+    assert objects <= observed and len(observed) == 576, len(observed)
+    report(expected,objects,provider,evidence,write_map)
+    print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
+
+
+def check_clients(work,bin_dir,files,clients,expected,objects,evidence,trace):
+    archive = LIB+'LIBMBEDTLS.A'
+    extra = {archive:files[archive], '/TRACE.H':trace}
+    def run(port=None):
+        commands = []
         for name,source in clients.items():
             extra['/'+name.upper()+'.C'] = source
             flags, libs, args = ('', '', '')
             if name == 'net':
-                flags, libs, args = ' -DTRACE_PEER', ' -lnetwork', f' {peer.server_address[1]}'
+                flags, libs, args = ' -DTRACE_PEER', ' -lnetwork', f' {port}'
             commands += [f'-Werror{flags} -c /{name}.c -o /{name}.o',
                          f'/{name}.o -lmbedtls{libs} -o /{name}.bin', f'!/{name}.bin{args}']
-        thread = threading.Thread(target=peer.serve_forever,daemon=True)
-        thread.start()
-        try:
-            results = suite['run_batch'](work,bin_dir,extra,commands,memory=256,
-                                         cpu='qemu64,+popcnt,+rdrand',network=True)
-        finally:
-            peer.shutdown()
-            thread.join()
+        return commands, suite['run_batch'](work,bin_dir,extra,commands,memory=256,
+                                             cpu='qemu64,+popcnt,+rdrand',network=port is not None)
+    if 'net' in clients:
+        netlib = LIB+'LIBNETWORK.A'
+        extra.update({netlib:files[netlib],'/LIB/NETWORK.K64':files['/LIB/NETWORK.K64']})
+        with socketserver.ThreadingTCPServer(('127.0.0.1',0), Peer) as peer:
+            thread = threading.Thread(target=peer.serve_forever,daemon=True)
+            thread.start()
+            try:
+                commands,results = run(peer.server_address[1])
+            finally:
+                peer.shutdown()
+                thread.join()
+    else:
+        commands,results = run()
     failures = [(cmd,rc,out[-430:]) for cmd,(rc,out) in zip(commands,results,strict=True) if rc]
     assert not failures, failures
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
-    observed = set()
-    evidence = {name:[] for name in expected}
-    objects = {'mbedtls_test_cas_pem','mbedtls_test_cas_pem_len'}
     for (name,src),(_,out) in zip(clients.items(),results[2::3],strict=True):
         imports = {n for n,(_,sec,_,_) in symbols(fs.read('/'+name.upper()+'.O')).items() if not sec}
         if name=='decl':
@@ -131,12 +149,8 @@ def check(work,bin_dir,write_map=False):
         assert (calls|data) == targets, (name,targets^(calls|data))
         assert targets <= imports, (name,targets-imports)
         print('PASS',name,len(calls),'calls,',len(data),'data')
-        observed.update(targets)
         for target in targets:
             evidence[target].append(src.name)
-    assert objects <= observed and len(observed) == 543, len(observed)
-    report(expected,objects,provider,evidence,write_map)
-    print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
 
 
 if __name__=='__main__':

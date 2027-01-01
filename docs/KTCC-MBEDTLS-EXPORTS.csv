@@ -196,7 +196,7 @@ mbedtls_ecp_curve_info_from_grp_id,ecp.o,function,address only,
 mbedtls_ecp_curve_info_from_name,ecp.o,function,address only,
 mbedtls_ecp_curve_info_from_tls_id,ecp.o,function,address only,
 mbedtls_ecp_curve_list,ecp.o,function,address only,
-mbedtls_ecp_gen_key,ecp.o,function,address only,
+mbedtls_ecp_gen_key,ecp.o,function,called,sdk-writer.c
 mbedtls_ecp_gen_keypair,ecp.o,function,address only,
 mbedtls_ecp_gen_keypair_base,ecp.o,function,address only,
 mbedtls_ecp_gen_privkey,ecp.o,function,address only,
@@ -372,7 +372,7 @@ mbedtls_pem_init,pem.o,function,called,sdk-asn1.c
 mbedtls_pem_read_buffer,pem.o,function,called,sdk-asn1.c
 mbedtls_pem_write_buffer,pem.o,function,called,sdk-asn1.c
 mbedtls_pk_can_do,pk.o,function,called,sdk-files.c
-mbedtls_pk_check_pair,pk.o,function,address only,
+mbedtls_pk_check_pair,pk.o,function,called,sdk-writer.c
 mbedtls_pk_debug,pk.o,function,called,sdk-debug.c
 mbedtls_pk_decrypt,pk.o,function,address only,
 mbedtls_pk_encrypt,pk.o,function,address only,
@@ -389,9 +389,9 @@ mbedtls_pk_setup,pk.o,function,called,sdk-files.c
 mbedtls_pk_setup_rsa_alt,pk.o,function,address only,
 mbedtls_pk_sign,pk.o,function,address only,
 mbedtls_pk_sign_restartable,pk.o,function,address only,
-mbedtls_pk_verify,pk.o,function,address only,
-mbedtls_pk_verify_ext,pk.o,function,address only,
-mbedtls_pk_verify_restartable,pk.o,function,address only,
+mbedtls_pk_verify,pk.o,function,called,sdk-writer.c
+mbedtls_pk_verify_ext,pk.o,function,called,sdk-writer.c
+mbedtls_pk_verify_restartable,pk.o,function,called,sdk-writer.c
 mbedtls_pk_write_key_der,pkwrite.o,function,address only,
 mbedtls_pk_write_key_pem,pkwrite.o,function,address only,
 mbedtls_pk_write_pubkey,pkwrite.o,function,called,sdk-files.c
@@ -713,34 +713,34 @@ mbedtls_x509_time_is_past,x509.o,function,called,sdk-cert.c
 mbedtls_x509_write_extensions,x509_create.o,function,called,sdk-x509.c
 mbedtls_x509_write_names,x509_create.o,function,called,sdk-x509.c
 mbedtls_x509_write_sig,x509_create.o,function,called,sdk-x509.c
-mbedtls_x509write_crt_der,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_free,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_init,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_pem,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_authority_key_identifier,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_basic_constraints,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_extension,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_issuer_key,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_issuer_name,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_key_usage,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_md_alg,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_ns_cert_type,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_serial,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_subject_key,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_subject_key_identifier,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_subject_name,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_validity,x509write_crt.o,function,address only,
-mbedtls_x509write_crt_set_version,x509write_crt.o,function,address only,
-mbedtls_x509write_csr_der,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_free,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_init,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_pem,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_set_extension,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_set_key,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_set_key_usage,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_set_md_alg,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_set_ns_cert_type,x509write_csr.o,function,address only,
-mbedtls_x509write_csr_set_subject_name,x509write_csr.o,function,address only,
+mbedtls_x509write_crt_der,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_free,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_init,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_pem,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_authority_key_identifier,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_basic_constraints,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_extension,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_issuer_key,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_issuer_name,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_key_usage,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_md_alg,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_ns_cert_type,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_serial,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_subject_key,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_subject_key_identifier,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_subject_name,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_validity,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_crt_set_version,x509write_crt.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_der,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_free,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_init,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_pem,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_set_extension,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_set_key,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_set_key_usage,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_set_md_alg,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_set_ns_cert_type,x509write_csr.o,function,called,sdk-writer.c
+mbedtls_x509write_csr_set_subject_name,x509write_csr.o,function,called,sdk-writer.c
 mbedtls_xtea_crypt_cbc,xtea.o,function,called,sdk-cipher.c
 mbedtls_xtea_crypt_ecb,xtea.o,function,called,sdk-cipher.c
 mbedtls_xtea_free,xtea.o,function,called,sdk-cipher.c
