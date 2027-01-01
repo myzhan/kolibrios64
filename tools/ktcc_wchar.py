@@ -17,14 +17,16 @@ WIDTH = ['wcwidth', 'wcswidth']
 INTEGERS = 'wcstol wcstoul wcstoll_r wcstoll wcstoull_r wcstoull'.split()
 FLOATS = ['wcstod', 'wcstold']
 STREAMS = 'fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fputws'.split()
+PRINT = 'vfwprintf vswprintf swprintf fwprintf vwprintf wprintf'.split()
 SOURCES = {
-    'stdio': STREAMS,
+    'stdio': STREAMS + PRINT,
     'string': STRINGS + CASE + WIDTH,
     'stdlib': CONVERSIONS + INTEGERS + FLOATS,
     'ctype': CTYPE,
 }
 HEADERS = ['ctype/local.h', 'ctype/utf8alpha.h', 'ctype/utf8print.h', 'include/wctype.h']
 EXPORTS = {
+    'wideprint': PRINT,
     'widestdio': STREAMS,
     'widestr': STRINGS,
     'multibyte': [name for name in CONVERSIONS if not name.endswith('_r')],
@@ -99,6 +101,89 @@ def change(text, old, new):
     return text.replace(old, new)
 
 
+def print_unit(name, text):
+    """Retain newlib's wide format parser, LP64 argument fetch and field layout."""
+    text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)
+    text = re.sub(r'(?m)^int\n_DEFUN\(_', 'static int\n_DEFUN(_', text)
+    if name == 'swprintf':
+        # Share the va_list version's size, termination and error handling.
+        text = text[text.index('int\n_DEFUN(swprintf,'):]
+        return text[:text.index('  FILE f;')] + '''  va_start(ap, fmt);
+  ret = _vswprintf_r(_REENT, str, size, fmt, ap);
+  va_end(ap);
+  return ret;
+}
+'''
+    if name == 'vswprintf':
+        start = text.index('  FILE f;')
+        end = text.index('  if(ret >= size)')
+        text = text[:start] + r'''  if ((!str && size) || !fmt) { errno=EINVAL; return EOF; }
+  WideOutput out={NULL,str,size ? size-1 : 0};
+  ret = wide_format(&out, fmt, ap);
+  if (size) *out.next=L'\0';
+''' + text[end:]
+        return change(text, 'if(ret >= size)', 'if(ret >= 0 && (size_t)ret >= size)')
+    if name != 'vfwprintf':
+        return text
+
+    # Keep the original flags and types, without newlib's Unix FILE,
+    # locking, positional lookup or dtoa dependencies.
+    flags = text[text.index('#ifdef _WANT_IO_C99_FORMATS\n#define BUF'):text.index('#ifndef STRING_ONLY\nint\n_DEFUN(VFWPRINTF')]
+    wrapper = text[text.index('int\n_DEFUN(VFWPRINTF'):text.index('\n}', text.index('int\n_DEFUN(VFWPRINTF'))+2]
+    start = text.index('register wchar_t *fmt;')
+    text = text[start:text.index('done:', start)]
+    text = text[:text.index('#ifndef STRING_ONLY\n\t')] + text[text.index('fmt = (wchar_t *)fmt0;'):]
+    start = text.index("case L'\\'':")
+    text = text[:start] + "case L'\\'': goto rflag;\n#endif\n" + text[text.index("case L' ':",start):]
+    text = change(text, "#ifdef FLOATING_POINT\n\t\tcase L'L':", "#ifdef _WANT_IO_C99_FORMATS\n\t\tcase L'L':")
+    start = text.index('#ifdef FLOATING_POINT', text.index('goto number;'))
+    end = text.index("case L'n':",start)
+    text = text[:start] + """case L'a': case L'A': case L'e': case L'E':
+        case L'f': case L'F': case L'g': case L'G':
+            n=wide_float(out,ch,flags,sign,width,prec,ap);
+            if (n<0) goto error;
+            if (n>INT_MAX-ret) goto overflow;
+            ret+=n;
+            continue;
+        """ + text[end:]
+    # Reject overflow before negating INT_MIN or multiplying the field.
+    text = change(text, 'width = -width;', 'if (width==INT_MIN) goto overflow;\n            width = -width;')
+    text = text.replace('n = 10 * n + to_digit (ch);',
+                        'if (n > (INT_MAX-to_digit(ch))/10) goto overflow;\n                n = 10 * n + to_digit (ch);')
+    text = change(text, 'if ((m = fmt - cp) != 0)', '''if (fmt-cp > INT_MAX-ret) goto overflow;
+        if ((m = fmt - cp) != 0)''')
+    text = change(text, 'realsz = dprec > size ? dprec : size;', '''realsz = dprec > size ? dprec : size;
+        if (realsz > INT_MAX-(sign!=0)-((flags&HEXPREFIX)?2:0)) goto overflow;''')
+    text = change(text, 'realsz+= 2;', '''realsz+= 2;
+        if (width > INT_MAX-ret || realsz > INT_MAX-ret) goto overflow;''')
+    text = text.replace('size = wcslen (cp);', '''{
+                size_t length=wcslen(cp);
+                if (length>INT_MAX) goto overflow;
+                size=length;
+            }''')
+    text = change(text, 'insize = strlen(arg);', '''insize = strlen(arg);
+                if (insize>INT_MAX) goto overflow;''')
+    text = change(text, '_mbrtowc_r (data, p, arg, insize, &ps)', 'mbrtowc(p, arg, insize, &ps)')
+    text = change(text, 'if (wc == WEOF) {', 'if (wc == WEOF) { errno=EILSEQ;')
+    # A truncated final scalar yields (size_t)-2 without setting errno.
+    text = text.replace('if (nconv == (size_t) -1 || nconv == (size_t) -2) {',
+                        'if (nconv == (size_t) -1 || nconv == (size_t) -2) { errno=EILSEQ;')
+    text = text.replace('fp->_flags |= __SERR;', '')
+    text = change(text, '__SPRINT (data, fp, (_CONST char *)(ptr), (len) * sizeof (wchar_t))',
+                  'wide_append(out, (ptr), (len))')
+    return (flags + '\n/* K64_WIDE_OUTPUT */\n' + wrapper +
+            '\nstatic int wide_format(WideOutput *out,const wchar_t *fmt0,va_list ap) {\n' +
+            text + '''done:
+    return ret;
+overflow:
+    errno=EOVERFLOW;
+error:
+    free(malloc_buf);
+    return EOF;
+}
+''')
+
+
 def stream(name, text):
     """Use the K64 buffer and access checks in the newlib stdio wrappers."""
     text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)
@@ -161,6 +246,8 @@ def stream(name, text):
 
 
 def adapt(name, text):
+    if name in PRINT:
+        text = print_unit(name, text)
     if name in STREAMS:
         text = stream(name, text)
     if name in INTEGERS:
@@ -236,6 +323,8 @@ def build(app, source):
         result = ''
         for name in names:
             text = adapt(name, raw(Path(kind)/(name+'.c')))
+            if name == 'vfwprintf':
+                text = change(text, '/* K64_WIDE_OUTPUT */', (app/'newlib/wideprint.h').read_text())
             if name in ('iswalpha', 'iswprint'):
                 # The two original translation units have identically named
                 # private tables. Keep them distinct in the embedded unit.
@@ -266,6 +355,9 @@ def build(app, source):
     file_type = stdio[stdio.index('struct K64File {'):stdio.index('#pragma pack(pop)')]
     flags = (app/'streams.c').read_text().split('/* Export the objects')[0]
     return {
+        'wideprint': (compact((app/'include/stdarg.h').read_text()) + common + limits +
+                      file_type + flags + '#define _PTR void *\n#define _NO_POS_ARGS\n#define _WANT_IO_C99_FORMATS\n'
+                      + body('stdio', PRINT)),
         'widestdio': (common + file_type + flags + compact((app/'newlib/streams.h').read_text())
                       + body('stdio', STREAMS)),
         'widestr': common + body('string', STRINGS),

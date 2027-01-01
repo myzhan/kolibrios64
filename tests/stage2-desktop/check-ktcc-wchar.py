@@ -19,6 +19,7 @@ mbsrtowcs wcsrtombs mblen mbtowc wctomb mbstowcs wcstombs'''.split())
 
 
 UNITS = {
+    'wideprint.o': set('fwprintf wprintf swprintf vfwprintf vwprintf vswprintf'.split()),
     'widestdio.o': set('fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fputws'.split()),
     'widestr.o': WIDE,
     'multibyte.o': MB,
@@ -61,6 +62,16 @@ int main(void) {
 }
 ''')
     extra['/NUMBER.C'] = number
+    # A single swprintf reference must pull in wide string operations,
+    # stream orientation and multibyte conversion in the right order.
+    single = work/'single.c'
+    single.write_text('''#include <wchar.h>
+int main(void) {
+    wchar_t buf[5];
+    return swprintf(buf,5,L"%ls%d",L"例",42)==3 && buf[0]==L'例' && buf[2]=='2' && !buf[3] ? 42 : 1;
+}
+''')
+    extra['/SINGLE.C'] = single
     _, index = inspect(Path(files[LIB+'LIBC.A']).read_bytes())
     providers = dict(index)
     for unit, exports in UNITS.items():
@@ -82,6 +93,11 @@ int main(void) {
         '!/number',
         '-nostdlib /crt.o /number.o -lc -o /numlib',
         '!/numlib',
+        '-Werror -c /single.c -o /single.o',
+        '/single.o -o /single',
+        '!/single',
+        '-nostdlib /crt.o /single.o -lc -o /onlylib',
+        '!/onlylib',
     ]
     errors = {}
     for i, value in enumerate((br'\u123', br'\U00110000', br'\ud800',
@@ -95,23 +111,24 @@ int main(void) {
     results = suite['run_batch'](work, bin_dir, extra, commands, memory=384)
     for i, (cmd,(rc,out)) in enumerate(zip(commands,results,strict=True)):
         marker = b'wide UTF-8 OK' if cmd in ('!/direct','!/archive','!/again','!/embedded') else errors.get(i,b'')
-        status = 42 if cmd in ('!/number','!/numlib') else int(i in errors)
+        status = 42 if cmd in ('!/number','!/numlib','!/single','!/onlylib') else int(i in errors)
         assert rc == status and marker in out, (cmd,rc,out[-480:])
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     assert disk.read('/WORDS') == "Aé中🚀\0尾\n末".encode()
     assert disk.read('/LONGUTF') == ("字"*341+"🚀").encode()
-    assert disk.read('/OUTUTF') == "🚀".encode()
+    assert disk.read('/OUTUTF') == "🚀结果42 中".encode()
+    assert disk.read('/FMTUTF') == ("你好🚀1.5\0尾"+"z"*500+"\n").encode()
     obj = disk.read('/WIDE.O')
     assert obj == disk.read('/AGAIN.O')
     table = symbols(obj)
     used = {n for n,(_,section,_,_) in table.items() if not section}
     expected = set.union(*UNITS.values())
-    assert len(expected)==79 and expected <= used, expected-used
+    assert len(expected)==85 and expected <= used, expected-used
     for wrapper in ('wcstoimax', 'wcstoumax'):
         bind,section,_,_ = table[wrapper]
         assert bind==0 and section, (wrapper,table[wrapper])
-    print('PASS 79 runtime symbols, 2 local intmax helpers and standalone wcstod dependencies')
-    print('PASS all 81 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
+    print('PASS 85 runtime symbols, 2 local intmax helpers and standalone wcstod and swprintf dependencies')
+    print('PASS all 87 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
     print('PASS byte-identical AMD64 objects, invalid literal diagnostics and output preservation')
 
 

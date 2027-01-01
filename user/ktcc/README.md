@@ -1797,9 +1797,9 @@ int main(void) {
 }
 ```
 
-The SDK installs 84 original newlib C sources and four headers under
-`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile seven runtime
-units on demand. The same units in `libc.a` export 79 functions.
+The SDK installs 90 original newlib C sources and four headers under
+`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile eight runtime
+units on demand. The same units in `libc.a` export 85 functions.
 
 | Member | Functions | Header and purpose |
 | --- | ---: | --- |
@@ -1810,6 +1810,7 @@ units on demand. The same units in `libc.a` export 79 functions.
 | `wideint.o` | 4 | `<wchar.h>` signed and unsigned long and long long parsing |
 | `widefloat.o` | 3 | `<wchar.h>` float, double and long double parsing |
 | `widestdio.o` | 10 | `<wchar.h>` stream orientation, scalar and line I/O |
+| `wideprint.o` | 6 | `<wchar.h>` formatted stream and string output, including `va_list` forms |
 
 The classification tables follow the upstream Unicode 5.2 data. Case
 mapping operates on single scalars. For terminal layout, `wcwidth` and
@@ -1846,7 +1847,31 @@ from clean end of file. `ungetwc` can return one scalar to the stream
 if its encoded bytes fit before the current file position. `fgetws`
 reads up to the newline or the supplied capacity minus one. Use
 `fputwc`, `putwc`, `putwchar` and `fputws` for output. Positions are byte
-offsets. Formatted wide I/O such as `fwprintf` is still pending.
+offsets.
+
+`wprintf`, `fwprintf`, `swprintf` and their `v` forms count wide characters
+for field width, string precision, `%n` and the return value. Each Unicode
+scalar counts once regardless of its encoded byte count or display width.
+Use `%s` for a UTF-8 string and `%ls` for a wide string. Use `%lc` for a
+wide character. `swprintf` takes a capacity in `wchar_t` units including
+the terminator. On insufficient space it terminates the prefix if the
+capacity is positive and returns −1 with `EOVERFLOW`.
+
+```c
+#include <wchar.h>
+
+int main(void) {
+    wchar_t label[32];
+    int n = swprintf(label, 32, L"%s %ld", "结果", 4294967297L);
+    if (n < 0) return 1;
+    return wprintf(L"%ls\n", label) < 0;
+}
+```
+
+The newlib parser handles flags, width, precision and LP64 integer
+arguments. Floating fields use the K64 formatter, with a maximum field
+width of 4,096 and precision of 1,074. Numbered arguments and locale
+grouping are unavailable. Formatted wide input is still pending.
 
 ## Sorting and searching
 

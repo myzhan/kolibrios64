@@ -2,6 +2,7 @@
 #define K64_WCHAR_H
 #include <stddef.h>
 #include <limits.h>
+#include <stdarg.h>
 
 /* K64 uses one Unicode scalar per wchar_t and UTF-8 at byte interfaces. */
 typedef unsigned int wint_t;
@@ -25,6 +26,15 @@ wint_t putwchar(wchar_t);
 wint_t ungetwc(wint_t,FILE *);
 wchar_t *fgetws(wchar_t *,int,FILE *);
 int fputws(const wchar_t *,FILE *);
+
+#ifdef _VA_LIST_DEFINED
+int fwprintf(FILE *,const wchar_t *,...);
+int wprintf(const wchar_t *,...);
+int swprintf(wchar_t *,size_t,const wchar_t *,...);
+int vfwprintf(FILE *,const wchar_t *,va_list);
+int vwprintf(const wchar_t *,va_list);
+int vswprintf(wchar_t *,size_t,const wchar_t *,va_list);
+#endif
 
 size_t wcslen(const wchar_t *);
 size_t wcsnlen(const wchar_t *,size_t);

@@ -206,9 +206,72 @@ static int streams(void) {
     return 0;
 }
 
+static int format_to(wchar_t *buf,size_t n,const wchar_t *fmt,...) {
+    va_list ap;
+    va_start(ap,fmt);
+    int rc=vswprintf(buf,n,fmt,ap);
+    va_end(ap);
+    return rc;
+}
+
+static int format_file(FILE *file,const wchar_t *fmt,...) {
+    va_list ap;
+    va_start(ap,fmt);
+    int rc=file ? vfwprintf(file,fmt,ap) : vwprintf(fmt,ap);
+    va_end(ap);
+    return rc;
+}
+
+static int formatted(void) {
+    wchar_t buf[300], invalid[]={0xd800,0};
+    int n=-1, r;
+    long l=-1;
+    signed char tiny=-1;
+    const wchar_t *expected=L"前[  é中][🚀尾  ]/字/!/%";
+    r=swprintf(buf,300,L"前[%*.*s][%-4.2ls]/%lc/%c/%%%n",4,2,"é中🚀",L"🚀尾X",L'字','!',&n);
+    CHECK(r==(int)wcslen(expected) && n==r && !wcscmp(buf,expected));
+    expected=L"-9223372036854775808|0x100000001|4294967301|-2|0|0042|+07";
+    r=format_to(buf,300,L"%lld|%#jx|%zu|%hhd|%#.0o|%04u|%+03d%ln",LLONG_MIN,
+                (uintmax_t)0x100000001UL,(size_t)4294967301UL,254,0,42,7,&l);
+    CHECK(r==(int)wcslen(expected) && l==r && !wcscmp(buf,expected));
+    expected=L"中:0001.25/+2.0/-3/0x1.8p+0!42";
+    r=swprintf(buf,300,L"中:%07.2f/%+.1Lf/%g/%.1a!%d%hhn",1.25,2.0L,-3.0,1.5,42,&tiny);
+    CHECK(r==(int)wcslen(expected) && r==tiny && !wcscmp(buf,expected));
+    CHECK(format_to(buf,300,L"%200.1f",1.5)==200 && !wcscmp(buf+197,L"1.5"));
+    CHECK(format_to(buf,300,L"%.18Lf",1.0L+0x1p-60L)==20 && !wcscmp(buf,L"1.000000000000000001"));
+    CHECK(format_to(buf,300,L"%p",(void *)0x100000001UL)==11 && !wcscmp(buf,L"0x100000001"));
+    CHECK(swprintf(buf,4,L"A%lc字",0)==3 && !wmemcmp(buf,L"A\0字",4));
+    CHECK(swprintf(buf,1,L"")==0 && !*buf);
+    buf[3]=12345;
+    errno=0;
+    CHECK(swprintf(buf,3,L"%ls",L"尾🚀X")<0 && errno==EOVERFLOW);
+    CHECK(!wcscmp(buf,L"尾🚀") && buf[3]==12345);
+    CHECK(swprintf(NULL,0,L"")<0 && errno==EOVERFLOW);
+    CHECK(swprintf(buf,3,L"%2147483648d",0)<0 && errno==EOVERFLOW);
+    CHECK(swprintf(buf,3,L"%*d",INT_MIN,0)<0 && errno==EOVERFLOW);
+    CHECK(swprintf(buf,3,L"%.1s","中\xff")==1 && buf[0]==L'中');
+    errno=0;
+    CHECK(swprintf(buf,3,L"%s","\xed\xa0\x80")<0 && errno==EILSEQ);
+    errno=0;
+    CHECK(swprintf(buf,3,L"%s","\xf0\x9f")<0 && errno==EILSEQ);
+    CHECK(swprintf(buf,3,L"%ls",invalid)<0 && errno==EILSEQ);
+    char large[501];
+    memset(large,'z',500); large[500]=0;
+    CHECK(swprintf(buf,300,L"%.250s",large)==250 && buf[249]=='z' && !buf[250]);
+    FILE *f=fopen("/fmtutf","w+");
+    CHECK(f && fwprintf(f,L"%s%lc%n","你好",L'🚀',&n)==3 && n==3 && ftell(f)==10 && fwide(f,0)>0);
+    CHECK(format_file(f,L"%.1f%lc%ls%s\n",1.5,0,L"尾",large)==506 && ftell(f)==518);
+    CHECK(fwprintf(f,L"%lc",0xd800)<0 && errno==EILSEQ && ferror(f));
+    CHECK(freopen(NULL,"r",f)==f && fgetc(f)==0xe4);
+    CHECK(fwprintf(f,L"x")<0 && ferror(f) && errno==EINVAL && !fclose(f));
+    return 0;
+}
+
 int main(void) {
-    if (strings() || convert() || errors() || classes() || numbers() || streams()) return 1;
+    if (strings() || convert() || errors() || classes() || numbers() || streams() || formatted()) return 1;
     puts("wide UTF-8 OK");
-    if (freopen("/oututf","w",stdout)!=stdout || putwchar(L'🚀')!=L'🚀' || fflush(stdout)) return 2;
+    if (freopen("/oututf","w",stdout)!=stdout || putwchar(L'🚀')!=L'🚀' ||
+        wprintf(L"%ls%d",L"结果",42)!=4 || format_file(NULL,L" %s","中")!=2 ||
+        fflush(stdout)) return 2;
     return 0;
 }
