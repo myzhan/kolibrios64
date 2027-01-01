@@ -173,6 +173,9 @@ def probe_disk(work, model_nic):
                     str(HERE / 'nic-model-probe.asm'), str(probe)],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
+    # The modeled peers only implement the probe's ARP and ICMP traffic.
+    # Keep startup DHCP packets out of their descriptor sequences.
+    manifest['/SETTINGS/NETWORK.INI'] = HERE / 'network-static.ini'
     manifest['/PROGRAMS/NICPROBE.BIN'] = probe
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
