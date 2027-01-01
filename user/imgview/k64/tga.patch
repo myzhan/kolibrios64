@@ -1,0 +1,117 @@
+--- formats/tga.cpp
++++ formats/tga.cpp
+@@ -1,18 +1,27 @@
+-#include "..\kosSyst.h"
+-#include "tga.h"
+-
+ int TGAFile::LoadTGAFile(Byte* filebuff, Dword filesize)
+ {
+   
+-  memcpy((Byte*)&Tga_head,(Byte*)filebuff,sizeof(sTGAHeader));
++  header_copy(Tga_head,filebuff);
+   width=Tga_head.Width;
+   height=Tga_head.Height;
+   
+-  Byte* pImg=filebuff+sizeof(sTGAHeader)+Tga_head.BytesInIdentField+Tga_head.ColorMapOrigin+(Tga_head.ColorMapLength*Tga_head.ColorMapEntrySize/8);
+-  Byte* pPal=filebuff+sizeof(sTGAHeader)+Tga_head.BytesInIdentField+Tga_head.ColorMapOrigin;
++  int type=Tga_head.ImageTypeCode;
++  int bits=Tga_head.ImagePixelSize;
++  int colors=Tga_head.ColorMapLength, origin=Tga_head.ColorMapOrigin;
++  if ((Tga_head.ImageDescByte & 192) || Tga_head.ColorMapType!=(type==1)) return 1;
++  long pal=sizeof(sTGAHeader)+Tga_head.BytesInIdentField;
++  long offset=pal;
++  if (type==1) {
++    if (bits!=8 || !colors || (Tga_head.ColorMapEntrySize!=24 && Tga_head.ColorMapEntrySize!=32))
++      return 1;
++    offset+=colors*(Tga_head.ColorMapEntrySize/8);
++  }
++  if (offset+(long)width*height*(bits/8)>filesize) return 1;
++  Byte* pImg=filebuff+offset;
++  Byte* pPal=filebuff+pal;
+   Byte* cBuffer;
+   int x,y;
+-  Byte  r;
++  int r;
+   int sm;
+       
+   int state=1;
+@@ -23,17 +32,19 @@
+     {
+       if (Tga_head.ColorMapEntrySize>=24)
+       {
+-        buffer=kos_GetMemory(width*height*3);
++        buffer=decoded;
+         int bpp=Tga_head.ColorMapEntrySize/8;
+         for(y=height-1;y!=-1;y--)
+         {
+           for(x=0;x<width;x++)
+           {
+-            r=*(pImg); pImg++;
+-            cBuffer=buffer+(abs(sm-y)*width*3)+x*3;
+-            *(cBuffer+0)=(Byte)(pPal[r*bpp+1]);
+-            *(cBuffer+1)=(Byte)(pPal[r*bpp+2]);
+-            *(cBuffer+2)=(Byte)(pPal[r*bpp+3]);
++            r=*pImg++-origin;
++            if (r<0 || r>=colors) return 1;
++            cBuffer=buffer+4*(abs(sm-y)*width+((Tga_head.ImageDescByte&16) ? width-1-x : x));
++            cBuffer[3]=0;
++            *(cBuffer+0)=(Byte)(pPal[r*bpp+0]);
++            *(cBuffer+1)=(Byte)(pPal[r*bpp+1]);
++            *(cBuffer+2)=(Byte)(pPal[r*bpp+2]);
+           }
+         }
+         state=0;
+@@ -46,12 +57,13 @@
+       {
+         case 32:
+         case 24:
+-          buffer=kos_GetMemory(width*height*3);
++          buffer=decoded;
+           for(y=height-1;y!=-1;y--)
+           {
+             for(x=0;x<width;x++)
+             {
+-              cBuffer=buffer+(abs(sm-y)*width*3)+x*3;
++              cBuffer=buffer+4*(abs(sm-y)*width+((Tga_head.ImageDescByte&16) ? width-1-x : x));
++              cBuffer[3]=0;
+               *(cBuffer+0)=*(pImg+0); 
+               *(cBuffer+1)=*(pImg+1); 
+               *(cBuffer+2)=*(pImg+2);
+@@ -61,15 +73,16 @@
+           state=0;
+         break;
+         case 16:
+-          buffer=kos_GetMemory(width*height*3);
++          buffer=decoded;
+           for(y=height-1;y!=-1;y--)
+           {
+             for(x=0;x<width;x++)
+             {
+-              cBuffer=buffer+(abs(sm-y)*width*3)+x*3;
+-              *(cBuffer+0)=(Byte)((*(Word*)(pImg)) & 31)<<3;
+-              *(cBuffer+1)=(Byte)((*(Word*)(pImg)>>5) & 31)<<3;
+-              *(cBuffer+2)=(Byte)((*(Word*)(pImg)>>10) & 31)<<3;       
++              cBuffer=buffer+4*(abs(sm-y)*width+((Tga_head.ImageDescByte&16) ? width-1-x : x));
++              cBuffer[3]=0;
++              *(cBuffer+0)=(Byte)(get16(pImg) & 31)<<3;
++              *(cBuffer+1)=(Byte)((get16(pImg)>>5) & 31)<<3;
++              *(cBuffer+2)=(Byte)((get16(pImg)>>10) & 31)<<3;       
+               pImg=pImg+2;
+             }
+           }
+@@ -83,12 +96,13 @@
+       switch (Tga_head.ImagePixelSize)
+       {
+         case 8:
+-          buffer=kos_GetMemory(width*height*3);
++          buffer=decoded;
+           for(y=height-1;y!=-1;y--)
+           {
+             for(x=0;x<width;x++)
+             {
+-              cBuffer=buffer+(abs(sm-y)*width*3)+x*3;
++              cBuffer=buffer+4*(abs(sm-y)*width+((Tga_head.ImageDescByte&16) ? width-1-x : x));
++              cBuffer[3]=0;
+               *(cBuffer+0)=*(pImg); 
+               *(cBuffer+1)=*(pImg); 
+               *(cBuffer+2)=*(pImg);

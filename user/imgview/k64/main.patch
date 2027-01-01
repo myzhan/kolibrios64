@@ -1,0 +1,266 @@
+--- main.cpp
++++ main.cpp
+@@ -1,9 +1,8 @@
+ #include "kosSyst.h"
+ #include "gfx.cpp"
+-#include "dlgopen.h"
+-#include "formats\pcx.h"
+-#include "formats\bmp.h"
+-#include "formats\tga.h"
++#include "formats/pcx.h"
++#include "formats/bmp.h"
++#include "formats/tga.h"
+ 
+ #define  btn_open    10
+ #define  btn_prev    11
+@@ -15,34 +14,20 @@
+ #define  scrl_left   32
+ #define  scrl_right  33
+ 
+-char  params[2048] = "PARAM";
+-const char header[] = "ImageView v 0.08";
+-int   image_opened=0;
+-
+-Byte* image_buffer=NULL;  // Полное RAW-Изображение
+-Byte* img_cuted=NULL;     // Усеченное RAW-изображение (используется при прокрутке или масштабировании)
+-Byte* cur_files=NULL;     // Буфер для общего списка файлов текущей папки
+-Word* img_files=NULL;     // Указатель массив со список граф.файлов в текущей папке
+-Dword cnt_imgfiles;       // Количество элементов массива img_files[]
+-Dword cur_image;          // Номер текущего изображения в массиве
+-char  cur_folder[512];    // Путь к текущей папке с / на конце
+-
+-Dword image_width;
+-Dword image_height;
+-Dword old_status_size=0;
+-
+-char szStatus[256];
+-bool scale=0;
+-
++char params[PATH];
++int image_opened;
++Byte *image_buffer;
++int image_width, image_height;
++bool scale;
+ 
+ sProcessInfo proc;
+-Dword img_area_left,img_area_top,img_area_width,img_area_height;
+-int vscrl_max=100,vscrl_value=0,vscrl_coord_x,vscrl_coord_y,vscrl_coord_min,vscrl_coord_max,vscrl_using=0;
+-int hscrl_max=100,hscrl_value=0,hscrl_coord_x,hscrl_coord_y,hscrl_coord_min,hscrl_coord_max,hscrl_using=0;
+-Dword width_old,height_old;
++int img_area_left,img_area_top,img_area_width,img_area_height;
++int vscrl_max=0,vscrl_value=0,vscrl_coord_x,vscrl_coord_y,vscrl_coord_min,vscrl_coord_max,vscrl_using=0;
++int hscrl_max=0,hscrl_value=0,hscrl_coord_x,hscrl_coord_y,hscrl_coord_min,hscrl_coord_max,hscrl_using=0;
++
+ 
+ /* Вырезает квадрат из изображения по координатам*/
+-void GetRectImage(Byte* src, Byte* dst, Dword left,Dword top,Dword width,Dword height)
++void GetRectImage(const Pixel* src, Pixel* dst, Dword left,Dword top,Dword width,Dword height)
+ {
+   int x,y;
+   int pImgS,pImgD=0;
+@@ -51,68 +36,53 @@
+   {
+     for(x=left;x<left+width;x++)
+     {
+-      pImgS=y*image_width*3+x*3;
+-      *(dst+pImgD+0)=*(src+pImgS+0);
+-      *(dst+pImgD+1)=*(src+pImgS+1);
+-      *(dst+pImgD+2)=*(src+pImgS+2);
+-      pImgD=pImgD+3;
++      pImgS=y*image_width+x;
++      pImgD=(y-top)*W+x-left;
++      dst[pImgD]=src[pImgS];
+     }
+   }
+ }
+ 
+ /* Растягивает изображение в меньшую сторону (иначе нужно выделять больше памяти под img_cuted) */
+-void ResizeImage(Byte* src, Byte* dst, Dword new_width,Dword new_height)
++void ResizeImage(const Pixel* src, Pixel* dst, Dword new_width,Dword new_height)
+ {  
+   int x,y,src_y,src_x;
+   int pImgS,pImgD=0;
+   for(y=0;y<new_height;y++)
+   {
++    src_y=(y*image_height+new_height/2)/new_height;
+     for(x=0;x<new_width;x++)
+     {
+-      __asm
+-      { 
+-        finit
+-        fild   image_width
+-        fidiv  new_width
+-        fild   x
+-        fmul   st(0),st(1)
+-        fistp  src_x
+-        fild   image_height
+-        fidiv  new_height
+-        fild   y
+-        fmul   st(0),st(1)
+-        fistp  src_y
+-      }
+-      pImgS=src_y*image_width*3+src_x*3;
+-      pImgD=y*new_width*3+x*3;
+-      *(dst+pImgD+0)=*(src+pImgS+0);
+-      *(dst+pImgD+1)=*(src+pImgS+1);
+-      *(dst+pImgD+2)=*(src+pImgS+2);
++      src_x=(x*image_width+new_width/2)/new_width;
++      pImgS=src_y*image_width+src_x;
++      pImgD=y*W+x;
++      dst[pImgD]=src[pImgS];
+     }
+   }
+ }
+ 
+-void set_vscroll_values(Dword max, Dword value)
+-{
++void set_vscroll_values(int max, int value)
++{
++  value=clamp(value,0,max);
+   vscrl_max=max;
+   vscrl_value=value;
+-  kos_DrawBar(vscrl_coord_x,vscrl_coord_y,15,35,0xDADADA);
+-  vscrl_coord_y=vscrl_coord_min+((value*(vscrl_coord_max-vscrl_coord_min-35))/vscrl_max);
++  vscrl_coord_y=vscrl_coord_min+((value*(vscrl_coord_max-vscrl_coord_min-35))/(max ? max : 1));
+   kos_PutImage(scroll_v,15,35,vscrl_coord_x,vscrl_coord_y);
+ }
+ 
+-void set_hscroll_values(Dword max, Dword value)
+-{
++void set_hscroll_values(int max, int value)
++{
++  value=clamp(value,0,max);
+   hscrl_max=max;
+   hscrl_value=value;
+-  kos_DrawBar(hscrl_coord_x,hscrl_coord_y,35,15,0xDADADA);
+-  hscrl_coord_x=hscrl_coord_min+((value*(hscrl_coord_max-hscrl_coord_min-35))/hscrl_max);
++  hscrl_coord_x=hscrl_coord_min+((value*(hscrl_coord_max-hscrl_coord_min-35))/(max ? max : 1));
+   kos_PutImage(scroll_h,35,15,hscrl_coord_x,hscrl_coord_y);
+ }
+ 
+ void draw_image()
+ {
+-  Dword new_width,new_height,scale_left,scale_top;
++  int new_width,new_height,scale_left,scale_top;
++  const Pixel *source=reinterpret_cast<const Pixel *>(image_buffer);
+   if (!image_opened) return;
+   
+   if (scale==0)
+@@ -120,58 +90,34 @@
+     /* Здесь вывод изображения с использованием полос прокрутки */
+     new_width = image_width <= img_area_width ? image_width : img_area_width;
+     new_height = image_height <= img_area_height ? image_height : img_area_height;
+-    GetRectImage(image_buffer, img_cuted, hscrl_value, vscrl_value, new_width, new_height);
+-    kos_PutImage((RGB*)img_cuted, new_width, new_height, img_area_left,img_area_top);
++    GetRectImage(source, frame+img_area_top*W+img_area_left, hscrl_value, vscrl_value, new_width, new_height);
+   } else {
+     /* Здесь вывод изображения с использованием масштабирования, сохраняя пропорции */
+-    __asm
++    // Round the shorter side and keep very wide/tall images visible.
++    if (img_area_width*image_height <= img_area_height*image_width)
+     {
+-      finit
+-      fild   img_area_width
+-      fidiv  image_width
+-      fild   image_width
+-      fmul   st(0),st(1)
+-      fistp  new_width
+-      fild   image_height
+-      fmul   st(0),st(1)
+-      fistp  new_height
++      new_width=img_area_width;
++      new_height=clamp((image_height*new_width+image_width/2)/image_width,1,img_area_height);
++    } else {
++      new_height=img_area_height;
++      new_width=clamp((image_width*new_height+image_height/2)/image_height,1,img_area_width);
+     }
+-    if (img_area_height<new_height)
+-    {
+-      __asm
+-      {
+-        finit
+-        fild   img_area_height
+-        fidiv  image_height
+-        fild   image_width
+-        fmul   st(0),st(1)
+-        fistp  new_width
+-        fild   image_height
+-        fmul   st(0),st(1)
+-        fistp  new_height
+-      }
+-    }
+-    
+-    /* это в случае не пропорционального масштабирования */
+-    //new_width=img_area_width;
+-    //new_height=img_area_height;
+ 
+     if (new_width>image_width) new_width=image_width;
+     if (new_height>image_height) new_height=image_height;
+   
+-    ResizeImage(image_buffer,img_cuted,new_width,new_height);
+     /* Центрирование изображения */
+     scale_left=(img_area_width/2)-(new_width/2);
+     scale_top=(img_area_height/2)-(new_height/2);
+-    kos_PutImage((RGB*)img_cuted,new_width,new_height,img_area_left+scale_left,img_area_top+scale_top);
++    ResizeImage(source,frame+(img_area_top+scale_top)*W+img_area_left+scale_left,new_width,new_height);
+   }
+ }
+ 
+ void draw_window(void)
+ {
+-  kos_WindowRedrawStatus(1);
+-  kos_DefineAndDrawWindow(0,0,450,350,0x33,0xEFEBEF,0,0,(Dword)header); 
+-  
++  button_count=0;
++  kos_DrawBar(0,0,W,H,0xEFEBEF);
++
+   //ToolBar
+     //open
+     kos_DefineButton(2,4,20,20,btn_open+0x40000000,0xEFEBEF);
+@@ -187,7 +133,7 @@
+     kos_PutImage(tbFit,21,21,71,4);
+     
+   //Lines
+-    kos_ProcessInfo(&proc,-1);
++    proc.processInfo={W,H};
+     kos_DrawBar(2,30,proc.processInfo.work_width-3,1,0x94AECE);
+     
+   //Scroll controls
+@@ -199,7 +145,7 @@
+     kos_DefineButton(proc.processInfo.work_width-16,proc.processInfo.work_height-46,14,14,scrl_down+0x40000000,0xEFEBEF);
+     kos_PutImage(arrow_up,15,15,proc.processInfo.work_width-16,33);
+     kos_PutImage(arrow_down,15,15,proc.processInfo.work_width-16,proc.processInfo.work_height-46);
+-    kos_PutImage(scroll_v,15,35,vscrl_coord_x,vscrl_coord_y);
++    vscrl_coord_min=48;
+     
+     
+     //horisontal scroll bar  
+@@ -210,21 +156,21 @@
+     kos_DefineButton(proc.processInfo.work_width-31,proc.processInfo.work_height-31,14,14,scrl_right+0x40000000,0xEFEBEF);
+     kos_PutImage(arrow_left,15,15,2,proc.processInfo.work_height-31);
+     kos_PutImage(arrow_right,15,15,proc.processInfo.work_width-31,proc.processInfo.work_height-31);
+-    kos_PutImage(scroll_h,35,15,hscrl_coord_x,hscrl_coord_y);
++    hscrl_coord_min=17;
+   
+   img_area_left=2;
+   img_area_top=33;
+   img_area_width=proc.processInfo.work_width-img_area_left-3-16;
+   img_area_height=proc.processInfo.work_height-img_area_top-3-16-15;
+   
+-  kos_WriteTextToWindow(2,proc.processInfo.work_height-12, 0x80, 0, szStatus, 0);
+-   
+-  if (img_area_width<image_width) set_hscroll_values(image_width-img_area_width,0); else set_hscroll_values(1,0);
+-  if (img_area_height<image_height) set_vscroll_values(image_height-img_area_height,0); else set_vscroll_values(1,0);
++  status();
++
++  set_hscroll_values(!scale && img_area_width<image_width ? image_width-img_area_width : 0, hscrl_value);
++  set_vscroll_values(!scale && img_area_height<image_height ? image_height-img_area_height : 0, vscrl_value);
+ 
+   draw_image();
+-
+-  kos_WindowRedrawStatus(2);
++  draw_grip();
++  present(W,H);
+ }
+ 
+ void LoadPCX(Byte* filebuff, Dword filesize)

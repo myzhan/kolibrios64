@@ -1,0 +1,155 @@
+--- formats/bmp.cpp
++++ formats/bmp.cpp
+@@ -1,15 +1,13 @@
+-#include "..\kosSyst.h"
+-#include "bmp.h"
+-
+ int BMPFile::LoadBMPFile(Byte* filebuff, Dword filesize)
+ {
+   Dword offset;
+ 
+-  memcpy((Byte*)&Bmp_head,(Byte*)filebuff,sizeof(tagBITMAPFILEHEADER));
+-  memcpy((Byte*)&Info_head,(Byte*)filebuff+14,sizeof(tagBITMAPINFOHEADER));
++  header_copy(Bmp_head,filebuff);
++  header_copy(Info_head,filebuff+14);
+ 
+   width=Info_head.biWidth;
+-  height=Info_head.biHeight;
++  bool bottom=(int)Info_head.biHeight>0;
++  height=bottom ? Info_head.biHeight : 0u-Info_head.biHeight;
+   offset=(Dword)Bmp_head.bfOffbits;
+ 
+   int state=0;
+@@ -17,36 +15,40 @@
+   {
+     Byte* cBuffer;
+     Byte* pImg; 
+-    Byte* pPal;
+     Dword x,y;
+-    Byte  r;
+-    Dword s,p;
+-    Dword cWidth;
+-    int i;
+-    
+-    buffer=kos_GetMemory(width*height*3);
+-    pImg=filebuff+offset;
+-    pPal=filebuff+53;
+-    
+-    int align_bytes = (4 - ((width * 3) % 4)) % 4;
+-    Dword bpp = Info_head.biBitCount;
+-    
++    Dword bpp=Info_head.biBitCount;
++    unsigned long dib=Info_head.biSize;
++    if (dib<40 || offset<14+dib || Info_head.biPlanes!=1) return 1;
++    if (bpp!=1 && bpp!=4 && bpp!=8 && bpp!=16 && bpp!=24 && bpp!=32) return 1;
++    unsigned pitch=(width*bpp+31)/32*4, colors=0;
++    if (offset+(unsigned long)pitch*height>filesize) return 1;
++    if (bpp<=8) {
++      colors=Info_head.biClrUsed ? Info_head.biClrUsed : 1u<<bpp;
++      if (colors>(1u<<bpp) || 14+dib+colors*4>offset) return 1;
++      if (OS(7,bmp_fd,14+dib,0,0)<0 || !read_exact(bmp_fd,palette,colors*4)) return 1;
++    }
++    if (OS(7,bmp_fd,offset,0,0)<0) return 1;
++    buffer=decoded;
++
+     switch(Info_head.biBitCount)
+     {
+       /* 16,24,32-bit decoding */
+       case 32:
+       case 24:
+       case 16:
+-        for(y=height-1;y!=-1;y--)
++        for(y=0;y<height;y++)
+         {
++          if (!read_exact(bmp_fd,row_bytes,pitch)) return 1;
++          pImg=row_bytes;
+           for(x=0;x<width;x++)
+           {
+-            cBuffer=buffer+(y*width*3)+x*3;
++            cBuffer=buffer+4*((bottom ? height-1-y : y)*width+x);
++            cBuffer[3]=0;
+             if (Info_head.biBitCount==16) 
+             {
+-              *(cBuffer+0)=(Byte)((*(Word*)(pImg)) & 31)<<3;
+-              *(cBuffer+1)=(Byte)((*(Word*)(pImg)>>5) & 31)<<3;
+-              *(cBuffer+2)=(Byte)((*(Word*)(pImg)>>10) & 31)<<3;
++              *(cBuffer+0)=(Byte)(get16(pImg) & 31)<<3;
++              *(cBuffer+1)=(Byte)((get16(pImg)>>5) & 31)<<3;
++              *(cBuffer+2)=(Byte)((get16(pImg)>>10) & 31)<<3;
+             } else {
+               *(cBuffer+0)=*(pImg+0);
+               *(cBuffer+1)=*(pImg+1);
+@@ -54,60 +56,25 @@
+             }
+             pImg=pImg+Info_head.biBitCount/8;
+           }
+-          pImg=pImg+align_bytes;
+         }
+       break;
+-      /* 8-bit decoding */
++      /* Packed palette indices, most significant bits first. */
+       case 8:
+-        for(y=height-1;y!=-1;y--)
++      case 4:
++      case 1:
++        for(y=0;y<height;y++)
+         {
++          if (!read_exact(bmp_fd,row_bytes,pitch)) return 1;
+           for(x=0;x<width;x++)
+           {
+-            r=*(pImg); pImg++;
+-            cBuffer=buffer+(y*width*3)+x*3;
+-            *(cBuffer+0)=(Byte)(pPal[r*4+1]);
+-            *(cBuffer+1)=(Byte)(pPal[r*4+2]);
+-            *(cBuffer+2)=(Byte)(pPal[r*4+3]);
+-          }
+-        }
+-      break;
+-      /* 1,4-bit decode */
+-      case 4:
+-      case 1:
+-        for(y=height-1;y!=-1;y--)
+-        {
+-          x=0;
+-          while(x<width-1)
+-          {
+-            s=*(Dword*)(pImg); 
+-            pImg=pImg+4;
+-            __asm
+-            {
+-              mov  eax,s
+-              bswap eax
+-              mov  s,eax
+-            }
+-            for(i=0;i<32/bpp;i++)
+-            {
+-              if (x>=width) break;
+-              __asm
+-              {
+-                mov  eax,s
+-                mov  ecx,bpp
+-                rol  eax,cl
+-                mov  s,eax
+-                mov  ebx,1
+-                shl  ebx,cl
+-                dec  ebx
+-                and  eax,ebx
+-                mov  p,eax
+-             }
+-              cBuffer=buffer+(y*width*3)+x*3;
+-              *(cBuffer+0)=(Byte)(pPal[p*4+1]);
+-              *(cBuffer+1)=(Byte)(pPal[p*4+2]);
+-              *(cBuffer+2)=(Byte)(pPal[p*4+3]);
+-              x++;
+-            }
++            unsigned shift=8-bpp-(x*bpp)%8;
++            unsigned index=(row_bytes[x*bpp/8]>>shift)&((1u<<bpp)-1);
++            if (index>=colors) return 1;
++            cBuffer=buffer+4*((bottom ? height-1-y : y)*width+x);
++            cBuffer[0]=palette[index*4];
++            cBuffer[1]=palette[index*4+1];
++            cBuffer[2]=palette[index*4+2];
++            cBuffer[3]=0;
+           }
+         }
+       break;
