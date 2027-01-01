@@ -38,12 +38,8 @@ def check(art, bin_dir):
         USB['open_icon'](art, 854, 160)
         BASE['shell_line'](art, 'console', '0:/> ')
 
-        def command(text):
-            special = {' ': 'spc', '/': 'slash', '.': 'dot', '>': 'shift-dot'}
-            USB['keys'](art, *(special.get(c, c) for c in text), 'ret')
-
         for i, host in enumerate(HOSTS):
-            command(f'cat /usbhd{i}/1/who.txt')
+            BASE['command'](art, f'cat /usbhd{i}/1/who.txt')
             BASE['shell_line'](art, f'read{i}', f'medium {i} on {host}')
         # Create a hole in the middle of the global unit table.
         response = HW['monitor'](art, 'device_del dev1')
@@ -51,8 +47,8 @@ def check(art, bin_dir):
             raise ValueError(response)
         time.sleep(0.6)
         for i in (3, 2, 0):
-            command(f'echo survivor{i} > /usbhd{i}/1/test.txt')
-            command(f'cat /usbhd{i}/1/test.txt')
+            BASE['redirect'](art, f'redirect{i}', f'echo survivor{i} > /usbhd{i}/1/test.txt')
+            BASE['command'](art, f'cat /usbhd{i}/1/test.txt')
             BASE['shell_line'](art, f'write{i}', f'survivor{i}')
     for i, disk in enumerate(disks):
         volume = USB['volumes']['Fat32'](disk.read_bytes())

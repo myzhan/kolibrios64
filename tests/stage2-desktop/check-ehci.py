@@ -34,6 +34,34 @@ def shell_line(art, name, label):
         for row in range(17)))
 
 
+def command(art, text):
+    special = {' ': 'spc', '/': 'slash', '.': 'dot', '>': 'shift-dot'}
+    USB['keys'](art, *(special.get(c, c) for c in text), 'ret')
+
+
+def redirect(art, name, text, protected=False):
+    # Synchronous writes can outlast the keyboard report queue. Match
+    # this command and its immediate result before typing anything
+    # else, so an earlier failed write cannot pass the read-only check.
+    colors = bytes.fromhex('e9edf2'), bytes.fromhex('10171f')
+    prompt = '0:/> '
+    cmd = prompt + text
+    result = 'Operation failed.' if protected else prompt
+    typed = HW['glyph_line'](cmd, *colors)
+    reply = HW['glyph_line'](result, *colors)
+
+    def complete(frame):
+        return any(
+            HW['crop'](frame, 204, y, len(cmd)*8, 16) == typed and
+            HW['crop'](frame, 204, y+16, len(result)*8, 16) == reply
+            for y in range(234, 234 + 16*16, 16))
+
+    command(art, text)
+    start = time.monotonic()
+    HW['wait_frame'](art, name, complete)
+    return time.monotonic() - start
+
+
 def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=False,
           slow_write=False):
     art.mkdir(parents=True, exist_ok=True)
@@ -124,76 +152,51 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
             time.sleep(1.8 if hub else 0.8)
         USB['open_icon'](art, 854, 160)
         shell_line(art, 'console', '0:/> ')
-        def command(text):
-            special = {' ': 'spc', '/': 'slash', '.': 'dot', '>': 'shift-dot'}
-            USB['keys'](art, *(special.get(c, c) for c in text), 'ret')
-
-        def redirect(name, text, protected=False):
-            # Synchronous writes can outlast the keyboard report queue. Match
-            # this command and its immediate result before typing anything
-            # else, so an earlier failed write cannot pass the read-only check.
-            colors = bytes.fromhex('e9edf2'), bytes.fromhex('10171f')
-            prompt = '0:/> '
-            cmd = prompt + text
-            result = 'Operation failed.' if protected else prompt
-            typed = HW['glyph_line'](cmd, *colors)
-            reply = HW['glyph_line'](result, *colors)
-
-            def complete(frame):
-                return any(
-                    HW['crop'](frame, 204, y, len(cmd)*8, 16) == typed and
-                    HW['crop'](frame, 204, y+16, len(result)*8, 16) == reply
-                    for y in range(234, 234 + 16*16, 16))
-
-            command(text)
-            start = time.monotonic()
-            HW['wait_frame'](art, name, complete)
-            return time.monotonic() - start
 
         if pair or hub:
             record = runpy.run_path(str(Path(__file__).with_name('check-driver-inventory.py')))['record']
-            command('lsmod')
+            command(art, 'lsmod')
             host_name = 'UHCI' if uhci else 'OHCI' if ohci else 'EHCI'
             shell_line(art, 'host-count', record('PCI '+host_name, 'USB', 2 if pair else 1))
             shell_line(art, 'storage-count', record('USB mass storage BOT', 'Storage', 2))
             if hub:
                 shell_line(art, 'hub-count', record('USB hub', 'USB', 2))
                 shell_line(art, 'key-count', record('USB HID keyboard', 'Input'))
-            command('clear')
+            command(art, 'clear')
 
-        command('cat /usbhd0/1/usbtest.txt')
+        command(art, 'cat /usbhd0/1/usbtest.txt')
         first_label=disk_at_zero(art)
         original,sibling_slot=(0,1) if first_label==MARKER else (1,0)
-        command('cat /usbhd1/1/usbtest.txt')
+        command(art, 'cat /usbhd1/1/usbtest.txt')
         shell_line(art, 'usb-peer', 'USB second drive' if original==0 else MARKER)
-        elapsed = redirect('usb-peer-write', f'echo independent > /usbhd{sibling_slot}/1/peer.txt')
+        elapsed = redirect(art, 'usb-peer-write', f'echo independent > /usbhd{sibling_slot}/1/peer.txt')
         if slow_write and elapsed <= 1:
             raise ValueError(f'peer write completed without expected delay ({elapsed:.3f}s)')
-        redirect('usb-protected', f'echo forbidden > /usbhd{original}/1/write.txt', protected=True)
+        redirect(art, 'usb-protected', f'echo forbidden > /usbhd{original}/1/write.txt', protected=True)
         for action in ('device_del original',
                        f'device_add usb-storage,id=second,bus=host.0,port={first},drive=nextdisk'):
             change(action)
             time.sleep(1.2 if hub else 0.6)
-        command(f'cat /usbhd{original}/1/usbtest.txt')
+        command(art, f'cat /usbhd{original}/1/usbtest.txt')
         shell_line(art, 'usb-replug', 'USB replacement medium')
-        command(f'cat /usbhd{sibling_slot}/1/peer.txt')
+        command(art, f'cat /usbhd{sibling_slot}/1/peer.txt')
         shell_line(art, 'usb-survivor', 'independent')
-        redirect('usb-replacement-write', f'echo persistent > /usbhd{original}/1/write.txt')
-        command(f'cat /usbhd{original}/1/write.txt')
+        redirect(art, 'usb-replacement-write', f'echo persistent > /usbhd{original}/1/write.txt')
+        command(art, f'cat /usbhd{original}/1/write.txt')
         shell_line(art, 'usb-written', 'persistent')
         if hub and hotplug:
             # Disconnect the intermediate hub while its disk is still
             # present. Only the subtree should disappear, not its sibling.
-            command('clear')
+            command(art, 'clear')
             change('device_del inner')
             time.sleep(1)
-            redirect('hub-gone', f'echo stale > /usbhd{sibling_slot}/1/absent.txt', protected=True)
-            command(f'cat /usbhd{original}/1/write.txt')
+            redirect(art, 'hub-gone', f'echo stale > /usbhd{sibling_slot}/1/absent.txt', protected=True)
+            command(art, f'cat /usbhd{original}/1/write.txt')
             shell_line(art, 'hub-survivor', 'persistent')
             change('device_add usb-hub,id=inner2,bus=host.0,port=1.2,ports=2,port-power=on')
             change('device_add usb-storage,id=peer2,bus=host.0,port=1.2.1,drive=backdrive')
             time.sleep(1.6)
-            command(f'cat /usbhd{sibling_slot}/1/usbtest.txt')
+            command(art, f'cat /usbhd{sibling_slot}/1/usbtest.txt')
             shell_line(art, 'hub-back', 'USB restored branch')
     fat = USB['volumes']['Fat32']
     assert fat(replacement.read_bytes()).read('/WRITE.TXT') == b'persistent\n\r'
