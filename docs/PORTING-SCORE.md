@@ -73,7 +73,7 @@
 
 原版发布脚本另有 51 条开发目录的显式文件路径，开发盘 51/51 逐字节读回成功。其中 28 条与 243 项清单重复。此项不展开目录通配符，不计入功能通过数。
 
-[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件中的 1,095 个按库计的引用。另有 36 个导出通过运行时调用记录和客户程序断言，覆盖 network 4 个、ini 10 个、rasterworks 4 个、img 18 个。其他专项的抽样检查未计入此数，仍待全量语义核对。
+[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件中的 1,095 个按库计的引用。其中 56 个导出有运行时调用记录和客户程序断言，覆盖 network 4 个、ini 10 个、rasterworks 4 个、img 18 个和 [console 20 个](../tests/stage2-desktop/check-ktcc-clayer-libs.py)。其他专项的抽样检查未计入此数，仍待全量语义核对。
 
 ### 原版 C 源码直接编译
 
@@ -173,7 +173,7 @@
 | `/SYS/DEVELOP/FASM` | 生成 ELF64，输入有错时保留成功产物，另验桌面 --cli 在没有短路径时输出完全相同的对象 | 通过 |
 | `/KOLIBRIOS/DEVELOP/UTILS/OBJCONV` | 将该对象转换成 AMD64 COFF 再转回 ELF64，保留可链接符号 | 通过 |
 | `/KOLIBRIOS/DEVELOP/TCC/TCC` | C 调用转换后的汇编函数，传入 4,294,967,303，返回 8,589,934,599，编译错误不破坏原程序，另验无短名和带空格的桌面启动路径 | 通过 |
-| `/KOLIBRIOS/DEVELOP/C--/C--` | 编译 Base64 工具，编码上一步的程序，逐字节比对并验证缺失文件报错 | 通过 |
+| `/KOLIBRIOS/DEVELOP/C--/C--` | 编译 Base64 工具，核对编码和缺失文件报错。另用原版 SPHINX 输出 B32、MENUET01 和含 i386 重定位的 COFF，检查源文件与头文件保护 | 通过 |
 | `/SYS/DEVELOP/H2D2B` | 鼠标双向选择、拖出边界、双击、插入覆盖、剪贴板和键盘输入 | 通过 |
 | `/SYS/DEVELOP/COBJ` | 列出原版 dither、4 个 KPCK 库及客机汇编的 libunicode 的导出名称，拒绝损坏的对象 | 通过 |
 | `/KOLIBRIOS/DEVELOP/TINYBASIC/TINYBASIC` | 将 BASIC 转成 C 并用客机 KTCC 编译，核对跳转、返回栈、异常和 LANDER 的 20 轮输入 | 通过 |

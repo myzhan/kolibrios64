@@ -11863,3 +11863,16 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 [开发目录文件核对](../tools/compare-program-paths.py)包含原版 C-- 子模块 `4aeaee3386dac12fc4ef57ad531b632890df5425` 的 c--.ini 和 manual_c--.htm，以及 Oberon-07 子模块 `07f0da001b2c509928456de5dca4bfc601aa16d0` 的 CC.txt、KOSLib.txt、x86.txt 和 Oberon07.Report_2016_05_03.pdf。原样保留 32 位参考资料，K64 的目标参数见各自 SDK 说明。此处未给现有 C-- 编译器增加读取 INI 的功能。
 
 [SDK 运行核对](../tests/stage2-desktop/ktcc-sdk-calls.c)按原版定义逐项记录 4 个库的 36 个导出调用。只有客户程序整体通过断言才计入调用记录。检查涉及解析本地地址、可写与只读配置、字形与像素缓冲、图片编解码和变换。drawText 检查缓冲内容和边界，img_draw 检查函数返回后源数据不变，未做屏幕截取对照。
+
+## 1430. 在原版路径接入 SPHINX C++ 和自举版 XD Pascal
+
+[SPHINX](../user/cmm_compiler/README.md) 从原版锁定子模块 `4aeaee3386dac12fc4ef57ad531b632890df5425` 引入 20 个 C++ 文件和 14 个头文件。39 个上游文件逐一与 Git 对象核对。LLVM 18 生成 ELF64，KTCC 链接 K64 运行库，fasm2 装配双后端入口。新构建的 KTCC 重生成两个 include 文件，逐字节一致。原版路径的 [13 条命令](../tests/stage2-desktop/check-sphinx.py)和[开发工具 10 条命令](../tests/stage2-desktop/check-develop-paths.py)通过。
+
+* K64 默认输出仍用 C 前端和 KTCC。指定 B32、MEOS、COFF 后，x86-64 进程调用原版 C++ 编译器交叉编译。原版编译器尚无直接生成 x86-64 的后端。
+* 编译器内部的延迟变量引用保留 64 位指针。COFF 符号固定为 18 字节，重定位项固定为 10 字节。长变量名及两处 .bss 重定位通过独立解析。测试还覆盖包含路径、源文件和头文件保护、语法错误与错误输出路径。
+
+[XD Pascal](../user/xdpk/README.md) 两个原版入口均使用 Pascal 自举产物。安装路径匹配处理数字卷号，原生运行库与原版 i386 单元分开。额外的 `/PROGRAMS/XDPK.BIN` 保留 KTCC 兼容前端。[24 条命令](../tests/stage2-desktop/check-xdpk-native-link.py)覆盖三轮自举、正负指针偏移、递归、回调、别名入口及 KolDbg 源码行。样例启用智能链接后从 29,965 字节减至 7,045 字节。未改动的原版六份编译器源码在客机内构建了 i386 交叉编译器，再由它编译原版 hello.pas，核对 MENUET01 文件头和内容。该 32 位程序未在 K64 上运行。
+
+[控制台库检查](../tests/stage2-desktop/check-ktcc-clayer-libs.py)经实际键盘事件、光标、属性和行输入检查后，对照 console.def 的全部 20 个导出。与[其他四库](../tests/stage2-desktop/check-ktcc-sdk-exports.py)合计 56 项有调用记录。11 库的 1,095 项地址均可解析，仍需逐项补充调用语义验证。
+
+TABLE 用 C++17 恢复原版表达式解析器并经 fasm2 构建。仅做编译、原件与产物检查，未运行普通应用。开发 RAM 盘核对 3,074 个文件、243/243 条固定路径和 51/51 条显式开发文件路径。语言清单仍为 597 项产物、1,071 条路径。未制作真机镜像。
