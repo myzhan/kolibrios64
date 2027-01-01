@@ -153,6 +153,11 @@ def build(args,stage):
         shutil.copyfile(APP/(name+'.c'),stage/(name+'.c'))
         subprocess.run([host,f'-Isdk -c {name}.c -o {name}.o'],cwd=stage,check=True)
     subprocess.run([stage/'libmaker','rcs','libnetwork.a','network.o','socket.o'],cwd=stage,check=True)
+    build_clients(host,stage,args.check)
+
+
+def build_clients(host,stage,check):
+    # Link against the same archives and embedded CRT as a guest rebuild.
     for filename in ('gen_entropy','gen_random_ctr_drbg','tlsloop','ssl_client1'):
         shutil.copyfile(PORT/(filename+'.c'),stage/(filename+'.c'))
         libs='libmbedtls.a'+(' libnetwork.a' if filename=='ssl_client1' else '')
@@ -160,7 +165,7 @@ def build(args,stage):
         subprocess.run([host,command],cwd=stage,check=True)
         binary=(stage/(filename+'.bin')).read_bytes()
         assert binary.startswith(b'K64APP01')
-        generate_inc(PORT/(filename+'.inc'),binary,args.check)
+        generate_inc(PORT/(filename+'.inc'),binary,check)
 
 
 def generate_inc(path,data,check):

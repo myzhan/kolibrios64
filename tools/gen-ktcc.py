@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import struct
 import subprocess
@@ -2290,6 +2291,17 @@ include 'startup.inc'
                    env=dict(os.environ,INCLUDE=str(fork/'include')),cwd=d,check=True)
     subprocess.run([d/'host','-Iinclude -L. libtcc_test.c -ltcc setjmp.o -o libtest.bin'],cwd=d,check=True)
     compile_sdk_tools()
+    # The samples embed KTCC's runtime. Refresh them on CRT changes even
+    # when the external archive and upstream sources have not changed.
+    clients = d/'mbed-clients'
+    clients.mkdir()
+    shutil.copytree(app/'mbedtls/include',clients/'include')
+    shutil.copytree(app/'include',clients/'sdk')
+    shutil.copyfile(d/'libnetwork.a',clients/'libnetwork.a')
+    subprocess.run([fasmg,"-iInclude 'fasm2.inc'",app/'lib/libmbedtls.inc',clients/'libmbedtls.a'],
+                   env=dict(os.environ, INCLUDE=str(fork/'include')),cwd=clients,check=True)
+    sample_build = runpy.run_path(str(root/'tools/gen-ktcc-mbedtls.py'))
+    sample_build['build_clients'](d/'host',clients,args.check)
     bootstrap_native(root, d/'native', d/'host', args.clang, args.check)
     compile_client('reclevel')
     compile_client('drv_test')
