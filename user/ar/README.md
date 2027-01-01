@@ -153,6 +153,37 @@ retain the usual extraction order. Use `xNP` to select an occurrence.
 An extraction can replace an existing regular file. Choose a separate
 working directory to keep the original inputs.
 
+## Traditional System V member names
+
+Use `f` for an archive consumer that only understands names stored in
+the 16-byte member header. As in the original GNU binutils
+`binutils/ar.c` and `bfd/elf64-target.h`, the first 15 bytes of the
+basename precede the slash. The suffix can be lost. The host input path,
+ELF bytes and symbol names stay intact.
+
+```text
+ar --target=elf64-x86-64 rcfS /fixed.a /a/native_dispatch_first.o
+ar qfS /fixed.a /b/native_dispatch_second.o
+ranlib /fixed.a
+ar t /fixed.a
+ar xfN 2 /fixed.a native_dispatch_second.o
+```
+
+Both entries are named `native_dispatch`. Their symbol map references
+distinct member headers. Use `N` to extract or delete a particular copy.
+`rf` compares the first 15 bytes of both basenames when replacing
+members. For listing, printing, extraction, moves and deletion, `f`
+shortens the requested name and compares it to the stored name. Use
+`ar sf /archive.a` to convert all existing names and rebuild the map.
+Every rewrite with `f` also shortens the retained names.
+
+`--target=elf64-x86-64` explicitly selects the GNU archive format and
+does not convert member bytes. The traditional name option requires a
+regular GNU archive of basenames. Thin references, full paths, `P`,
+BSD/Darwin and Windows formats are incompatible. A cut inside a UTF-8
+character, a trailing space or dot, or a reserved name that would need
+the GNU long-name table stops the update before commit.
+
 ## Response files
 
 Use `@file` anywhere in the argument list to expand options and filenames

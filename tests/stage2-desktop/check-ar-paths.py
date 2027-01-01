@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import runpy
+import struct
 import subprocess
 import tempfile
 
@@ -14,6 +15,10 @@ bsd = runpy.run_path(str(HERE/'check-ar-bsd.py'))
 thin = runpy.run_path(str(HERE/'check-ar-thin.py'))['thin']
 ROOT, MAGIC, member, inspect = (bsd[k] for k in ('ROOT', 'MAGIC', 'member', 'inspect'))
 AR = '!/programs/ar.bin '
+NATIVE = '!/SYS/DEVELOP/AR '
+RANLIB = '!/SYS/DEVELOP/RANLIB '
+FIRST, SECOND = 'native_dispatch_first.o', 'native_dispatch_second.o'
+SHORT = 'native_dispatch'
 
 
 def regular(entries):
@@ -26,12 +31,14 @@ def regular(entries):
 
 def check(work, bin_dir, tools):
     manifest = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
-    extra = {'/PROGRAMS/AR.BIN': manifest['/PROGRAMS/AR.BIN']}
+    extra = {path: manifest[path] for path in ('/PROGRAMS/AR.BIN', '/SYS/DEVELOP/AR', '/SYS/DEVELOP/RANLIB')}
     # The seed archive gives the guest writable copies, so a refusal cannot
     # merely be a consequence of the read-only fixture attribute.
     seed = b''.join(member(name+'/', content) for name, content in (
         ('bsd.a', bsd['big_archive']([('src/old', b'old')], '__.SYMDEF_64 SORTED')),
         ('inline.a', MAGIC+member('a/note/', b'inline')),
+        ('dot.a', regular([('abcdefghijklmn.o', b'cut at dot')])),
+        ('utf.a', regular([('abcdefghijklmné.o', b'cut inside UTF-8')])),
         ('victim', b'original'),
     ))
     files = {
@@ -39,10 +46,15 @@ def check(work, bin_dir, tools):
         '/one.c': b'int one(void) { return 17; }\n',
         '/two.c': b'int two(void) { return 25; }\n',
         '/main.c': b'int one(void),two(void); int main(void){return one()+two()!=42;}\n',
+        '/first.c': b'int native_dispatch_one(void) { return 17; }\n',
+        '/second.c': b'int native_dispatch_two(void) { return 25; }\n',
+        '/fixed.c': b'int native_dispatch_one(void),native_dispatch_two(void);\n'
+                    b'int main(void){return native_dispatch_one()+native_dispatch_two()!=42;}\n',
         '/a/in': b'left', '/b/in': b'right', '/a/long input name': b'long',
         '/a/args.rsp': b'xP /rsp.a',
         '/a/job.mri': b'OPEN /script.a\nEXTRACT job.mri\nEND\n',
         '/ok.mri': b'OPEN /out.a\nEXTRACT leaf\nEND\n',
+        '/fixed.rsp': f'--target=elf64-x86-64 rcfS /fixed.a /a/{FIRST}'.encode(),
         '/rsp.a': regular([('a/args.rsp', b'bad')]),
         '/script.a': regular([('a/job.mri', b'bad')]),
         '/a/self.a': regular([('a/self.a', b'bad')]),
@@ -105,6 +117,31 @@ def check(work, bin_dir, tools):
         (AR+'xP /a/self.a', 1),
         (AR+'@/a/args.rsp', 1),
         (AR+'-M /a/job.mri', 1),
+        # Both object names and both symbol names have identical 15-byte
+        # prefixes. Only the member names may be shortened.
+        (f'-c /first.c -o /a/{FIRST}', 0), (f'-c /second.c -o /b/{SECOND}', 0),
+        (NATIVE+'@/fixed.rsp', 0), (NATIVE+f'qfS /fixed.a /b/{SECOND}', 0),
+        (RANLIB+'-D /fixed.a', 0),
+        (NATIVE+'t --target elf64-x86-64 /fixed.a', 0),
+        (NATIVE+f'tf /fixed.a {FIRST} {SECOND}', 0),
+        (NATIVE+f'xNf 2 /fixed.a {SECOND}', 0),
+        (NATIVE+f'xNf 3 /fixed.a {FIRST}', 1),
+        ('/fixed.c /fixed.a -o /fixed.bin', 0), ('!/fixed.bin', 0),
+        # Convert long names on rewrite and replace by normalized prefix.
+        (NATIVE+f'rc /edit.a /a/{FIRST} /a/unit.o', 0),
+        (NATIVE+f'rf /edit.a /b/{SECOND}', 0),
+        (NATIVE+f'mfb {SECOND} /edit.a unit.o', 0),
+        (NATIVE+f'qf /edit.a /a/{FIRST}', 0),
+        (NATIVE+f'dfN 2 /edit.a {SECOND}', 0),
+        (NATIVE+f'qc /convert.a /a/{FIRST} /b/{SECOND}', 0),
+        (NATIVE+f'df /convert.a {FIRST}', 1),
+        (NATIVE+'sf /convert.a', 0),
+        (NATIVE+'sf /dot.a', 1), (NATIVE+'sf /utf.a', 1),
+        (NATIVE+'sf /thin.a', 1), (NATIVE+'sf /bsd.a', 1),
+        (NATIVE+'sf /lib.a', 1), (NATIVE+'qPf /fixed.a /a/unit.o', 1),
+        (NATIVE+'qTf /fixed.a /a/unit.o', 1),
+        (NATIVE+'--target=elf64-x86-64 --target=pe-x86-64 s /fixed.a', 1),
+        (NATIVE+'--target=elf64-x86-64 s /bsd.a', 1),
         *((AR+f'xP /bad{i}.a', 1) for i in range(len(unsafe+protected))),
     ]
     results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in cases])
@@ -139,8 +176,33 @@ def check(work, bin_dir, tools):
     assert read('/a/same') == b'left' and read('/b/same') == b'right'
     assert read('/a/leaf') == b'leaf' and read('/b/only') == b'only'
     assert read('/a/repeat') == b'second'
+    assert read('/dot.a') == regular([('abcdefghijklmn.o', b'cut at dot')])
+    assert read('/utf.a') == regular([('abcdefghijklmné.o', b'cut inside UTF-8')])
+    for cmd in ('t --target elf64-x86-64 /fixed.a', f'tf /fixed.a {FIRST} {SECOND}'):
+        assert output[NATIVE+cmd].splitlines() == [SHORT.encode()]*2
+    first, second = read('/a/'+FIRST), read('/b/'+SECOND)
+    assert read('/'+SHORT) == second and read('/fixed.bin').startswith(b'K64APP01')
+    fixed = read('/fixed.a')
+    assert fixed == read('/convert.a')
+    assert inspect(fixed) == ([(SHORT, first), (SHORT, second)],
+                              [('native_dispatch_one', SHORT), ('native_dispatch_two', SHORT)])
+    assert inspect(read('/edit.a')) == ([('unit.o', a), (SHORT, second)],
+                                        [('one', 'unit.o'), ('native_dispatch_two', SHORT)])
+    # Member names alone cannot identify duplicate owners. Check both
+    # symbol offsets against the actual headers and ELF bytes.
+    count, left, right = struct.unpack_from('>III', fixed, 68)
+    assert count == 2 and left < right
+    for offset, obj in ((left, first), (right, second)):
+        assert fixed[offset:offset+16] == SHORT.encode()+b'/'
+        assert fixed[offset+60:offset+60+len(obj)] == obj
+    print('PASS traditional System V names, duplicate offsets, ranlib and KTCC link')
     print(f'PASS {len(cases)} guest commands, GNU/BSD/thin paths, KTCC link and safe extraction')
     if tools:
+        (work/'fixed.a').write_bytes(fixed)
+        listing = subprocess.check_output([tools/'llvm-ar', 't', 'fixed.a'], cwd=work, text=True)
+        assert listing.splitlines() == [SHORT, SHORT], listing
+        table = subprocess.check_output([tools/'llvm-nm', '--print-armap', 'fixed.a'], cwd=work, text=True)
+        assert 'native_dispatch_one in '+SHORT in table and 'native_dispatch_two in '+SHORT in table, table
         (work/'lib.a').write_bytes(read('/lib.a'))
         listing = subprocess.check_output([tools/'llvm-ar', 't', 'lib.a'], cwd=work, text=True)
         assert listing.splitlines() == ['b/unit.o', 'a/unit.o'], listing

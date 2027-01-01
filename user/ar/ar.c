@@ -11,7 +11,7 @@ extern long ar_getcwd(char *,unsigned);
 extern int ar_is_ranlib(void);
 extern long ar_clock(long);
 
-enum { LIMIT=64*1024*1024, MAX_MEMBERS=4096, HEADER=60 };
+enum { LIMIT=64*1024*1024, MAX_MEMBERS=4096, HEADER=60, SYSV_NAME=15 };
 typedef struct {
     const char *name;
     const byte *data;
@@ -32,6 +32,7 @@ static const char *target;
 static const byte magic[]="!<arch>\n";
 static const byte thin_magic[]="!<thin>\n";
 static int full_path;
+static char traditional_op; /* GNU f modifier, zero for normal long names */
 typedef struct {
     int bsd,darwin,wide,sorted,thin,big,indexed,windows;
     unsigned second;  /* header offset of the COFF second linker member */
@@ -1190,7 +1191,15 @@ static void bsd_header(byte *h,const char *name,unsigned extra,unsigned size) {
    otherwise resemble a BSD directory or an extended-name prefix.
    Store even short paths in // so a reader cannot split at the first '/'. */
 static int gnu_long(const char *name,unsigned n) {
-    return n>15 || base(name)!=name || (n==2 && name[0]=='#' && name[1]=='1') || bsd_index(name,n,0);
+    return n>SYSV_NAME || base(name)!=name || (n==2 && name[0]=='#' && name[1]=='1') || bsd_index(name,n,0);
+}
+
+/* ELF64 BFD's traditional System V format leaves one byte for '/'.
+   Use the same width while computing offsets and writing the headers.
+   Never shorten the pathname passed to snapshot_date or a symbol name. */
+static unsigned stored_length(const char *name) {
+    unsigned n=length(name);
+    return traditional_op && n>SYSV_NAME?SYSV_NAME:n;
 }
 
 /* The sparse layout contains only the directory, name table, headers
@@ -1222,7 +1231,13 @@ static int rebuild(int indexed,int create) {
                                     is_coff(m)?"invalid AMD64 COFF object or oversized index":
                                     m->size>4 && m->data[4]==1?"invalid ELF32 object or oversized index":
                                     "invalid ELF64 object or oversized index",m->name);
-        unsigned n=length(m->name);
+        unsigned n=stored_length(m->name);
+        /* A shortened name must still round-trip through the archive
+           reader and FAT extraction. Do not split a UTF-8 sequence or
+           silently fall back to a // table for a reserved spelling. */
+        if(traditional_op && (!safe_name(m->name,n) || ((byte)m->name[n]&0xc0)==0x80 ||
+                              gnu_long(m->name,n)))
+            return error("invalid traditional member name",m->name);
         if(ar_format.thin) {
             bytes+=HEADER;
             if(i && same(ref_name(m),ref_name(m-1))) m->longoff=m[-1].longoff;
@@ -1334,7 +1349,7 @@ static int rebuild(int indexed,int create) {
         }
         header(h,"",m->size);
         member_date(h,m);
-        unsigned n=length(m->name);
+        unsigned n=stored_length(m->name);
         if(gnu_long(m->name,n)) {
             h[0]='/';
             decimal(h+1,m->longoff);
@@ -1369,7 +1384,15 @@ static int rebuild(int indexed,int create) {
    replacement, skip inputs already added by this invocation as well. */
 static int matches(const char *a,const char *b) {
     if(full_path) return same(a,b);
-    return same(base(a),base(b));
+    a=base(a);
+    b=base(b);
+    if(!traditional_op) return same(a,b);
+    /* binutils/ar.c normalize: r compares two normalized basenames.
+       For selection only the operand is shortened. Never extract or
+       delete an unshortened member by an ambiguous prefix. */
+    unsigned n=stored_length(b);
+    return (traditional_op=='r'?stored_length(a):length(a))==n &&
+           equal((const byte *)a,(const byte *)b,n);
 }
 
 static int locate(const char *name,unsigned occurrence) {
@@ -2074,12 +2097,14 @@ static int usage(void) {
               " -h, -H, --help   -v, -V, --version\r\n");
         return 1;
     }
-    print("Usage: ar [-]op[abiNPcsSvDUTuo] [pos|count] archive [files...]\r\n"
+    print("Usage: ar [-]op[abifNPcsSvDUTuo] [pos|count] archive [files...]\r\n"
           " r replace  q append  m move  d delete  t list  x extract  p print\r\n"
           " r/m: a after pos, b/i before pos   d/x: N instance count\r\n"
           " s index  S omit index  c quiet create  v verbose  D deterministic\r\n"
           " U store dates   ru replace only newer files   xo restore dates\r\n"
           " T or --thin: external members   P: store and match full paths\r\n"
+          " f: traditional System V member names (first 15 bytes)\r\n"
+          " --target=elf64-x86-64: GNU archive for the native toolchain\r\n"
           " --target=pe-i386 or pe-x86-64: write Windows linker members with r, q or s\r\n"
           " @file: read arguments from a response file\r\n"
           " ar -M [script]   MRI librarian commands from a file or stdin\r\n");
@@ -2119,7 +2144,7 @@ static int ranlib_main(int argc) {
 int tool_main(const char *args) {
     int argc=split_args(args),i=0,quiet=0,indexed=1,force=0;
     char op=0,position=0;
-    int numbered=0,mri=0,thin=0,dates=0,windows=0,have_options=0;
+    int numbered=0,mri=0,thin=0,dates=0,windows=0,elf64=0,short_names=0,have_options=0;
     unsigned occurrence=1;
     const char *anchor=0;
     ranlib=ar_is_ranlib();
@@ -2134,12 +2159,13 @@ int tool_main(const char *args) {
         const char *p=paths[i++];
         if(same(p,"--")) break;
         if(same(p,"--thin")) { thin=1; continue; }
-        if(same(p,"--target") || same(p,"--target=pe-x86-64") || same(p,"--target=pe-i386")) {
-            if(same(p,"--target")) {
-                if(i==argc || (!same(paths[i],"pe-x86-64") && !same(paths[i],"pe-i386"))) return usage();
-                i++;
-            }
-            windows=1;
+        if(same(p,"--target") || (length(p)>=9 && equal((const byte *)p,(const byte *)"--target=",9))) {
+            if(!p[8] && i==argc) return usage();
+            const char *format=p[8]?p+9:paths[i++];
+            if(same(format,"elf64-x86-64")) elf64=1;
+            else if(same(format,"pe-x86-64") || same(format,"pe-i386")) windows=1;
+            else return usage();
+            if(elf64 && windows) return usage();
             continue;
         }
         have_options=1;
@@ -2149,6 +2175,7 @@ int tool_main(const char *args) {
             else if(*p=='v') verbose=1;
             else if(*p=='T') thin=1;
             else if(*p=='P') full_path=1;
+            else if(*p=='f') short_names=1;
             else if(*p=='D') dates=-1;
             else if(*p=='U') dates=1;
             else if(*p=='u') newer_only=1;
@@ -2166,7 +2193,7 @@ int tool_main(const char *args) {
     if(preserve_dates && op!='x') return error("o requires x",0);
     real_dates=dates>0 || newer_only;
     if(mri) {
-        if(real_dates || windows) return usage();
+        if(real_dates || windows || elf64 || short_names) return usage();
         if(op || force || !indexed || numbered || position || quiet || thin || full_path) return usage();
         if(i<argc && same(paths[i],"<")) {
             if(++i==argc) return usage();
@@ -2177,6 +2204,10 @@ int tool_main(const char *args) {
         return mri_run(script && !same(script,"-")?script:0);
     }
     if(!op && force) op='s';
+    if(short_names) {
+        if(full_path || thin || windows) return error("f requires a regular GNU archive without P",0);
+        traditional_op=op;
+    }
     if(windows && (thin || !indexed || (op!='r' && op!='q' && op!='s'))) return usage();
     if(!op || i>=argc || (!indexed && force) || (op=='s' && i+1!=argc)) return usage();
     if(position) {
@@ -2203,6 +2234,13 @@ int tool_main(const char *args) {
     if(found<0) return error("cannot read",target);
     if(found && !read_archive(target,file,size,members,names,&count,&ar_format))
         return error("invalid archive or missing member",target);
+    if(elf64 && (ar_format.bsd || ar_format.windows)) return error("cannot change archive format",target);
+    if(traditional_op) {
+        if(ar_format.thin || ar_format.bsd || ar_format.windows)
+            return error("f requires a regular GNU archive",target);
+        for(unsigned j=0;j<count;j++) if(base(members[j].name)!=members[j].name)
+            return error("f cannot shorten stored paths",members[j].name);
+    }
     if(windows) {
         if(ar_format.thin || ar_format.bsd || ar_format.wide)
             return error("cannot change archive format",target);
