@@ -157,9 +157,168 @@ def check(work, bin_dir):
     print('PASS stale map rebuilt for ELF64/COFF, deterministic metadata, invalid inputs and write protection')
 
 
+def check_thin(work, bin_dir, require_llvm=False):
+    """Exercise the original installation paths on a separate writable test disk."""
+    suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
+    proxy = runpy.run_path(str(HERE/'check-clink.py'))['thin_fixture']
+    bsd = runpy.run_path(str(HERE/'check-objcopy-bsd.py'))
+    coff = runpy.run_path(str(HERE/'check-objcopy-coff.py'))
+    tools = bsd['llvm_tools']()
+    if require_llvm and not tools:
+        raise RuntimeError('LLVM archive tools required')
+    manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
+    extra = {p: manifest[p] for p in ('/SYS/DEVELOP/OBJCOPY', '/SYS/DEVELOP/STRIP', '/SYS/DEVELOP/AR')}
+    copy, strip, native = ('!/SYS/DEVELOP/'+tool+' ' for tool in ('OBJCOPY', 'STRIP', 'AR'))
+    one, two = 'a/unit.o', 'b/sub dir/unit.o'
+    # The two ordinary archive members share a name but have different
+    # contents. Reverse their order by addressing their actual headers.
+    label = './sub dir/unit.obj'
+    first = bsd['extended'](label, symbols['coff_fixture'](), 8)
+    second = bsd['extended'](label, symbols['fixture'](), 8+len(first))
+    inner = MAGIC+first+second
+    refs = [('inner.a', ':'+str(8+len(first))), ('./INNER.A', ':8'), ('inner.a', ':8')]
+    plain = proxy(refs, [('old', 0)])
+    # Extract writable copies so output protection cannot pass just
+    # because the fixtures installed by the image builder are read-only.
+    late = proxy([(one, ''), ('bad.o', '')])
+    seed = (MAGIC+member('guard/', b'protected')+member('inner.a/', inner)+member('ref.a/', plain)
+            +member('late.a/', late))
+    obj1, obj2 = 'win/unit.obj', 'wide/unit.obj'
+    pair = {obj1: symbols['coff_fixture'](), obj2: coff['obj'](65537, True)}
+    paths = [('../'+obj1, ''), ('/'+obj2, '')]
+    inputs = {
+        'seed.a': seed, 'a/keep': b'x', 'b/sub dir/keep': b'x',
+        'one.c': b'int one(void) { return 17; }\n',
+        'two.c': b'int one(void); int both(void) { return one()+25; }\n',
+        'client.c': b'int api_both(void); int main(void) { return api_both(); }\n',
+        'libs/old.a': proxy(paths, [('stale', 1)]),
+        'libs/wide.a': proxy(paths[:1], [('obsolete', 0)], wide=True),
+        'libs/plain.a': proxy([('../a/unit.o', ''), ('../a/../'+two, '')]),
+        'libs/copy.a': proxy([('/a/unit.o', ''), ('../'+two, '')], [('old', 0)]),
+        'libs/bad.a': proxy([('../'+one, ''), ('../bad.o', '')]),
+        'libs/short.a': proxy([('../win.obj', '')], [('old', 0)]),
+        'bad.o': symbols['fixture'](bad=True), 'bad.obj': bytes(80),
+        'foreign.o': symbols['fixture']().replace(b'\x7fELF\x02', b'\x7fELF\x01'),
+        'foreign.obj': b'\x4c\x01'+pair[obj1][2:],
+        'foreign.big': pair[obj2][:6]+b'\x4c\x01'+pair[obj2][8:256],
+        **pair,
+    }
+    edit = '--prefix-symbols api_ '
+    cases = [
+        (native+'x /seed.a', 0),
+        ('-c /one.c -o /'+one, 0), ('-c /two.c -o "/'+two+'"', 0),
+        (native+'rcsTP /libs/elf.a '+one+' "'+two+'"', 0),
+        (copy+edit+'/libs/elf.a /full.a', 0),
+        (copy+edit+'/libs/copy.a /old.a', 0),
+        (copy+edit+'/a/unit.o /one.o', 0), (copy+edit+'"/'+two+'" /two.o', 0),
+        (strip+'--strip-unneeded -o /lean.a /libs/elf.a', 0),
+        (strip+'--strip-unneeded -o /left.o /a/unit.o', 0),
+        (strip+'--strip-unneeded -o /right.o "/'+two+'"', 0),
+        (native+'rcTP /libs/nested.a /full.a', 0),
+        (strip+'-S /libs/nested.a', 0),
+        ('/client.c /libs/nested.a -o /proof.bin', 0), ('!/proof.bin', 42),
+        (strip+'-s -o /drop.a /libs/elf.a', 0),
+        (copy+edit+'/libs/plain.a /plain.a', 0),
+        (copy+edit+'/ref.a /reverse.a', 0),
+        (copy+edit+'/win/unit.obj /win.obj', 0),
+        (copy+'/libs/short.a /short.a', 0),
+        (copy+'/win.obj /repeat.obj', 0),
+        (copy+edit+'/bad.o /guard', 1),
+        (strip+'-S -R .fill -o /small.a /libs/old.a', 0),
+        (strip+'-S -R .fill -o /big.obj /wide/unit.obj', 0),
+        (strip+'-S -o /plain.obj /win/unit.obj', 0),
+        (copy+edit+'/libs/wide.a /wide.a', 0),
+        (copy+'/libs/elf.a /libs/../a/UNIT.O', 1),
+        (strip+'-s -o "0:/b/./sub dir/unit.o" /libs/elf.a', 1),
+        (strip+'-s /a/unit.o /libs/elf.a', 1),
+        (strip+'-s /libs/elf.a "/'+two+'"', 1),
+        (copy+'/ref.a /./INNER.A', 1),
+        (strip+'-s /inner.a /ref.a', 1),
+        (strip+'-s -o /guard /libs/bad.a', 1),
+        (strip+'-s /late.a', 1),
+    ]
+    if tools:
+        (work/'libs').mkdir()
+        for name, data in pair.items():
+            (work/name).parent.mkdir()
+            (work/name).write_bytes(data)
+        subprocess.run([tools/'llvm-ar', '--format=gnu', 'rcsT', 'libs/host.a', *pair],
+                       cwd=work, check=True)
+        inputs['libs/host.a'] = (work/'libs/host.a').read_bytes()
+        assert inputs['libs/host.a'].startswith(b'!<thin>\n')
+        cases.append((strip+'-S -R .fill -o /host.a /libs/host.a', 0))
+    invalid = [
+        proxy([(one, ''), ('absent.o', '')]), proxy([('bad.obj', '')]),
+        proxy([('foreign.o', '')]), proxy([('foreign.obj', '')]), proxy([('foreign.big', '')]),
+        proxy([('inner.a', ':10')]), proxy([('inner.a', ':68')]), proxy([('inner.a', ':9')]),
+        proxy([('inner.a', ':')]), proxy([('inner.a', '')]), proxy([('ref.a', ':8')]),
+        proxy([('full.a', ':8')]), proxy([('a/unit.o', ':8')]), proxy([('a/unit.o', ':0')]),
+        proxy([('../a/unit.o', '')]), proxy([('a//unit.o', '')]),
+        proxy([(one, '')], [('old', 1)]), proxy([(one, '')]).replace(b'/0 ', b'/1 '),
+        proxy([(one, '')])[:-1], proxy([(one, '')]).replace(b'/\n', b'\0\n'),
+        proxy([(obj2, '')]*26),  # small proxies, over 64 MiB after expansion
+    ]
+    invalid.append(proxy([(f'./FAIL{len(invalid)}.a', '')]))
+    for i, data in enumerate(invalid):
+        inputs[f'fail{i}.a'] = data
+        cases.append((copy+f'/fail{i}.a /guard', 1))
+    for i, (name, data) in enumerate(inputs.items()):
+        path = work/f'in{i}'
+        path.write_bytes(data)
+        extra['/'+name] = path
+    results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in cases])
+    for (cmd, expected), (status, output) in zip(cases, results, strict=True):
+        assert status == expected, (cmd, expected, status, output[:512])
+        if cmd in (strip+'-s /a/unit.o /libs/elf.a', strip+'-s /inner.a /ref.a'):
+            assert b'would overwrite a thin archive input' in output
+    read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
+    for name, data in inputs.items():
+        assert read('/'+name) == data, name
+    assert read('/inner.a') == inner and read('/ref.a') == plain and read('/guard') == b'protected'
+    assert read('/late.a') == late
+    assert read('/libs/elf.a').startswith(b'!<thin>\n')
+    assert read('/proof.bin').startswith(b'K64APP01')
+    renamed = [(one, read('/one.o')), (two, read('/two.o'))]
+    indexed = [('api_one', one), ('api_both', two)]
+    for name in ('full.a', 'old.a'):
+        assert inspect(read('/'+name)) == (renamed, indexed)
+    assert inspect(read('/libs/nested.a'))[1] == indexed
+    assert inspect(read('/plain.a')) == (renamed, None)
+    assert inspect(read('/lean.a')) == ([(one, read('/left.o')), (two, read('/right.o'))],
+                                       [('one', one), ('both', two)])
+    dropped, index = inspect(read('/drop.a'))
+    assert not index and all('.symtab' not in sections(obj) for _, obj in dropped)
+    reverse, index = inspect(read('/reverse.a'))
+    assert [n for n, _ in reverse] == [label]*3 and reverse[1:] == [(label, read('/win.obj'))]*2
+    assert index[-2:] == [('api_self', label)]*2 and index[0] == ('api_visible', label)
+    assert inspect(read('/short.a')) == ([('win.obj', read('/repeat.obj'))], [('api_self', 'win.obj')])
+    wide = read('/wide.a')
+    assert wide[8:24].rstrip() == b'/SYM64/' and wide[84:93] == b'api_self\0'
+    count, at = struct.unpack_from('>QQ', wide, 68)
+    assert count == 1 and wide[at:at+16].rstrip() == b'/0'
+    size = int(wide[at+48:at+58])
+    assert wide[at+60:at+60+size] == read('/win.obj') and wide[at+60+size:] == b'\n'*(size%2)
+    expected = [(obj1, read('/plain.obj')), (obj2, read('/big.obj'))]
+    actual, index = inspect(read('/small.a'))
+    assert actual == expected and index == [('self', obj1)]+[(s, obj2) for s in ('answer', 'fixed', 'common')]
+    coff['verify'](actual[1][1], 2, True, b'.data')
+    print(f'PASS {len(cases)} thin archive commands, standalone member equality, nested offsets, '
+          'KTCC link, AMD64 BigObj and rollback')
+    if tools:
+        assert inspect(read('/host.a')) == (actual, index)
+        (work/'materialized.a').write_bytes(read('/full.a'))
+        table = subprocess.check_output([tools/'llvm-nm', '--print-armap', 'materialized.a'],
+                                        cwd=work, text=True)
+        assert 'api_one in '+one in table and 'api_both in '+two in table
+        print('PASS llvm-ar thin proxies and llvm-nm cross-member directory')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    parser.add_argument('--require-llvm', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-objcopy-archive.', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve())
+    with tempfile.TemporaryDirectory(prefix='k64-objcopy-thin.', dir='/tmp') as tmp:
+        check_thin(Path(tmp), args.bin_dir.resolve(), args.require_llvm)

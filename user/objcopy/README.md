@@ -864,6 +864,32 @@ path. Absolute paths, parent references, empty components, volume
 prefixes, backslashes and components ending in a space or a dot are
 rejected, except for single-dot directory components.
 
+GNU thin archives may refer to x86-64 ELF relocatables, AMD64 COFF,
+BigObj or AMD64 short imports. Both tools produce an ordinary library
+with the transformed bytes stored inside. An in-place operation replaces
+the thin archive itself. It leaves the external files unchanged.
+
+```text
+ar rcsTP /lib/refs.a frontend/unit.o backend/unit.o
+objcopy --prefix-symbols packaged_ /lib/refs.a /lib/full.a
+strip --strip-unneeded -o /lib/lean.a /lib/refs.a
+```
+
+Relative references start at the archive's directory. Absolute paths and
+parent components are accepted for locating inputs within the volume.
+Ordinary output labels preserve safe relative names. For example, an
+external `../frontend/unit.o` is stored as `frontend/unit.o`. A GNU
+`/nameOffset:headerOffset` reference must identify an actual object
+header in an ordinary library. Its original member name is preserved.
+Thin archives referring to another thin archive are unsupported.
+
+All referenced files must exist. Repeated references share a snapshot
+using the current file size. Both GNU index widths are validated against
+the proxy headers, then rebuilt using the transformed objects. Output
+paths may not name an external object or its containing library. A
+multi-file strip checks all its output names against thin references
+before writing the first file. Each output is published separately.
+
 Windows libraries may mix ordinary i386 and AMD64 COFF objects, BigObj v2 and
 short imports. Both tools validate the big-endian symbol directory and
 the optional sorted little-endian directory against member boundaries
@@ -980,8 +1006,9 @@ An I/O error on a later output leaves earlier completed dumps in place.
   Target-specific BFD extensions are outside this implementation.
 - An archive may have up to 4096 ordinary members with names up to 255
   bytes including directory components. The 64 MiB limit applies to the
-  complete archive. Thin archives and editing Mach-O objects are
-  unsupported. Extract individual members before using
+  complete archive. For thin archives the input and distinct external
+  files together, expanded member records and output must each fit
+  64 MiB. Editing Mach-O objects is unsupported. Extract individual members before using
   `--dump-section` or `-O binary`.
 - Rewriting supports i386 and x86-64 ELF relocatable files with ordinary or
   extended section indices, one optional symbol table and RELA relocations.
@@ -1044,6 +1071,11 @@ python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2
 ```
+
+The archive test builds a thin library with native AR, compares member
+bytes with standalone transformations and links a cross-member KTCC
+client. Pass `--require-llvm` to require an additional `llvm-ar` thin
+input and an independent `llvm-nm` check of the rebuilt symbol map.
 
 The BSD test links and executes programs with KTCC using rewritten
 archives in both byte orders. An independent parser checks the big-endian
