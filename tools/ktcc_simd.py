@@ -101,10 +101,19 @@ def encoder(s):
     unsigned encoding = v;''')
     patch('        asm_modrm(reg, &ops[modrm_index], &rip_end);\n    }', '''    }
 
-    /* Legacy mandatory prefix, then REX, then 0F [38/3A] opcode.
-       XMM8..15 may be either ModRM field, including the r/m field
-       of an immediate shift whose reg field is an opcode extension. */
-    unsigned rex = 0;
+    /* A single REX follows all legacy prefixes. W is implicit for
+       push/pop and explicit for the widening integer moves. */
+    unsigned rex = opcode_rex;
+    int force_rex = 0, high_byte = 0;
+    if ((s == 3 && !(opcode >= TOK_ASM_pushw && opcode <= TOK_ASM_pop)) ||
+        opcode == TOK_ASM_movabsq || opcode == TOK_ASM_bswapq ||
+        (opcode == TOK_ASM_bswap && (ops[0].type & OP_REG64)) ||
+        (opcode >= TOK_ASM_movslq && opcode <= TOK_ASM_movzwq))
+        rex |= 8;
+    for (i = 0; i < nb_ops; ++i) {
+        force_rex |= ops[i].low_byte;
+        high_byte |= ops[i].high_byte;
+    }
     if (encoding > 0xffffff)
         g(encoding >> 24);
     else if (encoding > 0xffff)
@@ -113,12 +122,17 @@ def encoder(s):
         Operand *rm = &ops[modrm_index];
         if (reg >= 8)
             rex |= 4;
-        if ((rm->type & OP_SSE) && rm->reg >= 8)
+        if (rm->reg >= 8)
             rex |= 1;
+        if (rm->reg2 >= 8)
+            rex |= 2;
         if ((encoding == 0x660f6e || encoding == 0x660f7e) && (rm->type & OP_REG64))
             rex |= 8;
-        if (rex)
-            g(0x40 | rex);
+    }
+    if (rex || force_rex) {
+        if (high_byte)
+            tcc_error("high byte register cannot be encoded with REX");
+        g(0x40 | rex);
     }
     if (encoding > 0xffffff)
         g(encoding >> 16);
@@ -127,8 +141,10 @@ def encoder(s):
     g(encoding);
     if (pa->instr_type & OPC_MODRM) {
         Operand *rm = &ops[modrm_index];
-        if (rm->type & OP_SSE)
+        if (rm->reg >= 8)
             rm->reg &= 7;
+        if (rm->reg2 >= 8)
+            rm->reg2 &= 7;
         asm_modrm(reg & 7, rm, &rip_end);
     }''')
     return s

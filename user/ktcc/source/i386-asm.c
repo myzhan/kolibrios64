@@ -23,7 +23,7 @@
 
 /* #define NB_ASM_REGS 8 */
 #define MAX_OPERANDS 3
-#define NB_SAVED_REGS 3
+#define NB_SAVED_REGS 7
 
 #define TOK_ASM_first TOK_ASM_clc
 #define TOK_ASM_last TOK_ASM_emms
@@ -151,6 +151,8 @@ typedef struct Operand {
     int8_t  reg; /* register, -1 if none */
     int8_t  reg2; /* second register, -1 if none */
     uint8_t shift;
+    uint8_t addr_size, rip;
+    uint8_t low_byte, high_byte; /* SPL..DIL require REX, AH..BH forbid it */
     ExprValue e;
 } Operand;
 
@@ -269,26 +271,31 @@ static inline int get_reg_shift(TCCState *s1)
     return shift;
 }
 
-static int asm_parse_reg(void)
+static int asm_parse_reg(Operand *op, int index)
 {
-    int reg = 0;
-    if (tok != '%')
-        goto error_32;
-    next();
+    int reg, size = 64;
+    skip('%');
     if (tok >= TOK_ASM_eax && tok <= TOK_ASM_edi) {
         reg = tok - TOK_ASM_eax;
-#ifdef TCC_TARGET_X86_64
+        size = 32;
     } else if (tok >= TOK_ASM_rax && tok <= TOK_ASM_rdi) {
         reg = tok - TOK_ASM_rax;
-#endif
-#ifdef I386_ASM_16
-    } else if (tok >= TOK_ASM_ax && tok <= TOK_ASM_di) {
-        reg = tok - TOK_ASM_ax;
-#endif
+    } else if (tok >= TOK_ASM_r8d && tok <= TOK_ASM_r15d) {
+        reg = tok - TOK_ASM_r8d + 8;
+        size = 32;
+    } else if (tok >= TOK_ASM_r8 && tok <= TOK_ASM_r15) {
+        reg = tok - TOK_ASM_r8 + 8;
+    } else if (!index && tok == TOK_ASM_rip) {
+        op->rip = 1;
+        reg = -1;
     } else {
-    error_32:
-        expect("register");
+        expect("address register");
     }
+    if (index && (reg == 4 || op->rip))
+        tcc_error("invalid index register");
+    if (op->addr_size && op->addr_size != size)
+        tcc_error("mixed address register sizes");
+    op->addr_size = size;
     next();
     return reg;
 }
@@ -299,6 +306,8 @@ static void parse_operand(TCCState *s1, Operand *op)
     int reg, indir;
     const char *p;
 
+    op->reg = op->reg2 = -1;
+    op->addr_size = op->rip = op->low_byte = op->high_byte = 0;
     indir = 0;
     if (tok == '*') {
         next();
@@ -311,12 +320,21 @@ static void parse_operand(TCCState *s1, Operand *op)
             reg = tok - TOK_ASM_al;
             op->type = 1 << (reg >> 3); /* WARNING: do not change constant order */
             op->reg = reg & 7;
+            op->high_byte = tok >= TOK_ASM_ah && tok <= TOK_ASM_bh;
             if ((op->type & OP_REG) && op->reg == TREG_XAX)
                 op->type |= OP_EAX;
             else if (op->type == OP_REG8 && op->reg == TREG_XCX)
                 op->type |= OP_CL;
             else if (op->type == OP_REG16 && op->reg == TREG_XDX)
                 op->type |= OP_DX;
+        } else if (tok >= TOK_ASM_r8b && tok <= TOK_ASM_r15) {
+            reg = tok - TOK_ASM_r8b;
+            op->reg = 8 + (reg & 7);
+            op->type = OP_REG8 << (reg >> 3);
+        } else if (tok >= TOK_ASM_spl && tok <= TOK_ASM_dil) {
+            op->reg = 4 + tok - TOK_ASM_spl;
+            op->type = OP_REG8;
+            op->low_byte = 1;
         } else if (tok >= TOK_ASM_xmm8 && tok <= TOK_ASM_xmm15) {
             op->type = OP_SSE;
             op->reg = tok - TOK_ASM_xmm8 + 8;
@@ -382,7 +400,7 @@ static void parse_operand(TCCState *s1, Operand *op)
             op->e.sym = e.sym;
         } else {
             next();
-            if (tok == '%') {
+            if (tok == '%' || tok == ',') {
                 unget_tok('(');
                 op->e.v = 0;
                 op->e.sym = NULL;
@@ -399,12 +417,12 @@ static void parse_operand(TCCState *s1, Operand *op)
         if (tok == '(') {
             next();
             if (tok != ',') {
-                op->reg = asm_parse_reg();
+                op->reg = asm_parse_reg(op, 0);
             }
             if (tok == ',') {
                 next();
                 if (tok != ',') {
-                    op->reg2 = asm_parse_reg();
+                    op->reg2 = asm_parse_reg(op, 1);
                 }
                 if (tok == ',') {
                     next();
@@ -413,7 +431,7 @@ static void parse_operand(TCCState *s1, Operand *op)
             }
             skip(')');
         }
-        if (op->reg == -1 && op->reg2 == -1)
+        if (!op->rip && op->reg == -1 && op->reg2 == -1)
             op->type |= OP_ADDR;
     }
     op->type |= indir;
@@ -511,6 +529,9 @@ static inline void asm_modrm(int reg, Operand *op, int *rip_end)
                 }
                 gen_addrpc32(VT_SYM, target, op->e.v);
                 *rip_end = ind;
+            } else if (op->rip) {
+                g(0x05 + (reg << 3));
+                gen_le32(op->e.v);
             } else {
                 g(0x04 + (reg << 3));
                 g(0x25);
@@ -799,17 +820,26 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
 
     addr32 = data32 = 0;
 #else
+    /* Check explicit register widths before stripping REX bits. The
+       shift count in CL is independent of the operand size. */
+    if (pa->instr_type & OPC_WLQ) {
+        int stack_op = opcode >= TOK_ASM_pushw && opcode <= TOK_ASM_pop;
+        for (i = 0; i < nb_ops; i++) {
+            int width = ops[i].type & OP_REG;
+            if (width && !(op_type[i] & OP_CL) &&
+                (reg_to_size[width] != s || (stack_op && s == 2)))
+                tcc_error("incorrect register size");
+            if (s == 3 && pa->op_type[i] == OPT_IMNO64 && !ops[i].e.sym &&
+                ops[i].e.v != (uint64_t)(int64_t)(int32_t)ops[i].e.v)
+                tcc_error("expected sign-extended 32-bit immediate");
+        }
+    }
+    for (i = 0; i < nb_ops; ++i)
+        if (ops[i].addr_size == 32)
+            g(0x67);
     /* generate data16 prefix if needed */
     if (s == 1 || (pa->instr_type & OPC_D16))
         g(0x66);
-#ifdef TCC_TARGET_X86_64
-    else if (s == 3) {
-        /* generate REX prefix */
-        if ((opcode != TOK_ASM_push && opcode != TOK_ASM_pop)
-            || !(ops[0].type & OP_REG64))
-            g(0x48);
-    }
-#endif
 #endif
 
     /* now generates the operation */
@@ -818,6 +848,7 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
     if (seg_prefix)
         g(seg_prefix);
 
+    unsigned opcode_rex = 0;
     v = pa->opcode;
     if ((v == 0x69 || v == 0x6b) && nb_ops == 2) {
         /* kludge for imul $im, %reg */
@@ -845,7 +876,8 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
     if (pa->instr_type & OPC_REG) {
         for(i = 0; i < nb_ops; i++) {
             if (op_type[i] & (OP_REG | OP_ST)) {
-                v += ops[i].reg;
+                opcode_rex = ops[i].reg >= 8;
+                v += ops[i].reg & 7;
                 break;
             }
         }
@@ -932,10 +964,19 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
 
     }
 
-    /* Legacy mandatory prefix, then REX, then 0F [38/3A] opcode.
-       XMM8..15 may be either ModRM field, including the r/m field
-       of an immediate shift whose reg field is an opcode extension. */
-    unsigned rex = 0;
+    /* A single REX follows all legacy prefixes. W is implicit for
+       push/pop and explicit for the widening integer moves. */
+    unsigned rex = opcode_rex;
+    int force_rex = 0, high_byte = 0;
+    if ((s == 3 && !(opcode >= TOK_ASM_pushw && opcode <= TOK_ASM_pop)) ||
+        opcode == TOK_ASM_movabsq || opcode == TOK_ASM_bswapq ||
+        (opcode == TOK_ASM_bswap && (ops[0].type & OP_REG64)) ||
+        (opcode >= TOK_ASM_movslq && opcode <= TOK_ASM_movzwq))
+        rex |= 8;
+    for (i = 0; i < nb_ops; ++i) {
+        force_rex |= ops[i].low_byte;
+        high_byte |= ops[i].high_byte;
+    }
     if (encoding > 0xffffff)
         g(encoding >> 24);
     else if (encoding > 0xffff)
@@ -944,12 +985,17 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
         Operand *rm = &ops[modrm_index];
         if (reg >= 8)
             rex |= 4;
-        if ((rm->type & OP_SSE) && rm->reg >= 8)
+        if (rm->reg >= 8)
             rex |= 1;
+        if (rm->reg2 >= 8)
+            rex |= 2;
         if ((encoding == 0x660f6e || encoding == 0x660f7e) && (rm->type & OP_REG64))
             rex |= 8;
-        if (rex)
-            g(0x40 | rex);
+    }
+    if (rex || force_rex) {
+        if (high_byte)
+            tcc_error("high byte register cannot be encoded with REX");
+        g(0x40 | rex);
     }
     if (encoding > 0xffffff)
         g(encoding >> 16);
@@ -958,8 +1004,10 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
     g(encoding);
     if (pa->instr_type & OPC_MODRM) {
         Operand *rm = &ops[modrm_index];
-        if (rm->type & OP_SSE)
+        if (rm->reg >= 8)
             rm->reg &= 7;
+        if (rm->reg2 >= 8)
+            rm->reg2 &= 7;
         asm_modrm(reg & 7, rm, &rip_end);
     }
 
@@ -1375,14 +1423,14 @@ ST_FUNC void subst_asm_operand(CString *add_str,
         snprintf(buf, sizeof(buf), "%d", (int)sv->c.i);
         cstr_cat(add_str, buf, -1);
     } else if ((r & VT_VALMASK) == VT_LOCAL) {
-        snprintf(buf, sizeof(buf), "%d(%%ebp)", (int)sv->c.i);
+        snprintf(buf, sizeof(buf), "%d(%%rbp)", (int)sv->c.i);
         cstr_cat(add_str, buf, -1);
     } else if (r & VT_LVAL) {
         reg = r & VT_VALMASK;
         if (reg >= VT_CONST)
             tcc_error("internal compiler error");
         snprintf(buf, sizeof(buf), "(%%%s)",
-                 get_tok_str(TOK_ASM_eax + reg, NULL));
+                 get_tok_str(TOK_ASM_rax + reg, NULL));
         cstr_cat(add_str, buf, -1);
     } else {
         /* register case */
@@ -1396,17 +1444,14 @@ ST_FUNC void subst_asm_operand(CString *add_str,
         else if ((sv->type.t & VT_BTYPE) == VT_SHORT)
             size = 2;
 #ifdef TCC_TARGET_X86_64
-        else if ((sv->type.t & VT_BTYPE) == VT_LLONG)
+        else if ((sv->type.t & VT_BTYPE) == VT_LLONG ||
+                 (sv->type.t & VT_BTYPE) == VT_PTR)
             size = 8;
 #endif
         else
             size = 4;
-        if (size == 1 && reg >= 4)
-            size = 4;
 
         if (modifier == 'b') {
-            if (reg >= 4)
-                tcc_error("cannot use byte register");
             size = 1;
         } else if (modifier == 'h') {
             if (reg >= 4)
@@ -1425,7 +1470,7 @@ ST_FUNC void subst_asm_operand(CString *add_str,
             reg = TOK_ASM_ah + reg;
             break;
         case 1:
-            reg = TOK_ASM_al + reg;
+            reg = reg < 4 ? TOK_ASM_al + reg : TOK_ASM_spl + reg - 4;
             break;
         case 2:
             reg = TOK_ASM_ax + reg;
@@ -1453,7 +1498,7 @@ ST_FUNC void asm_gen_code(ASMOperand *operands, int nb_operands,
     uint8_t regs_allocated[NB_ASM_REGS];
     ASMOperand *op;
     int i, reg;
-    static uint8_t reg_saved[NB_SAVED_REGS] = { 3, 6, 7 };
+    static uint8_t reg_saved[NB_SAVED_REGS] = { 3, 6, 7, 12, 13, 14, 15 };
 
     /* mark all used registers */
     memcpy(regs_allocated, clobber_regs, sizeof(regs_allocated));
@@ -1471,7 +1516,9 @@ ST_FUNC void asm_gen_code(ASMOperand *operands, int nb_operands,
                 if (tcc_state->seg_size == 16)
                     g(0x66);
 #endif
-                g(0x50 + reg);
+                if (reg >= 8)
+                    g(0x41);
+                g(0x50 + (reg & 7));
             }
         }
 
@@ -1536,7 +1583,9 @@ ST_FUNC void asm_gen_code(ASMOperand *operands, int nb_operands,
                 if (tcc_state->seg_size == 16)
                     g(0x66);
 #endif
-                g(0x58 + reg);
+                if (reg >= 8)
+                    g(0x41);
+                g(0x58 + (reg & 7));
             }
         }
     }
@@ -1562,6 +1611,12 @@ ST_FUNC void asm_clobber(uint8_t *clobber_regs, const char *str)
 #ifdef TCC_TARGET_X86_64
     } else if (reg >= TOK_ASM_rax && reg <= TOK_ASM_rdi) {
         reg -= TOK_ASM_rax;
+    } else if (reg >= TOK_ASM_r8b && reg <= TOK_ASM_r15) {
+        reg = 8 + ((reg - TOK_ASM_r8b) & 7);
+    } else if (reg >= TOK_ASM_spl && reg <= TOK_ASM_dil) {
+        reg = 4 + reg - TOK_ASM_spl;
+    } else if (reg >= TOK_ASM_al && reg <= TOK_ASM_bh) {
+        reg = (reg - TOK_ASM_al) & 3;
 #endif
     } else {
         tcc_error("invalid clobber register '%s'", str);

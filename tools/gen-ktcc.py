@@ -2,6 +2,7 @@
 """Translate the KolibriOS TinyCC 0.9.26 C sources to native fasm2."""
 import argparse
 import ktcc_simd
+import ktcc_gpr
 import ktcc_asm
 import json
 import os
@@ -375,9 +376,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             s = s.replace('sscanf(TCC_VERSION, "%d.%d.%d", &a, &b, &c);','a = 0; b = 9; c = 26;')
             s=ktcc_asm.patch(f.name,s)
             if f.name=='i386-tok.h':
-                s=ktcc_simd.tokens(s)
+                s=ktcc_gpr.tokens(ktcc_simd.tokens(s))
             if f.name=='x86_64-asm.h':
-                s=ktcc_simd.instructions(s)
+                s=ktcc_gpr.instructions(ktcc_simd.instructions(s))
                 # Native thread trampolines use SYSCALL directly.
                 marker='DEF_ASM_OP0(ud2, 0x0f0b)'
                 assert s.count(marker)==1
@@ -443,8 +444,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 #ifdef I386_ASM_16
     a32 = o32 = 0;""")
-                s=ktcc_simd.encoder(s)
+                s=ktcc_gpr.encoder(ktcc_simd.encoder(s))
             if f.name=='x86_64-gen.c':
+                s=ktcc_simd.replace_once(s, '#define NB_ASM_REGS     8', '#define NB_ASM_REGS     16')
                 s=s.replace('ft &= ~(VT_VOLATILE | VT_CONSTANT);',
                             'ft &= ~(VT_VOLATILE | VT_CONSTANT | VT_ATOMIC);')
                 # Capture the actual end of the named arguments, including

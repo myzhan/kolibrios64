@@ -42,9 +42,15 @@ answer:
 .set alias,answer
 .globl wide_calc
 wide_calc:
- movq $wide,%rax
+ movq $wide,%r8
+ movq %r8,%rax
  addq $-1,%rax
  addq $-256,%rax
+ leaq refs(%rip),%r9
+ movl $4,%r10d
+ movq (%r9,%r10,8),%r11
+ subq %r8,%r11
+ addq %r11,%rax
  ret
 .data
 .globl refs,wide

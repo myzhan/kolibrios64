@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare KTCC SIMD encodings to fasm2 and run an original FFmpeg DSP routine."""
+"""Compare KTCC GPR and SIMD encodings to fasm2 and run an original FFmpeg DSP routine."""
 import argparse
 import os
 from pathlib import Path
@@ -58,6 +58,52 @@ def instructions(work):
     for op in 'emms lfence sfence mfence pause rdtscp xgetbv vzeroupper'.split():
         add(op)
 
+    def pair(gas, fasm):
+        att.append(gas)
+        intel.append(fasm)
+
+    for i in range(8, 16):
+        a, b = f'r{i}', f'r{23-i}'
+        for suffix, width in zip('bwlq', ('b', 'w', 'd', '')):
+            pair(f'mov{suffix} %{a}{width},%{b}{width}', f'mov {b}{width},{a}{width}')
+        pair(f'pushq %{a}', f'push {a}')
+        pair(f'pop %{a}', f'pop {a}')
+        pair(f'incq %{a}', f'inc {a}')
+        pair(f'decl %{b}d', f'dec {b}d')
+        pair(f'movq (%{a}),%{b}', f'mov {b},[{a}]')
+        pair(f'movq %{b},-9(%{a},%{b},8)', f'mov [{a}+{b}*8-9],{b}')
+        pair(f'movdqu (%{a},%{b},4),%xmm{i}', f'movdqu xmm{i},[{a}+{b}*4]')
+        pair(f'movq %{a},%xmm{i}', f'movq xmm{i},{a}')
+        pair(f'movq %xmm{i},%{a}', f'movq {a},xmm{i}')
+        pair(f'movl $12345,%{a}d', f'mov {a}d,12345')
+    for reg in ('spl', 'bpl', 'sil', 'dil', 'ah', 'bh', 'ch', 'dh'):
+        pair(f'movb %{reg},%al', f'mov al,{reg}')
+        pair(f'movb $42,%{reg}', f'mov {reg},42')
+    for gas, fasm in (
+        ('movsbq %sil,%r15', 'movsx r15,sil'),
+        ('movswq %r12w,%rcx', 'movsx rcx,r12w'),
+        ('movslq %r15d,%r8', 'movsxd r8,r15d'),
+        ('movzbw %r8b,%r15w', 'movzx r15w,r8b'),
+        ('movzbl %dil,%r8d', 'movzx r8d,dil'),
+        ('movzbq %r8b,%r9', 'movzx r9,r8b'),
+        ('movzwq (%r13),%r11', 'movzx r11,word [r13]'),
+        ('movl (%r11d,%r12d,4),%r13d', 'mov r13d,[r11d+r12d*4]'),
+        ('movq (,%r12,8),%rdx', 'mov rdx,[r12*8]'),
+        ('movq $42,(%r13)', 'mov qword [r13],42'),
+        ('movq $0x123456789,%r11', 'mov r11,0x123456789'),
+        ('movq 16(%rip),%r8', 'mov r8,[rip+16]'),
+        ('movabsq $0x123456789,%r12', 'mov r12,0x123456789'),
+        ('bswap %r11', 'bswap r11'),
+        ('bswapq %r12', 'bswap r12'),
+        ('bswapl %r13d', 'bswap r13d'),
+        ('imulq $1000,%r11,%r9', 'imul r9,r11,1000'),
+        ('pushw %r9w', 'push r9w'),
+        ('popw %r9w', 'pop r9w'),
+        ('call *%r11', 'call r11'),
+        ('jmp *8(%r12,%r15,8)', 'jmp qword [r12+r15*8+8]'),
+    ):
+        pair(gas, fasm)
+
     fork = Path(os.environ.get('FASM2_DIR', suite['ROOT'].parent/'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork/'build/fasm2-bootstrap/fasmg-macos-x64')
     (work/'ref.asm').write_text('use64\n'+'\n'.join(intel)+'\n')
@@ -66,6 +112,28 @@ def instructions(work):
     code = 'void opcodes(void){__asm__("ud2;ud2;'+ ';'.join(att) +';ud2;ud2");}\n'
     return code.encode(), (work/'ref.bin').read_bytes(), att
 
+
+GPR = br"""
+static unsigned long pair[2]={3,40};
+static unsigned long read_pair(unsigned long *p, unsigned char n) {
+    unsigned long out;
+    __asm__ volatile("movq %1,%%r12; movzbq %b2,%%r13;"
+                     "leaq (%%r12,%%r13,8),%%r14; movq (%%r14),%%r15;"
+                     "movb $2,%%r8b; movzbl %%r8b,%%r11d;"
+                     "addq %%r11,%%r15; movq %%r15,%0"
+                     : "=r"(out) : "r"(p), "S"(n)
+                     : "r8b","r11d","r12","r13","r14","r15","cc","memory");
+    return out;
+}
+int main(void) {
+    unsigned long saved;
+    unsigned long original;
+    __asm__ volatile("movq %%r15,%0; movq $0x10000002a,%%r15" : "=m"(original));
+    int ok = (unsigned long)pair>0xffffffffUL && read_pair(pair,0)==5 && read_pair(pair,1)==42;
+    __asm__ volatile("movq %%r15,%0; movq %1,%%r15" : "=r"(saved) : "m"(original));
+    return ok && saved==0x10000002aUL ? 42 : 2;
+}
+"""
 
 PIXELS = br"""
 static unsigned char storage[112];
@@ -142,14 +210,18 @@ def snow(required):
 
 def check(work, bin_dir, required):
     matrix, expected, att = instructions(work)
-    inputs = {'matrix.c':matrix, 'pixels.c':PIXELS, **snow(required)}
+    inputs = {'matrix.c':matrix, 'pixels.c':PIXELS, 'gpr.c':GPR, **snow(required)}
     cases = [('-Werror -c matrix.c -o /matrix.o',0), ('-Werror pixels.c -o /pixels.bin',0),
-             ('!/pixels.bin',42)]
+             ('!/pixels.bin',42), ('-Werror gpr.c -o /gpr.bin',0), ('!/gpr.bin',42)]
     if 'snow.c' in inputs:
         cases.extend([('-Werror snow.c scalar.o oracle.o -o /snow.bin',0), ('!/snow.bin',42)])
     invalid = ['movntdq %xmm1,%xmm2','pshufd $256,%xmm3,%xmm0','pxor %mm1,%xmm3',
                'movdqa %eax,%xmm2','movaps %eax,%xmm1','prefetchnta %al',
-               'movdqu %xmm16,(%rdi)','cpuid %eax','pause %eax','vzeroupper %eax']
+               'movdqu %xmm16,(%rdi)','cpuid %eax','pause %eax','vzeroupper %eax',
+               'movb %ah,%r8b','movb %spl,%bh','movb %ah,(%r12)','movq %r16,%r9',
+               'movq (%r8,%rsp,4),%rax','movq (%r8,%eax,4),%rdx','movq (%rip,%r9),%rax',
+               'movslq %eax,%r8d','movq %r9d,%r8','pushl %r8d','add %r11w,%r12d',
+               'movq $0xffffffff,(%r10)','imulq $0x80000000,%r14,%r15']
     for i, op in enumerate(invalid):
         name = f'bad{i}.c'
         inputs[name] = f'void bad(void){{__asm__("{op}");}}'.encode()
@@ -167,7 +239,7 @@ def check(work, bin_dir, required):
     if expected != got:
         i = next((i for i,(a,b) in enumerate(zip(got,expected)) if a!=b), min(len(got),len(expected)))
         raise ValueError((i, got[i:i+16].hex(), expected[i:i+16].hex()))
-    print('PASS KTCC and fasm2 agree on',len(att),'instructions,',len(got),'bytes and 16 XMM registers')
+    print('PASS KTCC and fasm2 agree on',len(att),'instructions,',len(got),'bytes, 16 GPRs and 16 XMM registers')
     print('PASS unaligned source, lane reversal, streaming store, guards and',len(invalid),'invalid instructions')
     if 'snow.c' in inputs:
         print('PASS FFmpeg 2.8 Snow SSE2 at 12 widths, exact Clang match and two original scalar rounding differences')

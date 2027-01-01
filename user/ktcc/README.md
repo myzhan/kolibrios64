@@ -629,6 +629,20 @@ for the specific leaf. Before issuing `xgetbv` with ECX zero, check
 `bit_OSXSAVE` in leaf 1 ECX. The inline assembler also accepts
 `rdtscp`, `lfence`, `mfence`, `sfence`, `pause` and `vzeroupper`.
 
+The standalone AS frontend and inline assembler accept all 16 general
+registers including the byte, word and dword aliases of R8 through R15.
+Use 64-bit base and index registers for native pointers. Explicit 32-bit
+address registers request address-size override. Mixed widths and RSP
+as index are rejected. RIP-relative references accept a label or a literal
+displacement. AH, BH, CH and DH cannot share an instruction with a REX
+prefix. SPL, BPL, SIL and DIL require one.
+
+Explicit inline clobbers of R12 through R15 preserve the caller's
+registers. Ordinary constraints still allocate from the original eight
+registers. The extended names are available directly in the template.
+The encoding test compares 414 instructions with fasm2, exercises
+clobbers and indexed loads above 4 GiB and checks 23 invalid forms.
+
 The AT&T inline assembler accepts explicit `%xmm0` through `%xmm15`
 and their clobber names. Use `%%` for literal register names in
 extended asm. SSE2 packed operations, aligned and unaligned moves,
