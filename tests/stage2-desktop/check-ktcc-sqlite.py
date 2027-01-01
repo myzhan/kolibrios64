@@ -38,7 +38,7 @@ SELECT id FROM bounds WHERE x1<=4 AND x2>=4;
 
 def check(work, bin_dir, require_upstream):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
-    extra = {path: files[path] for path in ('/PROGRAMS/SQLITE.BIN', SDK+'LIB/LIBC.A')}
+    extra = {path: files[path] for path in ('/PROGRAMS/SQLITE.BIN', '/KOLIBRIOS/DEVELOP/SQLITE3/SQLITE3', SDK+'LIB/LIBC.A')}
     extra['/CRT.O'] = files[SDK+'LIB/CRT0.O']
     extra[ARCHIVE] = files[ARCHIVE]
     extra['/PROGRAMS/UNZ.BIN'] = files['/PROGRAMS/UNZ.BIN']
@@ -51,7 +51,7 @@ def check(work, bin_dir, require_upstream):
     src = SOURCE.lower()
     cases = [
         ('!/programs/unz.bin -h -o / '+ARCHIVE.lower(), 0, ''),
-        (cli+' --version', 0, '3.36.0'),
+        ('!/kolibrios/develop/sqlite3/sqlite3 --version', 0, '3.36.0'),
         (cli+' /data.db -read /init.sql', 0, '1|alpha|3\n4294967297|中文|9000\nok'),
         (cli+' /data.db "SELECT count(*) FROM inventory;"', 0, '2'),
         (cli+' /data.db "INSERT INTO inventory(id) VALUES(1);"', 1, 'UNIQUE constraint failed'),

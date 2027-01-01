@@ -102,9 +102,28 @@ def check_header(payload):
     return len(payload) <= 2 << 20
 
 
-def check_disk(image, targets, paths):
+def check_developer_files(disk, tup, manifest):
+    # Count explicit file destinations from all three source kinds, including
+    # prebuilt programs, SDK configuration and documentation. A rule that
+    # installs a directory or wildcard is outside this separate inventory.
+    raw = re.findall(r'^\s*\{\s*"((?:kolibrios/)?develop/[^"]+)"\s*,',
+                     tup.read_text(), re.I | re.M)
+    names = {('/' if name.lower().startswith('kolibrios/') else '/SYS/') + name.upper()
+             for name in raw if not name.endswith('/') and '*' not in name}
+    files = {path.upper(): ROOT/source for path, source in manifest.items()}
+    if not names or names - files.keys():
+        raise ValueError(f'Check explicit developer paths: {sorted(names - files.keys())}')
+    for name in sorted(names):
+        data = disk.read(name)
+        if data != files[name].read_bytes():
+            raise ValueError(f'Developer file differs: {name}')
+    print(f'Explicit developer files: {len(names)}/{len(names)} original paths')
+
+
+def check_disk(image, targets, paths, tup, manifest):
     model = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     disk = model['Fat32'](image.read_bytes(), long_names=True)
+    check_developer_files(disk, tup, manifest)
     matched = sorted(targets.keys() & paths.keys())
     if not matched:
         raise ValueError('No matching application paths')
@@ -156,7 +175,7 @@ def main():
     if args.check_map and args.check_map.read_text(encoding='utf-8') != path_map(targets, paths):
         raise ValueError('Installation paths changed. Review the --reference-map diff.')
     if args.ramdisk:
-        check_disk(args.ramdisk, targets, paths)
+        check_disk(args.ramdisk, targets, paths, args.upstream/'data/Tupfile.lua', manifest)
     catalog = (ROOT / 'kernel/desktop/classic-catalog.inc').read_text()
     pins = re.findall(r"^\s*desktop_pin [^\n]*,'([^']+)'", catalog, re.M)
     print(f'{len(binaries)} distinct application payloads, '

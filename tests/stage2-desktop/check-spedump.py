@@ -38,7 +38,7 @@ def check(art, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {k: files[k] for k in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN',
-                                       '/PROGRAMS/SPEDUMP.BIN')}
+                                       '/PROGRAMS/SPEDUMP.BIN', '/KOLIBRIOS/DEVELOP/UTILS/SPEDUMP')}
     data = stripped_pe()
     # A single raw argument can contain two consecutive spaces and can
     # extend past the end of a normal XD Pascal String.
@@ -97,6 +97,7 @@ def check(art, bin_dir):
              ('/missing.spe', b'Could not read the file.', 1)]
     cases.extend((name, b'File corrupted or invalid.', 1) for name in errors)
     commands = ['!/programs/spedump.bin ' + name for name, _, _ in cases]
+    commands[0] = '!/kolibrios/develop/utils/spedump '+cases[0][0]
     results = suite['run_batch'](art, bin_dir, manifest, commands)
     for (name, expected, status), (code, output) in zip(cases, results):
         assert code == status and expected in output, (name, code, output)
