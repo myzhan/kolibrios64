@@ -36,6 +36,7 @@ var
 
 procedure InitializeCodeGen;
 procedure FinalizeCodeGen;
+procedure AssembleImage(Stub: Pointer; HeaderSize, Padding: Integer);
 function GetCodeSize: LongInt;
 procedure PushConst(Value: LongInt);
 procedure PushRealConst(Value: Double);
@@ -165,6 +166,22 @@ var
 
   BreakCall, ContinueCall: array [1..MAXLOOPNESTING] of TBreakContinueExitCallList;
   ExitCall: TBreakContinueExitCallList;
+
+// Reuse the linked code allocation. No relocation or instruction access
+// is allowed after this point. CodeSize remains the length in bytes.
+procedure AssembleImage(Stub: Pointer; HeaderSize, Padding: Integer);
+var
+  EndCode, EndPad: Integer;
+begin
+EndCode := HeaderSize + CodeSize;
+EndPad := EndCode + Padding;
+Code := PImageBuffer(GrowBuffer(Code, CodeSize, EndPad + InitializedGlobalDataSize, CodeCapacity));
+Move(Code^[0], Code^[HeaderSize], CodeSize);
+Move(PChar(Stub)^, Code^[0], HeaderSize);
+if Padding > 0 then FillChar(Code^[EndCode], Padding, #0);
+if InitializedGlobalDataSize > 0 then
+  Move(InitializedGlobalData^[0], Code^[EndPad], InitializedGlobalDataSize);
+end;
 
 procedure FinalizeCodeGen;
 begin

@@ -45,6 +45,13 @@ begin
   if A.SizeLo <> 0 then Halt(21);
   if WriteFile(Path, B, 6, 0, 0, N) <> 0 then Halt(22);
   if WriteFile(Path, B[5], 1, 2, 0, N) <> 0 then Halt(23);
+  if K64ReplaceFile('/locked.txt', @B[0], SizeOf(B)) = 0 then Halt(24);
+  if K64ReplaceFile('/stage.bin', @B[0], -1) = 0 then Halt(25);
+  if K64ReplaceFile('/stage.bin', @B[0], SizeOf(B)) <> 0 then Halt(26);
+  if GetFileAttributes('/stage.bin', A) <> 0 then Halt(27);
+  if A.SizeLo <> SizeOf(B) then Halt(28);
+  if K64DeleteFile('/stage.bin') <> 0 then Halt(29);
+  if GetFileAttributes('/stage.bin', A) <> 5 then Halt(30);
   WriteLn('Positioned I/O OK')
 end.
 """

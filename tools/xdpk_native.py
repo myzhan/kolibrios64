@@ -89,6 +89,8 @@ def build_stage0(root, work, host, clang):
     shutil.copyfile(source/'units/SysUtils.pas', units/'SYSUTILS.pas')
     with (work/'stage0.c').open('w') as stage0:
         subprocess.run([host, '--emit-xdpk-c', 'XDPK.pas'], cwd=work, stdout=stage0, check=True)
+        # Supply host equivalents for the linker's three filesystem operations.
+        stage0.write((root/'tools/xdpk_stage0.h').read_text())
         # The generated System unit uses POSIX file operations on the host.
         # Supply the console presence query and stdout hooks from the CRT.
         stage0.write("""
@@ -186,6 +188,20 @@ def check_native_sources(source, work, units, template):
                  b'var a: array[0..3] of Word; procedure F(var b: array of Byte); begin end; begin F(a) end.'):
         compile_source(b'program Bad; '+body, False)
         assert output.read_bytes() == blob
+    # Exercise both rollback paths in the host compiler. A directory at
+    # the executable path makes rename fail after the map was published.
+    (work/'sample.pas').write_bytes(b'program Rollback; begin end.')
+    (work/'blocked.kex').mkdir()
+    debug = work/'blocked.dbg'
+    for previous in (None, b'', b'previous map'):
+        if previous is not None:
+            debug.write_bytes(previous)
+        result = subprocess.run([work/'stage0', '-g', 'sample.pas', 'blocked.kex'],
+                                cwd=work, capture_output=True)
+        assert result.returncode == 1 and b'Cannot write blocked.kex' in result.stdout, result
+        assert (debug.read_bytes() if debug.exists() else None) == previous
+        assert not list(work.glob('blocked.*.*'))
+    print('PASS Pascal host executable and debug map rollback')
     # Earlier templates lack the context loader used by native callback entries.
     # Reject the mix before truncating the existing output.
     startup = units/'startup.bin'

@@ -53,30 +53,23 @@ end;
 
 { KolDbg text symbols use full virtual addresses. The native code starts
   after the 2 KiB runtime, independent of the position of initialized data. }
-procedure WriteDebugMap(const MapName: TString; Segments: Boolean);
+procedure BuildDebugMap(var Buf: PImageBuffer; var Used: Integer; Segments: Boolean);
 const
   Digits = '0123456789ABCDEF';
 var
-  F: file;
-  Buf: array[0..16383] of Char;
-  Used, i, j, Owner, UnitIndex: Integer;
+  Capacity, i, j, Owner, UnitIndex: Integer;
   Text, Name: TString;
   LastLine: array[1..MAXUNITS] of Integer;
-
-  procedure FlushMap;
-  begin
-  if Used > 0 then BlockWrite(F, Buf, Used);
-  if IOResult <> 0 then Error('Debug output failed');
-  Used := 0;
-  end;
 
   procedure Append(const S: TString);
   var
     N: Integer;
   begin
   N := Length(S);
-  if Used + N > SizeOf(Buf) then FlushMap;
-  Move(S[1], Buf[Used], N);
+  // Reserve the line terminator with each append.
+  if Used + N + 2 > Capacity then
+    Buf := PImageBuffer(GrowBuffer(Buf, Used, Used + N + 2, Capacity));
+  Move(S[1], Buf^[Used], N);
   Inc(Used, N);
   end;
 
@@ -103,16 +96,14 @@ var
     end;
   Append(Address);
   Append(Symbol);
-  if Used + 2 > SizeOf(Buf) then FlushMap;
-  Buf[Used] := #13;
-  Buf[Used + 1] := #10;
+  Buf^[Used] := 13;
+  Buf^[Used + 1] := 10;
   Inc(Used, 2);
   end;
 
 begin
-Assign(F, MapName);
-Rewrite(F, 1);
-if IOResult <> 0 then Error('Cannot create ' + MapName);
+Buf := nil;
+Capacity := 0;
 Used := 0;
 LabelAt(EntryOffset, 'main');
 for i := 1 to NumRoutines - 1 do
@@ -157,8 +148,53 @@ for i := 1 to NumLines do
     LastLine[UnitIndex] := Lines[i].Line;
     end;
   end;
-FlushMap;
-Close(F);
+end;
+
+// Replace each complete file in one operation. Publish the executable
+// last so a failed map write cannot orphan a new executable.
+procedure PublishOutputs(const ExeName, MapName: TString; ImageSize: Integer; Segments: Boolean);
+var
+  Map, Previous: PImageBuffer;
+  Used, OldSize, Status, Count: Integer;
+  Attr: TFileAttributes;
+  F: file;
+begin
+Previous := nil;
+OldSize := -1;
+if MapName <> '' then
+  begin
+  BuildDebugMap(Map, Used, Segments);
+  Status := GetFileAttributes(@MapName[1], Attr);
+  if Status = 0 then
+    begin
+    OldSize := Attr.SizeLo;
+    if ((Attr.Attributes and 16) <> 0) or (Attr.SizeHi <> 0) or
+       (OldSize < 0) or (OldSize > MAXIMAGEBYTES) then Error('Cannot preserve ' + MapName);
+    // Keep a valid address even when restoring a zero-length file.
+    GetMem(Previous, OldSize + 1);
+    if Previous = nil then Error('Cannot preserve ' + MapName);
+    Assign(F, MapName);
+    Reset(F, 1);
+    if IOResult <> 0 then Error('Cannot read ' + MapName);
+    BlockRead(F, Previous^[0], OldSize, Count);
+    Close(F);
+    if (IOResult <> 0) or (Count <> OldSize) then Error('Cannot read ' + MapName);
+    end
+  else if Status <> 5 then Error('Cannot inspect ' + MapName);
+  if K64ReplaceFile(@MapName[1], Map, Used) <> 0 then Error('Cannot write ' + MapName);
+  FreeMem(Map);
+  end;
+if K64ReplaceFile(@ExeName[1], Code, ImageSize) <> 0 then
+  begin
+  if MapName <> '' then
+    begin
+    if OldSize < 0 then Status := K64DeleteFile(@MapName[1])
+    else Status := K64ReplaceFile(@MapName[1], Previous, OldSize);
+    if Status <> 0 then Error('Output failed and cannot restore ' + MapName);
+    end;
+  Error('Cannot write ' + ExeName);
+  end;
+if Previous <> nil then FreeMem(Previous);
 end;
 
 procedure LinkAndWriteProgram(const ExeName, MapName: TString; Smart, Segments: Boolean);
@@ -166,7 +202,6 @@ var
   Stub: TStartup;
   F: file;
   Count, Padding, RXBytes, RWBytes: Integer;
-  Pad: array[0..4095] of Byte;
 begin
 if EntryOffset < 0 then Error('Program entry point missing');
 Assign(F, Folders[2] + 'startup.bin');
@@ -194,7 +229,6 @@ if Segments then
   RXBytes := Align(2048 + Stub.CodeLength, 4096);
   if Stub.InitSize > MAXIMAGEBYTES - RXBytes then Error('Image too large');
   Padding := RXBytes - 2048 - Stub.CodeLength;
-  FillChar(Pad, SizeOf(Pad), #0);
   RWBytes := Stub.DataSize + 4096;
   // A larger BSS uses the heap. Only the initialized part needs mapping.
   if RWBytes > 256 * 1024 * 1024 then RWBytes := Stub.InitSize;
@@ -209,15 +243,7 @@ if Segments then
   Stub.CallbackABI := RXBytes;
   Stub.SegmentABI := RWBytes;
   end;
-Assign(F, ExeName);
-Rewrite(F, 1);
-if IOResult <> 0 then Error('Cannot create ' + ExeName);
-BlockWrite(F, Stub, SizeOf(Stub));
-BlockWrite(F, Code^[0], GetCodeSize);
-if Padding > 0 then BlockWrite(F, Pad, Padding);
-if InitializedGlobalDataSize > 0 then BlockWrite(F, InitializedGlobalData^[0], InitializedGlobalDataSize);
-Close(F);
-if IOResult <> 0 then Error('Output failed');
-if MapName <> '' then WriteDebugMap(MapName, Segments);
+AssembleImage(@Stub, SizeOf(Stub), Padding);
+PublishOutputs(ExeName, MapName, SizeOf(Stub) + GetCodeSize + Padding + InitializedGlobalDataSize, Segments);
 end;
 end.

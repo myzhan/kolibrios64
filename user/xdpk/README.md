@@ -161,9 +161,14 @@ routine. Use `-nosmart` to retain all generated code and data.
 With `-g`, the linker writes a KolDbg text map next to the executable
 (`/next.dbg` above). It maps `main`, live top-level routine names and
 `filename.pas:line` labels to their final virtual addresses after linking.
-Compilation errors leave existing executables and maps unchanged. The
-linker's file writes are separate, so an I/O error while writing the map
-can leave an updated executable without a current map.
+The linker builds the image in the code buffer and uses the filesystem's
+whole-file replacement operation. With debug output enabled it saves the
+previous map in memory (up to 64 MiB) and publishes the new map first.
+If the executable write fails it restores the previous map, or removes a
+newly created map. A failed rollback is reported separately. FAT32 needs
+space for the replacement while the old file is still present. The two
+updates are separate operations. A crash, media removal or concurrent
+writer between them can still leave the pair inconsistent.
 
 Keep a copy of the native `UNITS` directory beside each new compiler.
 It contains the [native units](native/units), SysUtils.pas and the 2 KiB

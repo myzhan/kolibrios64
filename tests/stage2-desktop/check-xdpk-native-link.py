@@ -75,6 +75,27 @@ end.
 """
 
 
+# Fill FAT32 using native file calls after the large-image success cases.
+# Discard the last complete block to leave room for a map and its rollback,
+# but less than two MiB for the replacement executable.
+FILL = '''program Pressure;
+uses SysUtils;
+var block: array[0..1048575] of Byte; i: Integer; path: string;
+begin
+  i := 0;
+  repeat
+    Inc(i);
+    path := '/pad' + IntToStr(i);
+  until K64ReplaceFile(@path[1], @block[0], SizeOf(block)) <> 0;
+  if i < 2 then Halt(1);
+  path := '/pad' + IntToStr(i - 1);
+  if K64DeleteFile(@path[1]) <> 0 then Halt(2);
+  if CreateFile('/empty.dbg') <> 0 then Halt(3);
+  WriteLn('disk pressure')
+end.
+'''
+
+
 # Force a writable image larger than the 256 MiB native global segment.
 LARGE_BSS = """program LargeBss;
 const seed: Integer = 39;
@@ -146,12 +167,14 @@ def check(work, bin_dir):
         manifest['/ORIG/' + unit + '.PAS'] = files[path]
     manifest['/I386/UNITS/SYSTEM.PAS'] = files[XP + 'UNITS/SYSTEM.PAS']
     manifest['/I386/HELLO.PAS'] = files[XP + 'PROJECTS2025/HELLO.PAS']
-    for name, source in [('BIG', large_data()), ('CODE', large_code()),
+    for name, source in [('FILL', FILL), ('BIG', large_data()), ('CODE', large_code()),
                          ('BSS', LARGE_BSS), ('G', PROGRAM), ('CALLBACKS', UNIT), ('PTR', POINTER),
                          ('BAD', 'program Bad; begin z := 0 end.')]:
         path = work / (name + '.pas')
         path.write_text(source)
         manifest['/' + name + '.PAS'] = path
+    for locked in ('LOCKED.DBG', 'NEW.KEX', 'EMPTY.KEX', 'BLOCK.DBG/CHILD'):
+        manifest['/' + locked] = work / 'G.pas'
     cases = [
         ('/x64.kex /g.pas -g -o /smart.kex', 0, b'XDPK: /smart.dbg'),
         ('/x64.kex -g -nosmart /g.pas /full.kex', 0, b'XDPK: /full.dbg'),
@@ -185,6 +208,17 @@ def check(work, bin_dir):
         ('/code.kex', 0, b'large code 76800'),
         ('/third.kex -segments -g /bss.pas', 0, b'XDPK: /bss.dbg'),
         ('/bss.kex', 0, b'BSS=42'),
+        ('/third.kex /g.pas -o /locked.kex', 0, b'Complete.'),
+        ('/third.kex -g /ptr.pas /locked.kex', 1, b'Cannot write /locked.dbg'),
+        ('/third.kex -g /ptr.pas /block.kex', 1, b'Cannot preserve /block.dbg'),
+        ('/third.kex -g /ptr.pas /new.kex', 1, b'Cannot write /new.kex'),
+        ('/third.kex /fill.pas', 0, b'Complete.'),
+        ('/fill.kex', 0, b'disk pressure'),
+        ('/third.kex -g /ptr.pas /empty.kex', 1, b'Cannot write /empty.kex'),
+        ('/third.kex -g /big.pas /smart.kex', 1, b'Cannot write /smart.kex'),
+        ('/third.kex /big.pas /plain.kex', 1, b'Cannot write /plain.kex'),
+        ('/smart.kex', 0, b'linked 42'),
+        ('/third.kex -g /g.pas /again.kex', 0, b'Complete.'),
     ]
     # Only the Pascal compiler and its children are invoked. Each command
     # includes an explicit executable to bypass the harness's default driver.
@@ -197,6 +231,12 @@ def check(work, bin_dir):
     full = fs.read('/FULL.KEX')
     assert smart == fs.read('/ORIG.KEX') and full == fs.read('/SYS.KEX')
     assert fs.read('/SMART.DBG') == fs.read('/ORIG.DBG')
+    assert fs.read('/LOCKED.KEX') == smart
+    for path in ('LOCKED.DBG', 'NEW.KEX', 'EMPTY.KEX', 'BLOCK.DBG/CHILD'):
+        assert fs.read('/' + path) == PROGRAM.encode()
+    assert not {'NEW.DBG', 'BLOCK.KEX'} & {e.name.upper() for e in fs.root()}
+    assert fs.read('/EMPTY.DBG') == b''
+    print('PASS read-only output, directory, absent/empty map and FAT32 out-of-space rollback')
     check_segments(fs, 'BSS', heap=True)
     assert check_segments(fs, 'BIG')[1] > 2**21
     assert check_segments(fs, 'CODE')[0] > 2**21
@@ -216,7 +256,7 @@ def check(work, bin_dir):
     seed_map = parse_map(fs.read('/THIRD.DBG'))
     assert len(seed_map) > 1000
     assert seed_map['main'] == 0x100400800 + struct.unpack_from('<I', fs.read('/X64.KEX'), 24)[0]
-    assert 'LinkRoutines' in seed_map and 'WriteDebugMap' in seed_map
+    assert 'LinkRoutines' in seed_map and 'BuildDebugMap' in seed_map and 'PublishOutputs' in seed_map
     assert len(fs.read('/ALL.KEX')) > len(fs.read('/NEXT.KEX'))
     assert smart == fs.read('/PLAIN.KEX') == fs.read('/AGAIN.KEX')
     assert fs.read('/SMART.DBG') == fs.read('/AGAIN.DBG')

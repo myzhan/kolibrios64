@@ -1622,6 +1622,8 @@ static void xp_system(void) {
     }
     XPSym *before=xp->symbols;
     xp_api("createfile",xp->integer,"c");
+    xp_api("k64replacefile",xp->integer,"cpi");
+    xp_api("k64deletefile",xp->integer,"c");
     XPType *stat=xp_api_type(NULL,xp->integer,"cb");
     stat->fields->next->type=info;
     xp_builtin("getfileattributes",stat);

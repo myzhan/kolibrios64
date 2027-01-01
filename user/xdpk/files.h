@@ -43,6 +43,13 @@ static int xp_fs_error(long status,int writing) {
 static xp_transfer xp_fs(long operation,char *path,void *p,long n,long generation,long offset) {
     return k64_call6(11,operation|(1UL<<32),(long)path,(long)p,n,generation,offset);
 }
+static int xp_k64replacefile(char *path,void *data,int bytes) {
+    if(bytes<0) return 9;
+    return xp_fs_error(xp_fs(0,path,data,bytes,k64_generation(),0).status,1);
+}
+static int xp_k64deletefile(char *path) {
+    return xp_fs_error(xp_fs(2,path,0,0,k64_generation(),0).status,1);
+}
 static int xp_createfile(char *path) {
     xp_transfer r=xp_fs(36,path,"",0,k64_generation(),0);
     return xp_fs_error(r.status,1);

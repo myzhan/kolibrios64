@@ -109,6 +109,8 @@ function K64Call(Service, Op, Arg1, Arg2, Arg3: Integer): Integer; external 'K64
 function K64Invoke(var R: TK64Regs): Integer; external 'K64';
 function ConsoleBuffered: Boolean;
 function CreateFile(Path: PAnsiChar): LongInt;
+function K64ReplaceFile(Path: PAnsiChar; Data: Pointer; Bytes: Integer): LongInt;
+function K64DeleteFile(Path: PAnsiChar): LongInt;
 function GetFileAttributes(Path: PAnsiChar; var Buffer: TFileAttributes): LongInt;
 function ReadFile(Path: PAnsiChar; var Buffer; Count, LoPos, HiPos: LongInt; var BytesRead: LongInt): LongInt;
 function WriteFile(Path: PAnsiChar; var Buffer; Count, LoPos, HiPos: LongInt; var BytesWritten: LongInt): LongInt;
@@ -391,6 +393,29 @@ begin
   R.DX.Ptr := Buf;
   R.R10.Lo := Count;
   R.R8 := Generation
+end;
+
+// Whole-file replacement uses the filesystem's staged write operation.
+// Rewrite followed by BlockWrite would truncate the old file immediately.
+function K64ReplaceFile(Path: PAnsiChar; Data: Pointer; Bytes: Integer): LongInt;
+var
+  R: TK64Regs;
+  Generation: TK64Reg;
+begin
+  if Bytes < 0 then begin Result := 9; Exit end;
+  FileGeneration(Generation);
+  FileRequest(R, 0, Path, Data, Bytes, Generation);
+  Result := FileStatus(K64Invoke(R), True)
+end;
+
+function K64DeleteFile(Path: PAnsiChar): LongInt;
+var
+  R: TK64Regs;
+  Generation: TK64Reg;
+begin
+  FileGeneration(Generation);
+  FileRequest(R, 2, Path, nil, 0, Generation);
+  Result := FileStatus(K64Invoke(R), True)
 end;
 
 function CreateFile(Path: PAnsiChar): LongInt;
