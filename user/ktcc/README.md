@@ -1986,6 +1986,15 @@ bounds each path to 4,095 bytes and descent to 256 calls. `gl_pathc`
 counts matches, excluding the leading null pointers for `GLOB_DOOFFS`.
 Release the result with `globfree`.
 
+Use `<regex.h>` for the [MenuetLibC regular expression engine](menuetlibc/regex/).
+Compile a basic or extended expression with `regcomp`, call `regexec` and
+release the compiled expression with `regfree`. Use `regerror` for errors.
+Offsets are signed 64-bit byte counts. The matcher accepts bounded patterns
+with `REG_PEND` and input slices with `REG_STARTEND`. The generator expands
+the two original copies of `engine.c` and uses unsigned 64-bit masks for
+the small matcher. Larger expressions use the byte-array matcher. Character
+classes operate on bytes and do not perform Unicode case folding.
+
 KTCC and libtcc link these units on demand. The same code is available
 in `libc.a`. [The generator](../../tools/gen-ktcc.py) checks the original
 source snapshots when the reference tree is present. It adapts DOS

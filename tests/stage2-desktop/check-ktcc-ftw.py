@@ -16,6 +16,8 @@ def check(work,bin_dir):
     archive = LIB+'LIBC.A'
     _,index = inspect(Path(files[archive]).read_bytes())
     for member,names in (('ftw','ftw'), ('fnmatch','fnmatch'), ('glob','glob globfree'),
+                         ('regcomp','regcomp'), ('regexec','regexec'),
+                         ('regerror','regerror'), ('regfree','regfree'),
                          ('getopt','getopt getopt_long getopt_long_only getsubopt optarg optind '
                                    'optopt opterr optreset suboptarg')):
         for name in names.split():
@@ -60,6 +62,7 @@ int main(void) {
     assert fs.read('/FTW.O')==fs.read('/AGAIN.O')
     assert fs.read('/WALK.BIN')==fs.read('/AGAIN.BIN')
     assert fs.read('/NEW.BIN')==fs.read('/EMBED.BIN')
+    print('PASS MenuetLibC regex captures, bounded input, backreferences and 32/64-bit boundaries')
     print('PASS Mesa getopt, long options, suboptions and MenuetLibC glob/fnmatch in all four builds')
     print('PASS guest-built KTCC reproduces the compiler, client ELF and native ftw program')
     print('PASS MenuetLibC ftw callbacks, depth, exit propagation and cleanup in both C runtimes')

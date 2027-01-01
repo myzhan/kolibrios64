@@ -108,6 +108,64 @@ for name, op in (('greater', 'GT'), ('greaterequal', 'GE'), ('less', 'LT'),
 for suffix, bt in (('f', 'FLOAT'), ('', 'DOUBLE'), ('l', 'LDOUBLE')):
     for name in ('huge_val', 'inf', 'nan'):
         fp_builtins[name+suffix] = f'k64_fp_special(VT_{bt}, {int(name == "nan")})'
+
+
+def regex_library():
+    """Expand MenuetLibC's two engine variants without requiring SDK headers at link time."""
+    directory = app/'menuetlibc/regex'
+    menuet = args.source/'programs/develop/libraries/menuetlibc'
+    header = (directory/'regex.h').read_text().replace('#ifdef __cplusplus',
+        '/* K64 adaptation: make size_t and LP64 off_t available directly. */\n'
+        '#include <sys/types.h>\n\n#ifdef __cplusplus', 1)
+    assert (app/'include/regex.h').read_text() == '\n'.join(
+        line.rstrip() for line in header.splitlines())+'\n'
+    for path in sorted(directory.iterdir()):
+        original = menuet/('include' if path.name=='regex.h' else 'src/libc/posix/regex')/path.name
+        if original.exists():
+            assert original.read_bytes()==path.read_bytes(), path
+
+    def expand(name):
+        source = (directory/name).read_text()
+        if name=='regexec.c':
+            # states1 used to be an alias for states, which is redefined
+            # to char * for the large matcher. Use an explicit LP64 word
+            # for the threshold AND every mask/shift in the small matcher.
+            small, large = source.split('/* now undo things */')
+            small = small.replace('#define\tstates\tlong', '#define\tstates\tunsigned long')
+            small = small.replace('#define\tstates1\tstates', '#define\tstates1\tunsigned long')
+            small = small.replace('#define\tonestate\tint', '#define\tonestate\tunsigned long')
+            small = small.replace('(unsigned)', '(unsigned long)').replace('1 << (n)', '1UL << (n)')
+            source = small + large
+        if name=='regex2.h':
+            # Keep strip opcodes in the original unsigned 32-bit field.
+            source = source.replace('<<OPSHIFT', 'U<<OPSHIFT')
+        return re.sub(
+            r'^#include (?:"([^"]+)"|<(regex\.h)>|<[^>]+>)',
+            lambda m: expand(m[1] or m[2]) if m[1] or m[2] else '', source, flags=re.M)
+
+    prefix = '''/* K64 adaptation of DJ Delorie's MenuetLibC regex for LP64 and standalone linking. */
+typedef unsigned long size_t;
+typedef long off_t;
+#define NULL ((void *)0)
+#define assert(expr) ((void)0)
+void *malloc(size_t);
+void *realloc(void *, size_t);
+void free(void *);
+int memcmp(const void *, const void *, size_t);
+void *memcpy(void *, const void *, size_t);
+void *memmove(void *, const void *, size_t);
+void *memset(void *, int, size_t);
+size_t strlen(const char *);
+int strcmp(const char *,const char *);
+int strncmp(const char *,const char *,size_t);
+char *strcpy(char *,const char *);
+char *strncpy(char *,const char *,size_t);
+int sprintf(char *,const char *,...);
+''' + (app/'include/limits.h').read_text() + (app/'include/ctype.h').read_text()
+    return {name:prefix + '\n' + expand(name+'.c') + '\n'
+            for name in ('regcomp','regexec','regerror','regfree')}
+
+
 def command_library():
     """Build the in-tree Mesa and MenuetLibC sources in temporary strings."""
     mesa = 'contrib/sdk/sources/Mesa/mesa-10.6.0/src/getopt/'
@@ -1761,6 +1819,7 @@ int sprintf(char *,const char *,...);
            + fmt + (app/'timefmt.c').read_text())
     ftw = menuet_ftw()
     commands = command_library()
+    commands.update(regex_library())
     command_sources = ''.join('static const char '+name+'_source[] = '+json.dumps(source)+';\n'
                               for name,source in commands.items())
     # Keep directory snapshots and the original libc error table out of

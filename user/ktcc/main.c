@@ -1309,6 +1309,10 @@ static int link_runtime(TCCState *s,const char *entry) {
        ((unresolved("glob") || unresolved("globfree")) && link_source(s,glob_source)) ||
        (unresolved("fnmatch") && link_source(s,fnmatch_source)) ||
        (unresolved("ftw") && link_source(s,ftw_source)) ||
+       (unresolved("regcomp") && link_source(s,regcomp_source)) ||
+       (unresolved("regexec") && link_source(s,regexec_source)) ||
+       (unresolved("regerror") && link_source(s,regerror_source)) ||
+       (unresolved("regfree") && link_source(s,regfree_source)) ||
        link_optional(s,dir_symbols,directory_source) ||
        link_optional(s,date_symbols,timefmt_source) ||
        link_optional(s,pipe_symbols,pipe_source) ||

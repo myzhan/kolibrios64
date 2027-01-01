@@ -3,6 +3,7 @@
 #include <getopt.h>
 #include <fnmatch.h>
 #include <glob.h>
+#include <regex.h>
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
@@ -83,8 +84,60 @@ static int files(void) {
     return 0;
 }
 
+static int expressions(void) {
+    regex_t re;
+    regmatch_t match[4];
+    char pattern[96], input[96], message[32];
+    const char bounded[]="ab.cd(";
+    CHECK(sizeof(regoff_t)==8 && sizeof(regmatch_t)==16 && sizeof(regex_t)==32);
+    CHECK(!regcomp(&re,"^(file|doc)-([[:digit:]]{2,4})$",REG_EXTENDED|REG_ICASE|REG_NEWLINE));
+    CHECK(re.re_nsub==2 && !regexec(&re,"skip\nFILE-123\nend",4,match,0));
+    CHECK(match[0].rm_so==5 && match[0].rm_eo==13);
+    CHECK(match[1].rm_so==5 && match[1].rm_eo==9);
+    CHECK(match[2].rm_so==10 && match[2].rm_eo==13);
+    CHECK(match[3].rm_so==-1 && match[3].rm_eo==-1);
+    CHECK(regexec(&re,"doc-12",0,NULL,REG_NOTBOL)==REG_NOMATCH);
+    regfree(&re);
+
+    CHECK(!regcomp(&re,"^\\([a-z]*\\):\\1$",REG_BASIC));
+    CHECK(!regexec(&re,"abc:abc",2,match,0) && match[1].rm_eo==3);
+    CHECK(regexec(&re,"abc:def",0,NULL,0)==REG_NOMATCH);
+    regfree(&re);
+
+    re.re_endp=bounded+5;
+    CHECK(!regcomp(&re,bounded,REG_EXTENDED|REG_PEND));
+    match[0].rm_so=2;
+    match[0].rm_eo=7;
+    CHECK(!regexec(&re,"xxab\0cdyy",1,match,REG_STARTEND));
+    CHECK(match[0].rm_so==2 && match[0].rm_eo==7);
+    regfree(&re);
+
+    /* A dot per state avoids the literal substring shortcut. Include
+       exactly 64 states (two end markers) and the first large matcher. */
+    for(int n=29;n<=70;n++) {
+        memset(pattern,'.',n);
+        memset(input,'x',n);
+        pattern[n]=input[n]=0;
+        CHECK(!regcomp(&re,pattern,REG_EXTENDED));
+        CHECK(!regexec(&re,input,1,match,0) && match[0].rm_eo==n);
+        CHECK(regexec(&re,input+1,0,NULL,0)==REG_NOMATCH);
+        regfree(&re);
+    }
+    CHECK(!regcomp(&re,"[x]",REG_NOSPEC|REG_NOSUB));
+    CHECK(!regexec(&re,"a[x]",0,NULL,0));
+    CHECK(regexec(&re,"x",0,NULL,0)==REG_NOMATCH);
+    regfree(&re);
+    CHECK(regcomp(&re,"(",REG_EXTENDED)==REG_EPAREN);
+    CHECK(regerror(REG_EPAREN|REG_ITOA,&re,NULL,0)==sizeof("REG_EPAREN"));
+    CHECK(regerror(REG_EPAREN|REG_ITOA,&re,message,4)==sizeof("REG_EPAREN"));
+    CHECK(!strcmp(message,"REG"));
+    CHECK(regerror(REG_EPAREN|REG_ITOA,&re,message,sizeof(message))==sizeof("REG_EPAREN"));
+    CHECK(!strcmp(message,"REG_EPAREN"));
+    return 0;
+}
+
 int main(void) {
-    if(options() || files()) return 1;
+    if(options() || files() || expressions()) return 1;
     puts("KTCC command SDK OK");
     return 0;
 }
