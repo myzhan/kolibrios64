@@ -47,6 +47,19 @@ SOURCE = br'''
 } while(0)
 static int seen;
 static int side(int x) { ++seen; return x; }
+#define BUFFER(T) do { \
+    T data[3]={19,47,83}, from=51, to[3]={9,0,7}, want=50; \
+    __atomic_load(data+1,to+1,ACQ); \
+    if (to[1]!=47) return 30; \
+    __atomic_store(data+1,&from,REL); \
+    if (data[1]!=51 || from!=51) return 31; \
+    from=27; \
+    __atomic_exchange(data+1,&from,to+1,AR); \
+    if (data[1]!=27 || to[1]!=51 || from!=27) return 32; \
+    if (__atomic_compare_exchange(data+1,&want,to+1,0,SC,ACQ) || want!=27 || data[1]!=27) return 33; \
+    if (!__atomic_compare_exchange(data+1,&want,to+1,0,SC,ACQ) || want!=27 || data[1]!=51) return 34; \
+    if (data[0]!=19 || data[2]!=83 || to[0]!=9 || to[2]!=7) return 35; \
+} while(0)
 int check(void) {
     int i=0, a[3]={14,8,0}, expected=5;
     int *volatile p=a, *e=a+1;
@@ -89,6 +102,26 @@ int check(void) {
     __atomic_thread_fence(side(SC));
     __atomic_signal_fence(side(ACQ));
     if (seen!=9) return 26;
+    BUFFER(unsigned char);
+    BUFFER(short);
+    BUFFER(float);
+    BUFFER(double);
+    BUFFER(unsigned long);
+    struct __attribute__((aligned(8))) pair { unsigned key, value; };
+    struct pair old={7,31}, newval={9,42}, out, other={7,30};
+    seen=0;
+    __atomic_exchange(&old+side(0),&newval+side(0),&out+side(0),side(AR));
+    if (seen!=4 || out.key!=7 || out.value!=31 || old.key!=9 || old.value!=42) return 36;
+    if (__atomic_compare_exchange(&old,&other,&out,side(0),side(SC),side(ACQ)) ||
+        seen!=7 || other.key!=9 || other.value!=42) return 37;
+    if (!__atomic_compare_exchange(&old,&other,&out,0,SC,ACQ) || old.key!=7 || old.value!=31) return 38;
+    union raw { unsigned long bits; double fp; } word={0x7ff8000001234567UL}, copy;
+    __atomic_load(&word,&copy,SC);
+    if (copy.bits!=word.bits) return 39;
+    int *next=a+2, *oldptr;
+    __atomic_store(&p,&next,SC);
+    __atomic_load(&p,&oldptr,SC);
+    if (oldptr!=next || p!=a+2) return 40;
     return 42;
 }
 '''
@@ -98,8 +131,8 @@ EMBED = br'''
 int main(void) {
     TCCState *s=tcc_new();
     if(!s || tcc_set_output_type(s,TCC_OUTPUT_MEMORY) ||
-       tcc_compile_string(s,"int f(void){ long x=39;"
-          "return __atomic_add_fetch(&x,3,__ATOMIC_SEQ_CST); }") ||
+       tcc_compile_string(s,"int f(void){ long x=39,y=7,z;"
+          "__atomic_exchange(&x,&y,&z,5);return __atomic_add_fetch(&z,3,5); }") ||
        tcc_relocate(s,TCC_RELOCATE_AUTO)) return 1;
     int (*f)(void)=tcc_get_symbol(s,"f");
     int n=f?f():2;
@@ -208,6 +241,11 @@ def check(work, binary, host):
         '__atomic_compare_exchange_n(&x,&s,1,0,5,1)', '__atomic_compare_exchange_n(&x,&ro,1,0,5,0)',
         '__atomic_compare_exchange_n(&x,&x,1,0,2,5)', '__atomic_compare_exchange_n(&x,&x,1,0,5,3)',
         '__sync_fetch_and_add(&d,1)', '__sync_lock_release(&ro)', '__sync_synchronize(0)',
+        '__atomic_load(&x,&ro,5)', '__atomic_store(&ro,&x,5)', '__atomic_store(&x,3,5)',
+        '__atomic_exchange(&x,&x,&s,5)', '__atomic_compare_exchange(&x,&x,&s,0,5,2)',
+        '__atomic_load(&x,&x,3)', '__atomic_store(&x,&x,2)',
+        'struct rec {char b[3];} a,b; __atomic_load(&a,&b,0)',
+        'struct pair {long a,b;} a,b; __atomic_store(&a,&b,5)',
     ]
     for i, expr in enumerate(invalid):
         inputs[f'bad{i}.c'] = ('void f(void){int x;const int ro=1;short s;double d;'+expr+';}').encode()

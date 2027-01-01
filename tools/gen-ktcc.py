@@ -85,6 +85,8 @@ overflow_builtins += [(sign+op+suffix+'_overflow', op.upper(),
                        kind + (' | VT_UNSIGNED' if sign == 'u' else ''))
                       for op in ('add', 'sub', 'mul') for sign in ('s', 'u')
                       for suffix, kind in (('', 'VT_INT'), ('l', 'VT_LLONG'), ('ll', 'VT_LLONG'))]
+generic_atomics = {'atomic_load': 'LOAD', 'atomic_store': 'STORE',
+                   'atomic_exchange': 'EXCHANGE', 'atomic_compare_exchange': 'CAS_EXPECT'}
 atomic_builtins = {
     'c11_atomic_init': 'INIT', 'c11_atomic_store': 'STORE', 'c11_atomic_load': 'LOAD',
     'c11_atomic_exchange': 'EXCHANGE', 'c11_atomic_compare_exchange_strong': 'CAS_EXPECT',
@@ -96,6 +98,7 @@ atomic_builtins = {
     'atomic_store_n': 'STORE', 'atomic_exchange_n': 'EXCHANGE',
     'atomic_compare_exchange_n': 'CAS_EXPECT', 'atomic_thread_fence': 'FENCE',
     'atomic_signal_fence': 'SIGNAL', 'atomic_test_and_set': 'TEST', 'atomic_clear': 'CLEAR',
+    **generic_atomics,
 }
 for op in ('add', 'sub', 'and', 'or', 'xor', 'nand'):
     if op != 'nand':
@@ -1203,7 +1206,7 @@ static void k64_mixed_va(CType *type, int gp_offset, int align);
                     for name, op, kind in overflow_builtins))
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_k64_{name}: k64_atomic(K64_A_{op}, '
-                    f'{2 if name.startswith("c11_") else int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
+                    f'{3 if name in generic_atomics else 2 if name.startswith("c11_") else int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
                     for name, op in atomic_builtins.items()))
                 s=insert_gen('    case TOK_builtin_expect:', before=''.join(
                     f'    case TOK_builtin_{name}:\n' for name in control_builtins)+
@@ -1464,8 +1467,9 @@ static void k64_atomic_assign(int op, int post);
 ''')
                 s=insert_gen('    type->t = t;\n    return type_found;', before='''    if ((t & VT_ATOMIC) && ((t & (VT_ARRAY | VT_VLA)) ||
         (!is_integer_btype(t & VT_BTYPE) && (t & VT_BTYPE) != VT_BOOL &&
-         (t & VT_BTYPE) != VT_PTR && (t & VT_BTYPE) != VT_ENUM)))
-        tcc_error("expected a scalar integer or pointer atomic type");
+         (t & VT_BTYPE) != VT_PTR && (t & VT_BTYPE) != VT_ENUM &&
+         (t & VT_BTYPE) != VT_FLOAT && (t & VT_BTYPE) != VT_DOUBLE)))
+        tcc_error("unsupported atomic object type");
 ''')
                 s=insert_gen('            qualifiers |= VT_CONSTANT;\n            goto redo;', after='''
         case TOK_K64_ATOMIC:

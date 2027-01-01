@@ -89,6 +89,38 @@ int check(void)
     if ((h*=65535)!=65535 || (h*=2)!=65534 || h!=65534 || (b*=4)!=-12 || b!=-12) return 21;
     if (atomic_exchange(&q,data)!=data+3 || q!=data) return 22;
     if ((ready-=1)!=0 || ready || (ready+=1)!=1 || !ready) return 23;
+    volatile _Atomic(float) f;
+    _Atomic double values[2];
+    union bits { unsigned long u; double d; } before, after;
+    atomic_init(&f,1.25);
+    if (atomic_exchange(&f,2.5f)!=1.25f || atomic_load(&f)!=2.5f) return 24;
+    float want=1;
+    if (atomic_compare_exchange_strong(&f,&want,7) || want!=2.5f ||
+        !atomic_compare_exchange_strong(&f,&want,3.5) || f!=3.5f) return 25;
+    if ((f=1.5f)!=1.5f || f++!=1.5f || --f!=1.5f || (f*=2)!=3 ||
+        (f/=0.5)!=6 || (f-=1.25f)!=4.75f || f!=4.75f) return 26;
+    atomic_store_explicit(&values[0],-0.0,memory_order_release);
+    before.u=0;
+    if (atomic_compare_exchange_strong(values,&before.d,2.0) ||
+        before.u!=0x8000000000000000UL) return 27;
+    before.u=0x7ff8000000012345UL;
+    after.d=atomic_exchange_explicit(values,before.d,memory_order_acq_rel);
+    if (after.u!=0x8000000000000000UL) return 28;
+    after.d=atomic_load_explicit(values,memory_order_acquire);
+    if (after.u!=before.u || !atomic_compare_exchange_strong(values,&before.d,3.0)) return 29;
+    values[1]=7.25;
+    side=0;
+    if ((values[bump(1)] += bump(2))!=9.25 || side!=2 || values[1]!=9.25) return 30;
+    if (atomic_load(values)+atomic_exchange(values+1,0.0)!=12.25) return 31;
+    n=10;
+    if ((n*=1.75)!=17 || (n/=1.125)!=15 || n!=15) return 32;
+    if (sizeof(atomic_load(&f))!=4 || sizeof(atomic_exchange(values,8))!=8 || values[0]!=3.0)
+        return 33;
+    if (atomic_fetch_add(&f,0.25f)!=4.75f || atomic_fetch_sub(&f,2.5f)!=5.0f || f!=2.5f)
+        return 34;
+    side=0;
+    if (atomic_fetch_add_explicit(values+bump(0),bump(4),bump(0))!=3.0 ||
+        side!=3 || atomic_fetch_sub(values,0.75)!=7.0 || values[0]!=6.25) return 35;
     atomic_signal_fence(memory_order_seq_cst);
     atomic_thread_fence(memory_order_acq_rel);
     return 42;
@@ -100,8 +132,8 @@ EMBED = br'''
 int main(void) {
     TCCState *s=tcc_new();
     if(!s || tcc_set_output_type(s,TCC_OUTPUT_MEMORY) ||
-       tcc_compile_string(s,"int f(void){ _Atomic long x=39;"
-          "return x+=3; }") ||
+       tcc_compile_string(s,"int f(void){ _Atomic long x=36; _Atomic double y=1.5;"
+          "return (x+=3)+(int)(y*=2); }") ||
        tcc_relocate(s,TCC_RELOCATE_AUTO)) return 1;
     int (*f)(void)=tcc_get_symbol(s,"f");
     int n=f?f():2;
@@ -120,6 +152,8 @@ static int protected;
 static volatile _Atomic long total;
 static atomic_int count;
 static atomic_uint product = 1;
+static _Atomic double sum;
+static _Atomic float units;
 static void worker(void) {
     int i;
     while (!atomic_load_explicit(&start,memory_order_acquire)) _ksys_thread_yield();
@@ -127,6 +161,8 @@ static void worker(void) {
         atomic_fetch_add_explicit(&total,0x100000001L,memory_order_relaxed);
         ++count;
         product *= 3u;
+        atomic_fetch_add_explicit(&sum,0.25,memory_order_relaxed);
+        units++;
         while (atomic_flag_test_and_set_explicit(&lock,memory_order_acquire))
             _ksys_thread_yield();
         protected++;
@@ -144,7 +180,7 @@ int main(void) {
     while (_ksys_get_thread_slot(tid)) _ksys_thread_yield();
     free(stack);
     for (i=0;i<20000;i++) expected *= 3u;
-    return product==expected && protected==20000 && count==20000 &&
+    return sum==5000 && units==20000 && product==expected && protected==20000 && count==20000 &&
            total==20000*0x100000001L ? 42 : 3;
 }
 '''
@@ -163,7 +199,10 @@ def check(work, binary, host):
               'thread.c': THREAD, 'start.c': b'int check(void);int _start(char *p){return check();}\n'}
     invalid = [
         '_Atomic(int[4]) x', '_Atomic(int ()) f', '_Atomic(_Atomic(int)) a',
-        '_Atomic(const int) a', '_Atomic(double) x', 'struct S { atomic_int a:1; }',
+        '_Atomic(const int) a', '_Atomic(long double) x', 'struct S { atomic_int a:1; }',
+        '_Atomic(float) x; x|=1', '_Atomic double d; d%=2',
+        '_Atomic(float) f; double want; atomic_compare_exchange_strong(&f,&want,1.0)',
+        '_Atomic(double) d; atomic_fetch_xor(&d,1)',
         'atomic_int x; short i; atomic_compare_exchange_strong(&x,&i,0)',
         'atomic_int x; atomic_load_explicit(&x,memory_order_release)',
         'atomic_int x; atomic_store_explicit(&x,2,memory_order_acquire)',
@@ -196,6 +235,19 @@ int main(void) {
 }
 '''
     cases.append(('-run lock.c', 42))
+    # Clang 18 lowers integer -= double to an integer atomicrmw after
+    # truncating the RHS. Check KTCC against the full C expression.
+    inputs['promote.c'] = br'''
+int main(void) {
+    _Atomic int n=17;
+    volatile double a=1.25;
+    int expected=(int)(17-a);
+    if ((n-=a)!=expected || n!=15) return 1;
+    n=-17;
+    return (n+=a)==(int)(-17+a) && n==-15 ? 42 : 2;
+}
+'''
+    cases.append(('-run promote.c', 42))
     # Exercise the unchanged newlib header with KTCC's LP64 integer types.
     source = suite['REFERENCE'].resolve().parents[2]
     upstream = source/'contrib/sdk/sources/newlib/libc/include/stdatomic.h'

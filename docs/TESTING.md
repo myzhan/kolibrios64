@@ -1156,7 +1156,7 @@ python3 -B tools/gen-ktcc-defs.py --check
 python3 -B tests/stage2-desktop/check-packaged-desktop.py build/ktcc-packaged --bin-dir build/fasm2 --ramdisk build/fs-v1/disk-desktop.img --ktcc-module
 python3 -B drivers/audio/generate.py --check
 python3 -B tests/stage2-desktop/check-ktcc-sound.py --device hda --bin-dir build/fasm2
-for test in alignas mixed varargs cli run options stdio tcclib libc object import shared clayer-libs con-gets2 con-input stat descriptors ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
+for test in alignas atomic stdatomic mixed varargs cli run options stdio tcclib libc object import shared clayer-libs con-gets2 con-input stat descriptors ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
 do
     python3 -B "tests/stage2-desktop/check-ktcc-$test.py" --bin-dir build/fasm2 || exit 1
 done
@@ -1165,6 +1165,8 @@ done
 | 专项 | 验证内容 |
 | --- | --- |
 | alignas | 用 Clang 与 KTCC 双向传递高对齐结构体，对照 ELF64 节和对象地址，并用自举编译器验证局部变量、变长数组、重复声明及错误处理。 |
+| atomic | GNU 通用原子操作用指针传入值和输出位置。核对 1、2、4、8 字节传送、结构体、联合体、比较失败回写、邻接保护值和参数单次求值。 |
+| stdatomic | 用 Clang 和 KTCC 编译同一组 C11 调用。检查浮点正负零、NaN 位模式、混合精度运算、比较交换与失败回写。两线程各更新单精度和双精度计数器 10,000 次，并核对整数、指针和锁。另在 KTCC 单测中用完整表达式验证整数原子对象与小数作加减法时的截断顺序。 |
 | mixed | 混合整数和浮点字段、寄存器不足时的整对象栈传递、返回值及变参副本。 |
 | varargs | 对照 Clang 与原版 MenuetLibC，验证寄存器保存区、栈参数和变参访问。 |
 | options | 编译选项、字符符号、头文件选择、C99 扩展、GNU 汇编预处理、ELF COMMON 合并、无标准库入口及 10 个错误路径。 |

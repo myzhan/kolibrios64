@@ -718,11 +718,25 @@ compound assignments retry LOCK CMPXCHG with a saved address and right
 operand. C11 pointer arithmetic counts elements, including negative
 offsets. The lock-free query checks both size and natural alignment.
 
-The supported atomic objects are naturally aligned integers,
-booleans, enums and pointers up to eight bytes. Atomic floating-point
-and aggregate objects, bit-fields, 16-byte values, pointer arithmetic
-on variable-length array types and compound updates with a floating
-right operand remain unsupported. The guest regression
+For `_Atomic(float)` and `_Atomic(double)`, loads, stores, exchange and
+compare-exchange transfer the exact IEEE bits. Compare-exchange distinguishes
+positive and negative zero and matches identical NaN payloads. Floating
+increment, decrement, compound arithmetic and the `atomic_fetch_add` and
+`atomic_fetch_sub` extensions use a CMPXCHG retry loop. The address and
+operand are evaluated once. A mixed compound expression converts its result
+back to the destination type after arithmetic.
+
+GNU `__atomic_load(p,out,order)`, `__atomic_store(p,in,order)`,
+`__atomic_exchange(p,in,out,order)` and
+`__atomic_compare_exchange(p,expected,in,weak,success,failure)` also
+accept pointers to fixed-size structures and unions. The target must be
+aligned to its size of 1, 2, 4 or 8 bytes. The other buffers point to the
+same object type. Comparison includes padding bytes. On failure the
+observed representation is copied to `*expected`.
+
+C11 atomic aggregates, bit-fields, 16-byte values, `long double` objects
+and pointer arithmetic on variable-length array types remain unsupported.
+The guest regression
 `tests/stage2-desktop/check-ktcc-stdatomic.py` checks native instructions,
 object equality across bootstrap stages and two competing threads.
 
