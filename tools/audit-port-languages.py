@@ -494,7 +494,9 @@ def check_code(payload, entry, seen, generated):
             raise ValueError(f'{entry}: missing CEdit line index or navigation')
         codec = entry.with_name('Codec.ob07.in').read_text()
         if not all(marker in codec for marker in
-                   ('(* Encodings.InitCP866 *)', '(* RW.input *)', '(* RW.output *)', 'CodecDocument* (')):
+                   ('(* Encodings.InitCP866 *)', '(* Encodings.InitCP1251 *)', '(* RW.input *)',
+                    '(* RW.output *)', 'PROCEDURE ReadAs(', 'PROCEDURE KeyBytes(',
+                    'getCharCP1251(src,fromPage)', 'CodecDocument* (')):
             raise ValueError(f'{entry}: missing CEdit document codec')
         for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate', 'cedit_codec'):
             if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
