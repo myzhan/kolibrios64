@@ -499,11 +499,16 @@ def check_code(payload, entry, seen, generated):
                     'getCharCP1251(src,fromPage)', 'CodecDocument* (')):
             raise ValueError(f'{entry}: missing CEdit document codec')
         tabs = entry.with_name('Tabs.ob07.in').read_text()
+        layout = entry.with_name('TabLayout.ob07.in').read_text()
         labels = entry.with_name('Labels.ob07.in').read_text()
         block = entry.with_name('BlockCommit.ob07.in').read_text()
         if (not all(marker in tabs for marker in
                     ('(* Tabs.switch *)', '(* CEdit.insert *)', '(* CEdit.closeFile *)',
-                     '(* CEdit.getFileNum *)', 'TabDocument* ('))
+                     '(* CEdit.getFileNum *)', '(* TabLayout.ob07.in *)', 'TabDocument* ('))
+                or not all(marker in layout for marker in
+                           ('(* Tabs.setArea *)', '(* Tabs.DblClicked *)', '(* Tabs.scroll *)',
+                            '(* Tabs.tabWidth *)', '(* Tabs.Width *)', '(* Tabs.draw *)',
+                            '(* CEdit.MouseEvent *)', 'PROCEDURE HitTab(', 'PROCEDURE NewByClick('))
                 or not all(marker in labels for marker in ('(* Text.toggleLabel *)', '(* Text.gotoLabel *)'))
                 or 'PROCEDURE CommitBlock(' not in block):
             raise ValueError(f'{entry}: missing CEdit tab management or bookmark handling')
