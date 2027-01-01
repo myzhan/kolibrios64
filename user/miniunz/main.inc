@@ -1,4 +1,4 @@
-; K64 entry and SysV bridges to the shared Unz name decoder and extractor.
+; SysV entry and bridges to shared codecs.
 include '../common/console.inc'
 
 start:
@@ -19,58 +19,31 @@ native_call:
         syscall
         ret
 
-; The shared routines use the GUI's register conventions. Preserve the
-; caller's nonvolatile registers and pass a member in RBP to zip_extract.
-mini_decode:
-        lea     rax,[zip_decode_name]
-        jmp     mini_invoke
-; The existing extra-field scanner is also used for Unicode paths and
-; ZIP64 local sizes. Return the bounded ZIP64 payload and its length.
-mini_zip64_extra:
-        push    rdi
-        mov     eax,1
-        call    zip_find_extra
-        pop     rdx
-        test    eax,eax
-        jnz     .none
-        mov     [rdx],ecx
-        mov     rax,rdi
-        ret
-.none:
-        xor     eax,eax
-        ret
-mini_destination:
-        lea     rax,[zip_check_output]
-        jmp     mini_invoke
-mini_extract:
-        lea     rax,[zip_extract]
-mini_invoke:
+; UTF-8 scalar validation takes RSI and ECX.
+mini_utf8:
+        mov     ecx,esi
+        mov     rsi,rdi
+        jmp     utf8_validate
+
+; The codecs receive the member in RBP. Keep the caller's frame intact.
+mini_begin_input:
         push    rbp
-        push    rbx
-        push    r12
-        push    r13
-        push    r14
-        push    r15
-        sub     rsp,8
         mov     rbp,rdi
-        call    rax
-        add     rsp,8
-        pop     r15
-        pop     r14
-        pop     r13
-        pop     r12
-        pop     rbx
+        call    mini_cipher
         pop     rbp
         ret
 
-; zip_extract calls here after zip_target validated every component.
-; R15 points past the destination prefix. RDI points to the final NUL.
-; At this nested call RSP is aligned for the SysV CALL below.
-mini_prepare:
-        mov     rdx,rdi
-        mov     rsi,r15
-        mov     rdi,rbp
-        call    mini_prepare_target
+mini_next_byte:
+        push    rbp
+        mov     rbp,rdi
+        cmp     word [rbp+member_method],0
+        je      .stored
+        call    inflate_next
+        jmp     .done
+.stored:
+        call    inflate_source_byte
+.done:
+        pop     rbp
         ret
 
 ; Match driver.c to the record shared with Unz and KFar.
@@ -85,6 +58,9 @@ assert member_path = 33 + PATH_BYTES & MEMBER_BYTES = 8232
 assert MEMBER_LIMIT = 2048 & TAIL_BYTES = 65557
 assert SYS_OPEN = 4 & SYS_CLOSE = 6 & SYS_SEEK = 7
 assert SYS_SYSTEM = 13 & SYSTEM_HEAP_RESIZE = 57
+
+assert CHUNK_BYTES = 4096 & SYS_MUTATE = 11
+assert MUTATE_SET_FILE_INFO = 12 & FILE_INFO_SET_MODIFIED = 8 & FILE_INFO_MODIFIED = 12
 
 include 'core.inc'
 include 'driver.inc'

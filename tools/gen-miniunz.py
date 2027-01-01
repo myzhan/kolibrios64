@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Build the original MiniUnz dispatch, directory reader and K64 adapter."""
+"""Compile MiniUnz dispatch, member paths and ZIP header readers for K64."""
 import argparse
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 
 from native_fasm import compile_c, fasm_source
@@ -29,14 +30,23 @@ def directory_reader(source):
     # validates every variable-length span before it is read.
     parts = [
         source[:source.index('/* Decryption')],
-        source[source.index('#define SIZECENTRALDIRITEM'):source.index('#define SIZEZIPLOCALHEADER')],
+        source[source.index('#define SIZECENTRALDIRITEM'):source.index('const char unz_copyright')],
         routines('local int unzlocal_getByte OF', '#ifdef  CASESENSITIVITYDEFAULT_NO'),
         routines('local void unzlocal_DosDateToTmuDate', 'extern int ZEXPORT unzGetCurrentFileInfo'),
         routines('extern int ZEXPORT unzGoToFirstFile', '  Try locate the file'),
+        routines('local int unzlocal_CheckCurrentFileCoherencyHeader',
+                 'extern int ZEXPORT unzOpenCurrentFile3'),
     ]
     reader = '\n'.join(parts)
     for name in ('First', 'Next'):
         reader = once(reader, 'extern int ZEXPORT unzGoTo'+name+'File', 'static int central_'+name.lower())
+    # The classic check still compares all ordinary sizes. K64 resolves
+    # each ZIP64 sentinel and checks its full value in check_local().
+    for size in ('compressed_size', 'uncompressed_size'):
+        test = '(uData!=s->cur_file_info.'+size+')'
+        reader = once(reader, test, '(uData!=UINT32_MAX && '+test+')')
+    reader = once(reader, 'local int unzlocal_CheckCurrentFileCoherencyHeader',
+                  'local __attribute__((noinline)) int unzlocal_CheckCurrentFileCoherencyHeader')
     # In the upstream short/long readers a failed getByte still contributes
     # its temporary byte to an unused partial result. Define it on failure.
     return once(reader, 'unsigned char c;\n    int err = (int)ZREAD',
@@ -53,8 +63,10 @@ def compile_driver(clang):
     types += backend[backend.index('typedef struct unz_file_info_internal_s'):
                      backend.index('/* file_in_zip_read_info_s')]
     source = (ZIP/'upstream/miniunz.c').read_text()
-    # Replace host filesystem I/O at the single-member boundary. The
-    # original outer loops still own iteration, selection and status.
+    # Patch only the member routine and its directory helper. The original
+    # loops still own iteration, selection, basename handling and status.
+    members = source[source.index('int makedir ('):source.index('void do_banner()')]
+    members += source[source.index('int do_extract_currentfile('):source.index('int do_extract(')]
     flows = source[:source.index('#include <stdio.h>')]
     flows += source[source.index('#define CASESENSITIVITY'):source.index('#define WRITEBUFFERSIZE')]
     flows += source[source.index('int do_list('):source.index('int do_extract_currentfile(')]
@@ -65,6 +77,12 @@ def compile_driver(clang):
         work = Path(folder)
         (work/'archive-info.h').write_text('#define Z_ERRNO (-1)\n'+types)
         (work/'upstream-flows.inc').write_text(flows)
+        (work/'upstream-members.inc').write_text(members)
+        subprocess.run(['patch', '-s', '-f', '-F', '0', 'upstream-members.inc'], cwd=work,
+                       input=(APP/'member.patch').read_bytes(), check=True)
+        table = ','.join(str(ord(c)) for c in bytes(range(128, 256)).decode('cp437'))
+        (work/'cp437.inc').write_text('static const uint16_t cp437[128]={'+table+'};\n')
+        shutil.copyfile(APP/'extract.h', work/'extract.h')
         (work/'upstream-directory.inc').write_text(directory_reader(backend))
         shutil.copyfile(APP/'directory.h', work/'directory.h')
         shutil.copyfile(ZIP/'zip-cli.h', work/'zip-cli.h')
@@ -73,11 +91,16 @@ def compile_driver(clang):
             '-std=c11', '-Werror', '-Wno-deprecated-non-prototype', '-Wno-dangling-else'))
     generated = fasm_source(asm, 'mini_driver', 'ZIP_CLI_BSS')
     # Both the existing options code and the driver must remain free of
-    # private BSS. Unz provides the per-process state to both units.
+    # private BSS. miniunz.asm provides per-process state to both units.
     for text in (generated, (APP/'core.inc').read_text()):
         if 'rb ' in text.split('virtual at ZIP_CLI_BSS\n', 1)[1]:
             raise ValueError('Allocate separate storage for MiniUnz C globals')
-    return '; MiniUnz 1.01e by Gilles Vollant, adapted by tools/gen-miniunz.py\n'+generated
+    # Keep the exact inflate_source_byte ABI and the same refill routine
+    # as Unz, without linking the GUI extractor or its second parser.
+    stream = (ROOT/'user/unz/extract.inc').read_text()
+    stream = stream[stream.index('inflate_source_byte:'):]
+    return ('; MiniUnz 1.01e by Gilles Vollant, adapted by tools/gen-miniunz.py\n'
+            + generated + '\n; Shared input adapter from user/unz/extract.inc.\n' + stream)
 
 
 if __name__ == '__main__':

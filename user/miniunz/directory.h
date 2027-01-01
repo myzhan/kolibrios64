@@ -4,19 +4,17 @@
 typedef unsigned char Byte;
 enum {
     OPEN_FILE=4, CLOSE_FILE=6, SEEK_FILE=7, SYSTEM=13, HEAP_RESIZE=57,
-    END_SIZE=22, TAIL_SIZE=65535+END_SIZE, MAX_MEMBERS=2048, CENTRAL_SIZE=46
+    END_SIZE=22, TAIL_SIZE=65535+END_SIZE, MAX_MEMBERS=2048, CENTRAL_SIZE=46, LOCAL_SIZE=30
 };
 extern Byte header[CENTRAL_SIZE],tail[TAIL_SIZE],zip_extra[65535];
-extern uint32_t dir_begin,dir_end,zip_extra_len;
+extern uint32_t dir_begin,zip_extra_len;
 extern int zip_read_at(void *,unsigned long,unsigned long);
-extern void mini_decode(Member *);
-extern const Byte *mini_zip64_extra(unsigned *);
 
 /* A seek by the original iterator reads one fixed header. All of its
  * little-endian byte reads then come from this bounded window, without
  * per-byte syscalls. The caller reads names and extras after checking the
  * complete variable-length span. The optional comment buffer is unused. */
-typedef struct { unsigned at; } Header;
+typedef struct { unsigned at,width; } Header;
 typedef Header *voidpf;
 typedef struct { uint64_t limit; } zlib_filefunc_def;
 typedef struct {
@@ -30,21 +28,21 @@ typedef struct {
 } unz_s;
 
 static int header_seek(Header *h,uint64_t at,uint64_t limit) {
-    h->at=CENTRAL_SIZE;
-    if(at>limit || limit-at<CENTRAL_SIZE || zip_read_at(header,at,CENTRAL_SIZE))
+    h->at=h->width;
+    if(h->width>sizeof header || at>limit || limit-at<h->width || zip_read_at(header,at,h->width))
         return -1;
     h->at=0;
     return 0;
 }
 
 static unsigned header_read(Header *h,void *out,uLong length) {
-    if(length>CENTRAL_SIZE-h->at) return 0;
+    if(length>h->width-h->at) return 0;
     for(unsigned i=0;i<length;i++) ((Byte *)out)[i]=header[h->at++];
     return length;
 }
 
 /* Keep upstream's cursor distinct from the decoded listing cursor. Only
- * central_first/central_next use this adapter, both requesting metadata. */
+ * the fixed header fields are read through this interface. */
 #define unzFile unz_s *
 #define local static
 #define OF(args) args
@@ -62,7 +60,7 @@ static unsigned header_read(Header *h,void *out,uLong length) {
 #undef OF
 #undef local
 #undef unzFile
-_Static_assert(SIZECENTRALDIRITEM==CENTRAL_SIZE,"MiniZip fixed header size");
+_Static_assert(SIZEZIPLOCALHEADER==LOCAL_SIZE && SIZECENTRALDIRITEM==CENTRAL_SIZE,"MiniZip fixed header size");
 
 /* Unaligned, little-endian ZIP fields on x86-64. */
 static uint16_t word_at(const Byte *p) {
@@ -81,6 +79,86 @@ static uint64_t qword_at(const Byte *p) {
     uint64_t x;
     __builtin_memcpy(&x,p,sizeof(x));
     return x;
+}
+
+/* Extra fields are independent TLV records. Truncated optional Unicode
+ * names fall back to CP437. A missing mandatory ZIP64 field is an error. */
+static const Byte *find_extra(uint16_t id,unsigned *length) {
+    unsigned left=zip_extra_len;
+    const Byte *p=zip_extra;
+    while(left>=4) {
+        unsigned size=word_at(p+2);
+        if(size>left-4) return NULL;
+        if(word_at(p)==id) {
+            *length=size;
+            return p+4;
+        }
+        p+=size+4;
+        left-=size+4;
+    }
+    return NULL;
+}
+
+extern const uint32_t crc32_table[256];
+static uint32_t crc_byte(uint32_t crc,Byte value) {
+    return (crc>>8)^crc32_table[(crc^value)&255];
+}
+
+extern int mini_utf8(const void *,unsigned);
+#include "cp437.inc"
+
+/* Preserve the raw name separately for the local-header comparison.
+ * Info-ZIP 0x7075 overrides only a matching legacy name and must retain
+ * the final directory separator. Explicit UTF-8 takes priority. */
+static void mini_decode(Member *m) {
+    const char *name=m->name;
+    unsigned n=m->length;
+    m->path_length=0;
+    for(unsigned i=0;i<n;i++) if(!name[i]) goto unavailable;
+    if(m->flags&0x800) {
+        if(mini_utf8(name,n)) goto unavailable;
+    } else {
+        unsigned size;
+        const Byte *field=find_extra(0x7075,&size);
+        if(field && size>=6 && size-5<PATH_BYTES && field[0]==1 &&
+           (name[n-1]=='/')==(field[size-1]=='/') && !mini_utf8(field+5,size-5)) {
+            uint32_t crc=UINT32_MAX;
+            for(unsigned i=0;i<n;i++) crc=crc_byte(crc,name[i]);
+            if(~crc==dword_at(field+1)) {
+                name=(const char *)field+5;
+                n=size-5;
+                goto utf8;
+            }
+        }
+        unsigned pos=0;
+        for(unsigned i=0;i<n;i++) {
+            unsigned ch=(Byte)name[i];
+            if(ch<128) {
+                if(pos>=PATH_BYTES-1) goto unavailable;
+                m->path[pos++]=ch;
+                continue;
+            }
+            ch=cp437[ch-128];
+            if(pos+(ch>=2048 ? 3 : 2)>=PATH_BYTES) goto unavailable;
+            if(ch>=2048) {
+                m->path[pos++]=0xe0|(ch>>12);
+                m->path[pos++]=0x80|((ch>>6)&63);
+            } else {
+                m->path[pos++]=0xc0|(ch>>6);
+            }
+            m->path[pos++]=0x80|(ch&63);
+        }
+        m->path[pos]=0;
+        m->path_length=pos;
+        return;
+    }
+utf8:
+    for(unsigned i=0;i<n;i++) m->path[i]=name[i];
+    m->path[n]=0;
+    m->path_length=n;
+    return;
+unavailable:
+    copy(m->path,"[Name unavailable]");
 }
 
 typedef struct { uint32_t count,begin,end; } Directory;
@@ -137,7 +215,7 @@ static int find_directory(Directory *d) {
 enum { ORIGINAL_SIZE, PACKED_SIZE, LOCAL_OFFSET };
 static int resolve_wide(uLong values[3],uLong *disk) {
     unsigned left;
-    const Byte *p=mini_zip64_extra(&left);
+    const Byte *p=find_extra(1,&left);
     if(!p) return -1;
     for(unsigned i=0;i<3;i++) {
         if(values[i]!=UINT32_MAX) continue;
@@ -158,8 +236,7 @@ static int load_members(const Directory *d) {
     if(base<0) return -1;
     members=(Member *)base;
     dir_begin=d->begin;
-    dir_end=d->end;
-    Header h;
+    Header h={.width=CENTRAL_SIZE};
     unz_s s;
     s.z_filefunc.limit=d->end;
     s.filestream=&h;

@@ -1,5 +1,5 @@
-/* Command line from programs/fs/minizip/miniunz.c. The Unz engine owns
-   the directory, selection and extraction buffers in this executable. */
+/* Command line from programs/fs/minizip/miniunz.c. The native entry
+   allocates the directory, selection and extraction buffers for driver.c. */
 #include "zip-cli.h"
 
 extern char archive_path[], output_path[], cli_text[];

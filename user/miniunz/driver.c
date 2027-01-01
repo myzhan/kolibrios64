@@ -1,9 +1,11 @@
 /* Native MiniUnz adapter for Gilles Vollant's MiniUnz 1.01e.
  * gen-miniunz.py includes the original listing and extraction dispatch
  * from programs/fs/minizip/miniunz.c and the directory parser from unzip.c.
- * Reuse K64 name decoding, path checks and staged member extraction. */
+ * Reuse the platform codecs and validate ZIP64 sizes before staged writes. */
 #include <stddef.h>
 #include <stdint.h>
+/* The separately compiled options unit also uses this static helper. */
+#define copy mini_copy
 #include "zip-cli.h"
 
 typedef unsigned long uLong;
@@ -35,12 +37,10 @@ _Static_assert(offsetof(Member,packed)==4 && offsetof(Member,size)==8 &&
 extern Member *members;
 extern unsigned entry_count,filter_count;
 extern int archive_fd;
-extern char archive_path[PATH_BYTES],target[PATH_BYTES],local_name[PATH_BYTES];
+extern char archive_path[PATH_BYTES],output_path[PATH_BYTES],target[PATH_BYTES],local_name[PATH_BYTES];
 extern char *cli_filters[],*password;
-extern unsigned char list_only,flatten,overwrite,replace_this,output_explicit;
+extern unsigned char list_only,flatten,overwrite;
 extern int miniunz_options(const char *);
-extern int mini_destination(void);
-extern int mini_extract(const Member *);
 #include "directory.h"
 
 const char bad_archive[]="MiniUnz: cannot open ZIP archive.\n";
@@ -72,48 +72,7 @@ static void show_path(const char *s) {
     send_text(local_name);
 }
 
-/* zip_target has already checked the full decoded name, including every
- * discarded component in -e mode. Negative aborts, positive skips. */
-int mini_prepare_target(const Member *m,char *name,char *end) {
-    replace_this=0;
-    if(flatten) {
-        if(m->dir) return 1;
-        char *start=end;
-        while(start>name && start[-1]!='/') --start;
-        if(start>name)
-            while(start<=end) *name++=*start++;
-    }
-    if(m->dir) return 0;
-    if(!strcmpcasenosensitive_internal(target,archive_path)) return -1;
-    uint64_t info[8];
-    if(OS(SYS_STAT,target,info,0,0)<0) return 0;
-    if(info[1]&16) return -1;
-    if(!overwrite) {
-        send_text("Replace ");
-        show_path(target);
-        send_text("? [y]es, [n]o, [a]ll: ");
-        for(;;) {
-            unsigned char reply;
-            if(OS(SYS_CONSOLE,CON_READ,&reply,1,0)!=1 || reply==27) return -1;
-            reply|=32;
-            if(reply!='y' && reply!='n' && reply!='a') continue;
-            send_text("\n");
-            if(reply=='n') return 1;
-            if(reply=='a') overwrite=1;
-            break;
-        }
-    }
-    replace_this=1;
-    return 0;
-}
-
-/* Tail-called from zip_extract only after the stream has been committed. */
-int mini_committed(void) {
-    send_text("Extracting ");
-    show_path(target);
-    send_text("\n");
-    return 0;
-}
+#include "extract.h"
 
 static int unzGetGlobalInfo(unzFile file,unz_global_info *info) {
     info->number_entry=entry_count;
@@ -159,20 +118,15 @@ static int unzLocateFile(unzFile file,const char *name,int sensitivity) {
     return UNZ_END_OF_LIST_OF_FILE;
 }
 
-static int do_extract_currentfile(unzFile file,const int *flat,int *replace,
-                                  const char *key) {
-    // Upstream do_extract returns zero even when its loop breaks on an
-    // error. Preserve that error for the process status and script caller.
-    flatten=*flat;
-    overwrite=*replace;
-    password=(char *)key;
-    if(file->index>=entry_count || (filter_count && mini_destination()) ||
-       mini_extract(members+file->index)) {
-        file->failed=1;
-        return UNZ_ERRNO;
-    }
-    *replace=overwrite;
-    return UNZ_OK;
+#include "upstream-members.inc"
+
+/* Preserve the first extraction failure for the caller. Upstream
+ * do_extract stops on error but still returns zero. */
+static int extract_checked(unzFile file,const int *flat,int *replace,const char *key) {
+    int err=filter_count && mini_destination() ? UNZ_ERRNO :
+            do_extract_currentfile(file,flat,replace,key);
+    if(err!=UNZ_OK) file->failed=1;
+    return err;
 }
 
 static char *number(char *p,uLong value,unsigned radix,unsigned width,char pad) {
@@ -217,15 +171,16 @@ static void status_line(const char *format,...) {
     // Keep the one-line header. Report failures using the K64 messages.
     if(format[0]==' ' && format[1]!='-') send_text(format);
 }
+#define do_extract_currentfile extract_checked
 #define printf status_line
 #include "upstream-flows.inc"
 #undef printf
+#undef do_extract_currentfile
 
 int miniunz_start(const char *command) {
     int options=miniunz_options(command?command:"");
     if(options<0) { send_text(help); return 1; }
     if(options!=2) return options;
-    output_explicit=1;
     if(mini_open()) {
         unsigned len=length(archive_path);
         if(len>PATH_BYTES-sizeof ".zip") { send_text(bad_archive); return 1; }
@@ -239,6 +194,7 @@ int miniunz_start(const char *command) {
         result=do_extract_onefile(&file,cli_filters[0],flatten,overwrite,password);
     else if(mini_destination()) result=1;
     else result=do_extract(&file,flatten,overwrite,password);
+    OS(CLOSE_FILE,archive_fd,0,0,0);
     if(result || file.failed) {
         send_text(result==2?missing:failed_msg);
         return 1;
