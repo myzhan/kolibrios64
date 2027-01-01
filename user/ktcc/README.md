@@ -2281,6 +2281,29 @@ tcc -DAS_FRONTEND @/kolibrios/develop/tcc/boot.txt -o /as
 tcc -DLD_FRONTEND @/kolibrios/develop/tcc/boot.txt -o /ld
 ```
 
+The MuPDF font build in the original tree uses the following LD form.
+
+```text
+ld -r -b binary -z noexecstack -o /font.o /font.dat
+ld /main.o /font.o -o /viewer
+ld --format=binary /font.dat -b elf64-x86-64 /main.o -o /viewer
+```
+
+LD copies the input into writable `.data` and defines the same symbols
+as `objcopy -I binary`. For path `/font.dat`, the labels are
+`_binary__font_dat_start`, `_binary__font_dat_end` and the absolute
+`_binary__font_dat_size`. Each non-alphanumeric byte becomes an
+underscore. The format applies to subsequent input paths until changed.
+Use `-z noexecstack` with `-r` to emit an empty `.note.GNU-stack`.
+The input size limit is 64 MiB, and generated symbol names must fit in
+255 bytes.
+
+AS and KTCC inline assembly also accept `.incbin "font.dat", 4, 16`.
+Omit the count to read through EOF or both numbers to load the entire
+file. The assembler checks the given path first, then `-I` directories
+for relative paths. It records the resolved input in dependency files
+and checks for output collisions.
+
 AS combines AT&T sources into one ELF64 relocatable object. Use
 `-I`, `-D` or `-U` for preprocessing, `--MD file` for dependencies
 and `--defsym name=value` for an absolute symbol. With no source name

@@ -40,6 +40,7 @@ static void k64_put_common(struct Sym *sym,int align,int size);
 static int k64_debug_lines;
 static void k64_debug_line(void);
 static void k64_preinclude(void);
+static void k64_incbin(const char *path,int offset,int count);
 /* TinyCC stores working symbols in the same type as disk symbols. Keep
  * the 24-byte ELF format at the file boundary, but allow every section
  * number in memory, including 0xfff1 and 0xfff2. Reserve special values
@@ -544,6 +545,55 @@ static void add_input(TCCState *s,const char *path) {
     dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,tcc_strdup(path));
 }
 
+/* The guest file interface is sequential. Skip in bounded chunks, then
+ * read only the requested bytes into their place in the output section. */
+static size_t append_binary(Section *sec,const char *path,int skip,int count) {
+    struct stat st;
+    if(stat(path,&st)<0 || S_ISDIR(st.st_mode)) tcc_error("cannot open '%s'",path);
+    if(st.st_size<0 || st.st_size>KT_OBJECT_LIMIT || skip<0 || skip>st.st_size ||
+       count < -1 || count>st.st_size-skip) tcc_error("invalid binary range for '%s'",path);
+    if(count==-1) count=st.st_size-skip;
+    if(sec->data_offset>KT_OBJECT_LIMIT-count) tcc_error("binary section too large");
+    if(!count) return 0;
+    unsigned char *out=section_ptr_add(sec,count);
+    unsigned char discard[4096];
+    int fd=open(path,O_RDONLY);
+    trace_link_file(path,fd>=0);
+    if(fd<0) tcc_error("cannot open '%s'",path);
+    for(int left=count;left;) {
+        int n=skip?skip:left;
+        long got=read(fd,skip?discard:out,n>4096?4096:n);
+        if(got<=0) { close(fd); tcc_error("cannot read '%s'",path); }
+        if(skip) skip-=got;
+        else { left-=got; out+=got; }
+    }
+    close(fd);
+    return count;
+}
+
+static void k64_incbin(const char *path,int offset,int count) {
+    TCCState *s=tcc_state;
+    Section *sec=cur_text_section;
+    if(sec->sh_type==SHT_NOBITS) tcc_error(".incbin requires initialized data");
+    char *resolved=NULL;
+    if(!link_candidate(path) && *path!='/') {
+        for(int i=0;i<s->nb_include_paths;i++) {
+            const char *dir=s->include_paths[i];
+            resolved=tcc_malloc(strlen(dir)+strlen(path)+2);
+            strcpy(resolved,dir);
+            strcat(resolved,"/");
+            strcat(resolved,path);
+            if(link_candidate(resolved)) { path=resolved; break; }
+            tcc_free(resolved);
+            resolved=NULL;
+        }
+    }
+    add_input(s,path);
+    sec->data_offset=ind;
+    ind+=append_binary(sec,path,offset,count);
+    tcc_free(resolved);
+}
+
 /* The same GNU linker script subset as tcc_load_ldscript in 32-bit KTCC.
  * The native target is fixed. TARGET/OUTPUT_FORMAT are metadata only. */
 enum { LD_DEPTH=16, LD_FILES=4096, LD_BYTES=1024*1024 };
@@ -707,7 +757,7 @@ typedef struct {
     char *name;
     int group;
     unsigned short position;
-    unsigned char library,language,whole;
+    unsigned char library,language,whole,binary;
 } DriverInput;
 
 #ifndef K64_EMBEDDED
@@ -746,6 +796,7 @@ static void expand_argument(Arguments *args,char *value,int depth) {
             else if(args->binutils && !strcmp(value,"--")) args->program_args=1;
             else if(args->binutils && (!strcmp(value,"--output") || !strcmp(value,"--MD") ||
                     !strcmp(value,"-m") || !strcmp(value,"-T") || !strcmp(value,"-Ttext") ||
+                    !strcmp(value,"-b") || !strcmp(value,"--format") || !strcmp(value,"-z") ||
                     !strcmp(value,"--script"))) args->operand=1;
             else if(!strcmp(value,"-run")) args->run=1;
             else args->operand=(value[1]&&!value[2]&&strchr("oIDUBLlxue",value[1])) ||
@@ -1262,6 +1313,26 @@ static void compiler_target(TCCState *s) {
 }
 
 #ifndef K64_EMBEDDED
+/* Raw resources are placed in the section itself. Stream into its final
+ * storage so loading a large font does not require a second copy. */
+static void link_binary(const char *path) {
+    size_t len=strlen(path);
+    if(len>255-8-6) tcc_error("binary symbol name too long");
+    char name[256]="_binary_";
+    for(size_t i=0;i<len;i++) {
+        unsigned char c=path[i];
+        name[8+i]=((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9'))?c:'_';
+    }
+    size_t start=data_section->data_offset;
+    size_t size=append_binary(data_section,path,0,-1);
+    strcpy(name+8+len,"_start");
+    linker_symbol(name,data_section->sh_num,start);
+    strcpy(name+8+len,"_end");
+    linker_symbol(name,data_section->sh_num,start+size);
+    strcpy(name+8+len,"_size");
+    linker_symbol(name,SHN_ABS,size);
+}
+
 static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
                        unsigned *jobs,DependencyFile *rules) {
     compiler_target(s);
@@ -1269,6 +1340,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
     char **argv=args->argv,*p,*dest=NULL,**run_argv=NULL;
     DriverInput *files=args->inputs;
     LinkOptions link={0};
+    int binary=0,noexecstack=0;
     int forced=as_mode?TCC_FILETYPE_ASM:0,stdin_seen=0,operands=0;
     int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
     DefTable defs={0};
@@ -1287,7 +1359,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             }
             if(!strcmp(p,"--help") || !strcmp(p,"-h")) {
                 printf(as_mode?"as [--64] [--defsym name=value] [-I dir] [-o object] file...\r\n":
-                        "ld [-r|-shared] [-e symbol] [-L dir] [-l name] [-o output] object...\r\n");
+                        "ld [-r|-shared] [-b binary|elf64-x86-64] [-e symbol] [-L dir] [-l name] [-o output] object...\r\n");
                 return 0;
             }
             if(!strcmp(p,"--output")) p="-o";
@@ -1313,6 +1385,20 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
                 } else if(p[1]!='o' && strcmp(p,"-w") && strcmp(p,"-v") &&
                           strcmp(p,"-g") && strcmp(p,"-MD") && strncmp(p,"-MF",3))
                     tcc_error("unsupported as option '%s'",p);
+            } else if(p[1]=='b' || !strcmp(p,"--format") || !strncmp(p,"--format=",9)) {
+                char *fmt=p[1]=='b'?p+2:p+8;
+                if(!*fmt) fmt=*argv++;
+                else if(p[1]=='-') fmt++;
+                if(!fmt || !*fmt) tcc_error("missing ld input format");
+                if(!strcmp(fmt,"binary")) binary=1;
+                else if(!strcmp(fmt,"elf64-x86-64")) binary=0;
+                else tcc_error("unsupported ld input format '%s'",fmt);
+                continue;
+            } else if(p[1]=='z') {
+                char *option=p[2]?p+2:*argv++;
+                if(!option || strcmp(option,"noexecstack")) tcc_error("ld expects -z noexecstack");
+                noexecstack=1;
+                continue;
             } else if(!strcmp(p,"-m") || !strncmp(p,"-melf",5)) {
                 char *emulation=p[2]?p+2:*argv++;
                 if(!emulation || strcmp(emulation,"elf_x86_64")) tcc_error("ld expects elf_x86_64");
@@ -1352,7 +1438,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             count++;
             DriverInput *in=files+pos;
             *in=(DriverInput){.name=p,.position=argv-args->argv-1,.language=forced,
-                              .whole=link.whole,.group=link.group};
+                              .whole=link.whole,.group=link.group,.binary=binary};
             if(run) { run_argv=argv-1; break; }
         } else if(!cmm && ((!strncmp(p,"--",2) && strcmp(p,"--help")) ||
                   !strcmp(p,"-static") || !strcmp(p,"-u") || !strcmp(p,"-e") ||
@@ -1509,6 +1595,10 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             continue;
         }
         const char *ext=files[i].language?NULL:strrchr(files[i].name,'.');
+        if(files[i].binary) {
+            link_binary(files[i].name);
+            continue;
+        }
         if(ld_mode || link_extension(ext)) {
             if(compile_only||preprocess) tcc_error("expected a C source file");
             s->alacarte_link=!files[i].whole;
@@ -1563,6 +1653,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
     finish_group(s,&group);
     check_outputs(s,dest);
     if(compile_only||merge) {
+        if(noexecstack) new_section(s,".note.GNU-stack",SHT_PROGBITS,0)->sh_addralign=1;
         publish_object(s,dest,combined?rules:NULL,!combined||unit+1==*jobs);
         if(*jobs>1) tcc_free(dest);
         return 0;

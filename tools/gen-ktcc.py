@@ -514,6 +514,33 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 tcc_error("absolute relocation exceeds 32 bits");
 """+s[pos:]
             if f.name=='tccasm.c':
+                marker='    case TOK_ASMDIR_ascii:'
+                assert s.count(marker)==1 and '    case TOK_ASMDIR_string:\n'+marker in s
+                s=s.replace('    case TOK_ASMDIR_string:','''    case TOK_ASMDIR_incbin:
+        {
+            int offset = 0, count = -1;
+            char *path;
+            next();
+            if (tok != TOK_STR || tokc.str.size < 2 ||
+                strlen(tokc.str.data) != tokc.str.size - 1)
+                expect("binary file name");
+            path = tcc_strdup(tokc.str.data);
+            next();
+            if (tok == ',') {
+                next();
+                offset = asm_int_expr(s1);
+                if (tok == ',') {
+                    next();
+                    count = asm_int_expr(s1);
+                    if (count < 0)
+                        tcc_error("negative .incbin count");
+                }
+            }
+            k64_incbin(path, offset, count);
+            tcc_free(path);
+        }
+        break;
+    case TOK_ASMDIR_string:''')
                 marker='    ret = tcc_assemble_internal(s1, do_preprocess);'
                 assert s.count(marker)==1
                 s=s.replace(marker,'    if (do_preprocess) k64_preinclude();\n    ret = tcc_assemble_internal(s1, do_preprocess);')
@@ -732,6 +759,9 @@ static int k64_has_builtin(int id)
                     assert s.count(marker)==1
                     s=s.replace(marker,marker+addition)
             if f.name=='tcctok.h':
+                marker=' DEF_ASMDIR(ascii)'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'\n DEF_ASMDIR(incbin)')
                 marker='''#ifdef TCC_TARGET_PE
      DEF(TOK_builtin_va_start, "__builtin_va_start")
 #else'''

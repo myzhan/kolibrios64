@@ -28,10 +28,29 @@ def check(work, bin_dir):
         'obj.ld': 'INPUT(/main.o /libanswer.a)\n',
         'link.rsp': '-m\nelf_x86_64\n--entry=entry\n-nostdlib\n/entry.o\n-L/\n-lanswer\n',
         'bad.s': 'this_is_not_an_instruction\n',
+        'asset.c': '''
+extern unsigned char _binary__font_dat_start[], _binary__font_dat_end[], slice[];
+int main(void) {
+    unsigned char *p = _binary__font_dat_start;
+    if (_binary__font_dat_end - p != 8192) return 1;
+    for (int i = 0; i < 8192; ++i) if (p[i] != (i & 255)) return 2;
+    if (slice[0] != 99 || slice[7] != 42) return 3;
+    for (int i = 0; i < 6; ++i) if (slice[1+i] != p[4093+i]) return 4;
+    return 42;
+}
+''',
+        'slice.s': '.data\n.globl slice\nslice:\n.byte 99\n.incbin "piece.dat",4096-3,6\n.byte 42\n',
+        'tail.s': '.data\n.incbin "/font.dat",8188\n',
+        'badbin.s': '.data\n.incbin "/font.dat",8191,2\n',
+        'none.s': '.data\n.incbin "/absent.dat"\n',
+        'embed.c': '__asm__(".data\\n.incbin \\"/font.dat\\"\\n.text");\n',
     }
     for name, src in inputs.items():
         (work/name).write_text(src)
         extra['/'+name] = work/name
+    asset = bytes(range(256))*32
+    (work/'font.dat').write_bytes(asset)
+    extra['/FONT.DAT'] = extra['/BLOB/PIECE.DAT'] = work/'font.dat'
     commands = []
 
     def add(cmd, rc=0, marker=b'', stdin=b''):
@@ -70,11 +89,28 @@ def check(work, bin_dir):
     add(ld+'-run /main.c', 1, b'unsupported ld option')
     add(ld+'--start-group /main.o', 1, b'missing --end-group')
     add('!/exe', 42)
+    add(ld+'-r -b binary -z noexecstack -o /font.o /font.dat')
+    add(asm+'-I/blob --MD /slice.d /slice.s -o /slice.o')
+    add(asm+'/tail.s -o /tail.o')
+    add('-c /embed.c -o /embed.o')
+    add('-c /asset.c -o /asset.o')
+    add(ld+'/asset.o /slice.o /font.o -o /asset')
+    add('!/asset', 42)
+    add(ld+'--format=binary /font.dat -b elf64-x86-64 /asset.o /slice.o -o /mixed')
+    add('!/mixed', 42)
+    add(ld+'-r -b binary /font.dat -o /FONT.DAT', 1, b'would replace')
+    add(ld+'--format coff /font.dat -o /font.o', 1, b'unsupported ld input format')
+    add(asm+'/slice.s -I/blob -o /BLOB/PIECE.DAT', 1, b'would replace')
+    add(asm+'/badbin.s -o /slice.o', 1, b'invalid binary range')
+    add(asm+'/none.s -o /slice.o', 1, b'cannot open')
     for tool in ('as', 'ld'):
         add(f'-D{tool.upper()}_FRONTEND @{SDK.lower()}boot.txt -o /{tool}')
     add('!/as /answer.s -o /guest.o')
     add('!/ld /main.o /guest.o -o /guest')
     add('!/guest', 42)
+    add('!/as -I/blob /slice.s -o /part.o')
+    add('!/ld /asset.o /part.o --format binary /font.dat -o /packed')
+    add('!/packed', 42)
     results = suite['run_batch'](work, bin_dir, extra, [c[0] for c in commands],
                                  stdin=[c[-1] for c in commands], memory=384)
     for (cmd, expected, marker, _), (rc, log) in zip(commands, results, strict=True):
@@ -89,6 +125,20 @@ def check(work, bin_dir):
     assert b'answer' in fs.read('/ANSWER.DEF')
     assert symbols(fs.read('/STDIN.O'))['high'][2] == 0x10000002a
     assert b'/amount.h' in fs.read('/ADD.D').lower()
+    assert fs.read('/FONT.DAT') == asset
+    assert fs.read('/BLOB/PIECE.DAT') == asset
+    assert b'/blob/piece.dat' in fs.read('/SLICE.D').lower()
+    obj = fs.read('/FONT.O')
+    table = symbols(obj)
+    bind, section, value, _ = table['_binary__font_dat_start']
+    assert bind == 1 and 0 < section < 0xff00 and value == 0
+    assert table['_binary__font_dat_end'] == (1, section, len(asset), 0)
+    assert table['_binary__font_dat_size'] == (1, 0xfff1, len(asset), 0)
+    assert b'.note.GNU-stack\0' in obj and asset in obj
+    assert asset in fs.read('/EMBED.O')
+    assert asset[-4:] in fs.read('/TAIL.O')
+    assert b'\x63'+asset[4093:4099]+b'\x2a' in fs.read('/SLICE.O')
+    print('PASS LD binary assets, AS .incbin with include paths and dependencies, C inline assembly')
     print('PASS standalone and guest-built AS/LD, ELF64, archive groups, scripts, stdin,')
     print('     source and output protection,', len(commands), 'commands')
 

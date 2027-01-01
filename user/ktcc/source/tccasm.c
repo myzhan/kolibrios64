@@ -547,6 +547,30 @@ static void asm_parse_directive(TCCState *s1)
             next();
 	} while (tok == ',');
 	break;
+    case TOK_ASMDIR_incbin:
+        {
+            int offset = 0, count = -1;
+            char *path;
+            next();
+            if (tok != TOK_STR || tokc.str.size < 2 ||
+                strlen(tokc.str.data) != tokc.str.size - 1)
+                expect("binary file name");
+            path = tcc_strdup(tokc.str.data);
+            next();
+            if (tok == ',') {
+                next();
+                offset = asm_int_expr(s1);
+                if (tok == ',') {
+                    next();
+                    count = asm_int_expr(s1);
+                    if (count < 0)
+                        tcc_error("negative .incbin count");
+                }
+            }
+            k64_incbin(path, offset, count);
+            tcc_free(path);
+        }
+        break;
     case TOK_ASMDIR_string:
     case TOK_ASMDIR_ascii:
     case TOK_ASMDIR_asciz:

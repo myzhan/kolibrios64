@@ -458,6 +458,7 @@
  DEF_ASMDIR(string)
  DEF_ASMDIR(asciz)
  DEF_ASMDIR(ascii)
+ DEF_ASMDIR(incbin)
  DEF_ASMDIR(file)
  DEF_ASMDIR(globl)
  DEF_ASMDIR(global)
