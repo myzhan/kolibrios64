@@ -133,6 +133,13 @@ PROCESS_HEAP_INIT = 47
 ; syscall buffer touch commits zero pages. FREE and RESIZE use the same
 ; exact base as ALLOC. A later fault can fail under memory pressure.
 PROCESS_BLOCK_RESERVE = 92      ; RSI = nonzero bytes
+; Aligned blocks have ordinary allocation heads, no hidden prefix.
+; RSI = nonzero bytes, RDX = power-of-two byte alignment, R10 = 0 for
+; committed or 1 for first touch. The prefix remains available to others.
+PROCESS_BLOCK_ALIGNED = 94
+; RSI = exact live base. Returns a page-rounded 64-bit byte count,
+; including any reserved or decommitted pages, or a negative error.
+PROCESS_BLOCK_SIZE = 95
 PROCESS_BLOCK_ALLOC = 48        ; RSI = nonzero bytes
 PROCESS_BLOCK_FREE = 49         ; RSI = exact block base, returns 0 on success
 ; Original 68.26. RSI = block base, RDX = offset rounded down to a page,

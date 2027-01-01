@@ -8,6 +8,47 @@ app_block_capacity:
         mov     rax,MM_NATIVE_BLOCK_BYTES
         jmp     app_h_process.out
 
+; A size query never faults in data, even for a decommitted head.
+app_block_size:
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     rax,MM_NATIVE_BLOCK_BASE
+        sub     rcx,rax
+        mov     rax,MM_NATIVE_BLOCK_BYTES
+        cmp     rcx,rax
+        jae     app_h_process.invalid
+        test    ecx,MM_PAGE_SIZE-1
+        jnz     app_h_process.invalid
+        shr     rcx,MM_PAGE_SHIFT
+        call    app_block_lookup
+        test    eax,eax
+        jz      app_h_process.missing
+        shl     rax,MM_PAGE_SHIFT
+        jmp     app_h_process.out
+
+; The low bit of the allocation options selects first touch. The upper
+; bits hold (alignment-1) in pages, zero for the ordinary 4 KiB case.
+app_block_aligned:
+        mov     rdx,[r12+CPU_FRAME_R10]
+        cmp     rdx,1
+        ja      app_h_process.invalid
+        mov     rcx,[r12+CPU_FRAME_RDX]
+        test    rcx,rcx
+        jz      app_h_process.invalid
+        lea     rax,[rcx-1]
+        test    rax,rcx
+        jnz     app_h_process.invalid
+        mov     r8,MM_NATIVE_BLOCK_BYTES
+        cmp     rcx,r8
+        ja      app_block_resize.nomem
+        shr     rax,MM_PAGE_SHIFT
+        lea     edx,[rdx+rax*2]
+        mov     rax,[r12+CPU_FRAME_RSI]
+        test    rax,rax
+        jz      app_h_process.invalid
+        xor     r14d,r14d
+        mov     [rsp+36],edx
+        jmp     app_block_resize.size
+
 app_block_reserve:
         mov     rax,[r12+CPU_FRAME_RSI]
         test    rax,rax
@@ -92,17 +133,27 @@ app_block_resize:
         sub     eax,[rbp+task_block_pages]
         cmp     eax,r12d
         jb      .nomem
-        xor     ebx,ebx
+        mov     r10d,[rsp+36]
+        shr     r10d,1
+        mov     r11d,r10d
+        not     r11d
         xor     ecx,ecx
+.candidate:
+        ; Round the absolute virtual page, not the arena-relative index.
+        ; ECX still visits every intervening head. A live span beginning
+        ; in the alignment gap may cover the proposed allocation.
+        lea     ebx,[rcx+r10+(MM_NATIVE_BLOCK_BASE shr MM_PAGE_SHIFT)]
+        and     ebx,r11d
+        sub     ebx,MM_NATIVE_BLOCK_BASE shr MM_PAGE_SHIFT
+        lea     r9d,[rbx+r12]
+        cmp     r9d,MM_NATIVE_BLOCK_PAGES
+        ja      .nomem
 .scan:
-        cmp     ecx,MM_NATIVE_BLOCK_PAGES
-        jae     .nomem
         call    app_block_lookup
         test    eax,eax
         jz      .hole
         add     ecx,eax
-        mov     ebx,ecx
-        jmp     .scan
+        jmp     .candidate
 .hole:
         ; Missing leaves contain no heads. A live span from an earlier
         ; leaf has already been skipped in its entirety.
@@ -111,9 +162,7 @@ app_block_resize:
         or      ecx,511
 .step:
         inc     ecx
-        mov     eax,ecx
-        sub     eax,ebx
-        cmp     eax,r12d
+        cmp     ecx,r9d
         jb      .scan
         mov     rdi,MM_NATIVE_BLOCK_BASE
         mov     eax,ebx
@@ -126,8 +175,8 @@ app_block_resize:
         test    eax,eax
         jnz     .nomem
         lea     rsi,[rsp+32]
-        cmp     dword [rsp+36],0
-        jne     .reserve
+        test    byte [rsp+36],1
+        jnz     .reserve
         mov     ecx,r12d
         test    r14,r14
         jz      .dense

@@ -36,6 +36,14 @@ static inline void *k64_reserve(size_t bytes) {
     long p=k64_call(10,92,(long)bytes,0,0);
     return p>0?(void *)p:0;
 }
+static inline void *k64_reserve_aligned(size_t alignment,size_t bytes) {
+    long p=k64_call(10,94,(long)bytes,(long)alignment,1);
+    return p>0?(void *)p:0;
+}
+static inline size_t k64_block_size(const void *base) {
+    long n=k64_call(10,95,(long)base,0,0);
+    return n>0?(size_t)n:0;
+}
 static inline long k64_discard(void *base,size_t offset,size_t bytes) {
     return k64_call(10,60,(long)base,(long)offset,(long)bytes);
 }
