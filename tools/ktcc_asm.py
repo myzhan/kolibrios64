@@ -4,7 +4,8 @@ from pathlib import Path
 
 DIRECTIVES = ('include', 'set', 'equ', 'equiv', 'if', 'ifeq', 'ifne', 'iflt', 'ifle',
               'ifgt', 'ifge', 'ifdef', 'ifndef', 'ifb', 'ifnb', 'ifc', 'ifnc', 'elseif', 'else', 'endif', 'error',
-              'macro', 'endm', 'exitm', 'purgem', 'irp', 'irpc', 'local', 'comm', 'lcomm')
+              'macro', 'endm', 'exitm', 'purgem', 'irp', 'irpc', 'local', 'comm', 'lcomm',
+              'pushsection', 'popsection', 'zero', 'balign', 'uleb128', 'sleb128')
 
 
 def patch(name, source):
@@ -20,6 +21,9 @@ def patch(name, source):
     if name == 'tcc.h':
         replace('    Sym *asm_labels;', '''    Sym *asm_labels;
     struct AsmMacro *asm_macros;
+    Section *asm_previous;
+    struct { Section *current, *previous; } asm_sections[64];
+    unsigned asm_section_depth;
     unsigned asm_serial, asm_depth, asm_calls, asm_leaving;''')
         replace('typedef struct ExprValue {\n    uint32_t v;', 'typedef struct ExprValue {\n    uint64_t v;')
         replace('    int include_next_index; /* next search path */',
@@ -196,7 +200,97 @@ def patch(name, source):
         tcc_error("unexpected macro or repeat terminator");
         break;
 ''')
-    replace('    case TOK_ASMDIR_align:', DIRECTIVE_CASES + '    case TOK_ASMDIR_align:')
+    first = source.index('static void use_section(TCCState')
+    last = source.index('/* Common data is coalesced', first)
+    replace(source[first:last], Path(__file__).with_name('ktcc_sections.c').read_text() + '\n')
+    replace('    int n, offset, v, size, tok1;', '    int n, size, tok1;')
+    replace('    uint8_t *ptr;\n', '')
+    first = source.index('    case TOK_ASMDIR_align:')
+    last = source.index('    case TOK_ASMDIR_quad:', first)
+    replace(source[first:last], DIRECTIVE_CASES + '''    case TOK_ASMDIR_align:
+    case TOK_ASMDIR_balign:
+    case TOK_ASMDIR_p2align:
+    case TOK_ASMDIR_skip:
+    case TOK_ASMDIR_space:
+    case TOK_ASMDIR_zero:
+    case TOK_ASMDIR_org:
+        asm_pad(s1, tok);
+        break;
+    case TOK_ASMDIR_uleb128:
+    case TOK_ASMDIR_sleb128:
+        asm_leb128(s1, tok == TOK_ASMDIR_sleb128);
+        break;
+''')
+    first = source.index('    case TOK_ASMDIR_org:', source.index('    case TOK_ASMDIR_endr:'))
+    last = source.index('    case TOK_ASMDIR_comm:', first)
+    replace(source[first:last], '')
+    first = source.index('    case TOK_ASMDIR_text:')
+    last = source.index('    case TOK_ASMDIR_file:', first)
+    replace(source[first:last], '''    case TOK_ASMDIR_text:
+    case TOK_ASMDIR_data:
+    case TOK_ASMDIR_bss:
+        tok1 = tok;
+        next();
+        if (tok != ';' && tok != TOK_LINEFEED && asm_constant(s1))
+            tcc_error("unsupported nonzero subsection");
+        asm_switch(s1, tok1 == TOK_ASMDIR_text ? text_section :
+                   tok1 == TOK_ASMDIR_data ? data_section : bss_section);
+        break;
+''')
+    first = source.index('    case TOK_ASMDIR_section:')
+    last = source.index('#ifdef TCC_TARGET_I386', first)
+    replace(source[first:last], '''    case TOK_ASMDIR_section:
+    case TOK_ASMDIR_pushsection:
+        asm_section(s1, tok == TOK_ASMDIR_pushsection);
+        break;
+    case TOK_ASMDIR_popsection:
+        next();
+        if (!s1->asm_section_depth)
+            tcc_error("empty assembly section stack");
+        n = --s1->asm_section_depth;
+        use_section1(s1, s1->asm_sections[n].current);
+        s1->asm_previous = s1->asm_sections[n].previous;
+        break;
+    case TOK_ASMDIR_previous:
+        next();
+        if (!s1->asm_previous)
+            tcc_error("no previous section referenced");
+        asm_switch(s1, s1->asm_previous);
+        break;
+''')
+    replace('                ind += size;\n            }\n            if (tok', '''                if (e.sym || e.v)
+                    tcc_error("nonzero initializer in NOBITS section");
+                if ((unsigned)ind > KT_OBJECT_LIMIT-size)
+                    tcc_error("assembly data too large");
+                ind += size;
+            }
+            if (tok''')
+    first = source.index('    case TOK_ASMDIR_fill:')
+    last = source.index('    case TOK_ASMDIR_rept:', first)
+    replace(source[first:last], '''    case TOK_ASMDIR_fill:
+        asm_fill(s1);
+        break;
+''')
+    replace('''                for(i = 0; i < size; i++)
+                    g(p[i]);''', '''                for(i = 0; i < size; i++) {
+                    if (sec->sh_type != SHT_NOBITS)
+                        g(p[i]);
+                    else if (p[i] || (unsigned)ind >= KT_OBJECT_LIMIT)
+                        tcc_error("invalid string in NOBITS section");
+                    else
+                        ind++;
+                }''')
+    replace('                asm_opcode(s1, opcode);', '''                if (cur_text_section->sh_type == SHT_NOBITS)
+                    tcc_error("instruction in NOBITS section");
+                asm_opcode(s1, opcode);''')
+    # An expansion shares its caller's section stack. Top-level assembly
+    # streams and separate inline strings must never leak section pointers.
+    for call in ('ret = tcc_assemble_internal(s1, do_preprocess);', 'tcc_assemble_internal(s1, 0);'):
+        replace('    '+call, '''    s1->asm_previous = NULL;
+    s1->asm_section_depth = 0;
+    ''' + call + '''
+    if (s1->asm_section_depth)
+        tcc_error("missing .popsection");''')
     replace('    int opcode;\n\n#if 0', '''    int opcode;
     AsmBranch branches[64];
     int depth = 0;
@@ -239,8 +333,8 @@ def patch(name, source):
     # until the containing assembly unit is finished.
     replace('    cur_text_section->data_offset = ind;\n\n    free_defines(define_start);',
             '    asm_free_labels(s1);\n    asm_macro_clear(s1);\n    cur_text_section->data_offset = ind;\n\n    free_defines(define_start);')
-    replace('    tcc_assemble_internal(s1, 0);\n    tcc_close();',
-            '    tcc_assemble_internal(s1, 0);\n    asm_free_labels(s1);\n    tcc_close();')
+    replace('    tcc_close();\n\n    parse_flags = saved_parse_flags;',
+            '    asm_free_labels(s1);\n    tcc_close();\n\n    parse_flags = saved_parse_flags;')
     return source
 
 

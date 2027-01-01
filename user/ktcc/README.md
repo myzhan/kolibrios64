@@ -2397,6 +2397,31 @@ The GNU alternate macro syntax is still unsupported.
     .endm
     accumulate 8(%r12,%r13,4), times=2
 
+Use `.pushsection` and `.popsection` for up to 64 nested sections.
+Each level saves the current and previous sections. `.previous` swaps
+them, including after `.text`, `.data` and `.bss`. A macro may open and
+close a section in its caller. Balance all pushes in each assembly file
+or C inline assembly string. Numbered subsections are unsupported.
+
+`.section` and `.pushsection` accept ELF flags `a`, `w`, `x`, `M`, `S`, `R`
+and types `@progbits`, `@nobits`, `@preinit_array`, `@init_array` and
+`@fini_array`. Use the fourth field for the entry width of a mergeable
+section. LD can concatenate those entries without deduplication.
+The following reserves an aligned buffer with no file payload.
+
+```asm
+.pushsection .bss.buffer,"aw",@nobits
+.balign 64
+buffer: .zero 1048576
+.size buffer, .-buffer
+.popsection
+```
+
+`.balign` and `.p2align` accept an optional fill byte and a maximum
+skip count. The default fill byte is 0x90 for executable sections and
+zero elsewhere. `.org` can fill forward to an absolute offset.
+`.uleb128` and `.sleb128` encode lists of absolute 64-bit expressions.
+
 Use `.type` with `@function`, `@object` or `@notype` and `.size name, .-name`
 to record ELF64 symbol metadata. The size must resolve to a nonnegative
 absolute value. Label differences must be known when the directive runs.

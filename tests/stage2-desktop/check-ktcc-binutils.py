@@ -3,12 +3,40 @@
 import argparse
 from pathlib import Path
 import runpy
+import struct
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
 symbols = runpy.run_path(str(HERE/'check-ktcc-options.py'))['symbols']
 ROOT, SDK = suite['ROOT'], suite['SDK']
+
+
+def check_sections(obj):
+    shoff, = struct.unpack_from('<Q', obj, 40)
+    count, names = struct.unpack_from('<HH', obj, 60)
+    rows = [struct.unpack_from('<IIQQQQIIQQ', obj, shoff+64*i) for i in range(count)]
+    table = {}
+    for row in rows:
+        offset = rows[names][4]+row[0]
+        name = obj[offset:obj.index(b'\0', offset)].decode()
+        table[name] = row
+    def data(name):
+        row = table[name]
+        return obj[row[4]:row[4]+row[5]]
+    # The original object retains merge flags and a non-allocated stack note.
+    assert table['.entry64'][1:3] == (1, 6)
+    assert table['.mutable'][1:3] == (1, 3) and table['.mutable'][8] == 32
+    assert data('.mutable') == struct.pack('<QQ', 7, 11)
+    assert table['.store'][1:3] == (8, 3) and table['.store'][8] == 64
+    assert table['.store'][5] == 1048576 and len(obj) < 4096
+    assert table['.init_array.42'][1:3] == (14, 3) and table['.init_array.42'][9] == 8
+    assert table['.rodata.str1.1'][1:3] == (1, 0x32) and table['.rodata.str1.1'][9] == 1
+    assert data('.rodata.str1.1') == b'native\0' and table['.note.GNU-stack'][2] == 0
+    assert data('.text') == b'\x90'
+    assert data('.constants') == (bytes.fromhex('01020000 007f8001 e58e26') +
+        b'\xff'*9 + b'\x01' + bytes.fromhex('9bf159 40 bf7f c000') + b'\x80'*9 + b'\x7f' +
+        bytes.fromhex('4433221100000000')*3)
 
 
 def check(work, bin_dir):
@@ -20,6 +48,60 @@ def check(work, bin_dir):
         SDK+'BOOT.TXT', SDK+'LIB/LIBC.A', '/PROGRAMS/AR.BIN', '/PROGRAMS/AS.BIN',
         '/PROGRAMS/LD.BIN', '/SYS/DEVELOP/AS', '/SYS/DEVELOP/LD', '/SYS/DEVELOP/LD-NEW')}
     inputs = {
+        'sect.s': '''.section .entry64,"ax",@progbits
+.globl load64
+.type load64, @function
+load64:
+   movq cell(%rip),%rax
+   .pushsection .mutable,"aw",%progbits
+   .balign 32
+   .globl cell
+cell: .quad 7
+   .pushsection .store,"aw",@nobits
+   .balign 64
+   .globl buf
+buf: .zero 1048576
+   .size buf, .-buf
+   .popsection
+tail: .quad 11
+   .previous
+   addq tail(%rip),%rax
+   .previous
+   .popsection
+   addq buf(%rip),%rax
+   ret
+.size load64,.-load64
+initial:
+    movq $24,buf(%rip)
+    ret
+.pushsection .init_array.42,"aw",@init_array
+.quad initial
+.popsection
+.previous
+.byte 0x90
+.section .constants,"a",@progbits
+.byte 1
+.balign 8,0xef,2
+.byte 2
+.p2align 2,,3
+.uleb128 0,127,128,624485,0xffffffffffffffff
+.sleb128 -624485,-64,-65,64,0x8000000000000000
+.fill 3,8,0x11223344
+.section .rodata.str1.1,"aMS",@progbits,1
+.string "native"
+.section .note.GNU-stack,"",@progbits
+''',
+        'sect.c': r'''__asm__(".pushsection .data.local,\"aw\",@progbits\n"
+        ".globl marker\nmarker: .quad 0x10000002a\n.popsection\n");
+extern long load64(void), cell, buf[], marker;
+int main(void) {
+    if (marker != 0x10000002aUL || load64() != 42 || buf[131071] ||
+        ((unsigned long)buf & 63) || ((unsigned long)&cell & 31)) return 1;
+    cell += 8;
+    buf[0] -= 8;
+    return load64();
+}
+''',
         'layout.s': '''.text
 .globl read_data
 .type read_data, @function
@@ -287,6 +369,23 @@ int main(void) {
         'none.s': '.data\n.incbin "/absent.dat"\n',
         'embed.c': '__asm__(".data\\n.incbin \\"/font.dat\\"\\n.text");\n',
     }
+    invalid_sections = [
+        ('nopop', '.pushsection .data', 'missing .popsection'),
+        ('pop', '.popsection', 'empty assembly section stack'),
+        ('prev', '.previous', 'no previous section'),
+        ('conflict', '.section .data,"ax",@progbits', 'conflicting ELF section attributes'),
+        ('flag', '.section .foo,"aT",@progbits', 'unsupported ELF section flag'),
+        ('kind', '.section .foo,"a",@bad', 'unsupported ELF section type'),
+        ('merge', '.section .str,"aMS",@progbits,0', 'invalid ELF merge entry size'),
+        ('huge', '.zero 0x100000001', 'assembly padding too large'),
+        ('overfill', '.fill 0x100000001,4,0', 'assembly fill too large'),
+        ('initbss', '.bss\n.quad 1', 'nonzero initializer'),
+        ('nobss', '.bss\n.zero 8,2', 'nonzero fill'),
+        ('pad', '.balign 8,,-1', 'negative alignment limit'),
+        ('leb', '.uleb128 external', 'absolute expression'),
+    ]
+    for name, code, _ in invalid_sections:
+        inputs[name+'.s'] = code+'\n'
     def location(name):
         return ('/inc/' if name in ('defs.inc','high.inc','macros.inc','noop.inc') else '/')+name
     for name, src in inputs.items():
@@ -359,6 +458,13 @@ int main(void) {
     add(asm+'/cond.s -o /expr.o', 1, b'missing .endif')
     add(asm+'/extra.s -o /expr.o', 1, b'branch after .else')
     add(asm+'/stop.s -o /expr.o', 1, b'this branch failed')
+    add(asm+'/sect.s -o /sect.o')
+    add('-c /sect.c -o /sectc.o')
+    add(ld+'-r /sect.o /sectc.o -o /joined.o')
+    add(ld+'/joined.o -o /sect')
+    add('!/sect', 42)
+    for name, _, error in invalid_sections:
+        add(asm+f'/{name}.s -o /sect.o', 1, error.encode())
     add(asm+'/layout.s -o /layout.o')
     add('-fcommon -c /layout.c -o /common.o')
     add(ld+'-r /layout.o /common.o -o /merged.o')
@@ -396,6 +502,9 @@ int main(void) {
     add('!/as -I/inc /expr.s -o /again.o')
     add('!/ld /ptr.o /again.o -o /again')
     add('!/again', 42)
+    add('!/as /sect.s -o /sect2.o')
+    add('!/ld /sectc.o /sect2.o -o /sect2')
+    add('!/sect2', 42)
     add('!/as /layout.s -o /layout2.o')
     add('!/ld /common.o /layout2.o -o /layout2')
     add('!/layout2', 42)
@@ -436,6 +545,9 @@ int main(void) {
     assert (0x123456788).to_bytes(8, 'little') in fs.read('/RAW.O')
     deps = fs.read('/EXPR.D').lower()
     assert b'/inc/defs.inc' in deps and b'/inc/high.inc' in deps and b'must-not-open' not in deps
+    assert fs.read('/SECT.O') == fs.read('/SECT2.O')
+    check_sections(fs.read('/SECT.O'))
+    print('PASS ELF64 section attributes, stack, callbacks, aligned storage and 64-bit LEB128')
     assert fs.read('/LAYOUT.O') == fs.read('/LAYOUT2.O')
     for obj, common_size in (('/LAYOUT.O', 24), ('/MERGED.O', 40)):
         info = symbols(fs.read(obj), types=True)
