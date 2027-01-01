@@ -117,6 +117,12 @@ jobs:
             /contrib/sdk/sources/newlib/libc/include/string.h
             /contrib/sdk/sources/newlib/libc/include/sys/cdefs.h
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/util/macros.h
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/mesa/main/macros.h
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/mesa/main/sse_minmax.h
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/mesa/main/sse_minmax.c
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/mesa/main/streaming-load-memcpy.h
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/mesa/main/streaming-load-memcpy.c
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/gallium/drivers/llvmpipe/lp_rast_tri.c
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/gallium/auxiliary/util/u_sse.h
             /contrib/sdk/sources/newlib/libc/include/tgmath.h
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavcodec/snow.h

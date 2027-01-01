@@ -51,6 +51,15 @@ def instructions(work):
             add(op+suffix, 'mem', 'xmm8')
     for op in ('andpd','andnpd','orpd','xorpd','cvtss2sd','cvtsd2ss'):
         add(op, 'xmm8', 'xmm15')
+    for op in 'pminsb pminsd pminuw pminud pmaxsb pmaxsd pmaxuw pmaxud'.split():
+        add(op,'xmm14','xmm9')
+        add(op,'mem','xmm15')
+    for op in ('movapd','movupd'):
+        add(op,'mem','xmm8')
+        add(op,'xmm15','mem')
+    add('movntdqa','mem','xmm13')
+    add('cvtss2si','xmm8','r9d')
+    add('cvttss2si','xmm15','eax')
     for op in 'psllw pslld psllq psraw psrad psrlw psrld psrlq pslldq psrldq'.split():
         add(op, '3', 'xmm14')
     for op in 'pshufhw pshuflw shufps palignr'.split():
@@ -230,25 +239,86 @@ int main(void) {
 
 
 def mesa(required):
-    header = suite['REFERENCE'].resolve().parents[2]/'contrib/sdk/sources/Mesa/mesa-10.6.0/src/gallium/auxiliary/util/u_sse.h'
+    root = suite['REFERENCE'].resolve().parents[2]/'contrib/sdk/sources/Mesa/mesa-10.6.0/src'
+    header = root/'gallium/auxiliary/util/u_sse.h'
     if not required and not header.is_file():
         return {}
-    text = header.read_text()
-    pos = text.index('_mm_shuffle_epi8(__m128i a, __m128i mask)')
-    body = text[pos:text.index('\n}', pos)+2]
-    # KTCC has no vector_size type. Pass a 16-byte struct on both sides
-    # of the original Mesa function, including the tied input constraint.
-    return {'mesa.c': b'typedef struct { unsigned char b[16]; } __m128i;\n__m128i ' + body.encode() + br"""
+    # Keep both Mesa translation units unmodified. Limit their platform
+    # dependencies to the two original macros and the needed C headers.
+    main = root/'mesa/main'
+    macros = re.findall(r'^#define (?:MIN2|ALIGN)\(.*$', (main/'macros.h').read_text(), re.M)
+    assert len(macros)==2
+    tri = (root/'gallium/drivers/llvmpipe/lp_rast_tri.c').read_text()
+    masks = tri[tri.index('static INLINE void\nbuild_masks_32'):tri.index('#define NR_PLANES 3',tri.index('build_masks_32('))]
+    return {
+        'main/macros.h': b'#include <assert.h>\n#include <stdint.h>\n#include <string.h>\n'+
+                         ('\n'.join(macros)+'\n').encode(),
+        'main/sse_minmax.h': (main/'sse_minmax.h').read_bytes(),
+        'main/streaming-load-memcpy.h': (main/'streaming-load-memcpy.h').read_bytes(),
+        'minmax.c': (main/'sse_minmax.c').read_bytes(),
+        'stream.c': (main/'streaming-load-memcpy.c').read_bytes(),
+        'util/u_sse.h': header.read_bytes(),
+        'pipe/p_config.h': b"""#define PIPE_ARCH_SSE 1
+#define INLINE inline
+#define debug_printf(...) ((void)0)
+typedef unsigned char ubyte;
+typedef unsigned short ushort;
+typedef unsigned uint;
+""",
+        'mesa.c': b"""#include <stdint.h>
+#include <string.h>
+#include "main/sse_minmax.h"
+#include "main/streaming-load-memcpy.h"
+#include "util/u_sse.h"
+""" + masks.encode() + br"""
+static unsigned src[96] __attribute__((aligned(16)));
+static unsigned char dst[384] __attribute__((aligned(16)));
 int main(void) {
-    __m128i v,m,r;
-    for(int i=0;i<16;i++) v.b[i]=i*13+1;
+    union m128i v,m,r;
+    for(int i=0;i<16;i++) v.ub[i]=i*13+1;
     for(int k=0;k<256;k++) {
-        for(int i=0;i<16;i++) m.b[i]=(k+i*117)&255;
-        r=_mm_shuffle_epi8(v,m);
+        for(int i=0;i<16;i++) m.ub[i]=(k+i*117)&255;
+        r.m=_mm_shuffle_epi8(v.m,m.m);
         for(int i=0;i<16;i++) {
-            int n=m.b[i];
-            if(r.b[i] != ((n&128) ? 0 : v.b[n&15])) return 10+i;
+            int n=m.ub[i];
+            if(r.ub[i] != ((n&128) ? 0 : v.ub[n&15])) return 10+i;
         }
+        r.m=mm_mullo_epi32(v.m,m.m);
+        for(int i=0;i<4;i++) if(r.ui[i]!=v.ui[i]*m.ui[i]) return 26;
+    }
+    union m128i row[4],col[4];
+    for(int i=0;i<4;i++) for(int j=0;j<4;j++) row[i].ui[j]=i*13+j;
+    transpose4_epi32(&row[0].m,&row[1].m,&row[2].m,&row[3].m,
+                     &col[0].m,&col[1].m,&col[2].m,&col[3].m);
+    for(int i=0;i<4;i++) for(int j=0;j<4;j++) if(col[i].ui[j]!=row[j].ui[i]) return 27;
+    for(int k=-512;k<512;k++){
+        int c=k*73, diff=k*5, dx=33-k, dy=k*11-93;
+        unsigned out=0,part=0,ref=0,shift=0;
+        build_masks_32(c,diff,dx,dy,&out,&part);
+        for(int i=0;i<16;i++){
+            int t=c+(i%4)*dx+(i/4)*dy;
+            if(t<0) ref |= 1u<<i;
+            if(t+diff<0) shift |= 1u<<i;
+        }
+        if(out!=ref || part!=shift || build_mask_linear_32(c,dx,dy)!=ref) return 28;
+    }
+    for(int i=0;i<96;i++) src[i]=i*2654435761u+31;
+    for(int i=0;i<4;i++) for(int n=0;n<=90;n++){
+        unsigned lo=~0u,hi=0,gotlo,gothi;
+        for(int j=0;j<n;j++) {
+            if(src[j+i]<lo) lo=src[j+i];
+            if(src[j+i]>hi) hi=src[j+i];
+        }
+        _mesa_uint_array_min_max(src+i,&gotlo,&gothi,n);
+        if(gotlo!=lo || gothi!=hi) return 29;
+    }
+    static const int sizes[]={0,1,7,15,16,31,63,64,65,79,127,128,129,301};
+    for(int i=0;i<16;i++) for(int j=0;j<16;j++) for(int n=0;n<14;n++){
+        int len=sizes[n];
+        unsigned char *s=(unsigned char *)src+16+i, *d=dst+16+j;
+        memset(dst,0xa5,sizeof(dst));
+        _mesa_streaming_load_memcpy(d,s,len);
+        if(memcmp(d,s,len) || d[-1]!=0xa5 || d[len]!=0xa5) return 30;
     }
     return 42;
 }
@@ -320,11 +390,25 @@ def check(work, bin_dir, required):
     cases.extend([('-Werror -c xmm.c -o /xmm.o',0), ('xmm.o -o /xmm.bin',0), ('!/xmm.bin',42),
                   ('-Wl,--whole-archive -ltcc -run jit.c',42),
                   ('@'+sdk+'BOOT.TXT -o /self.bin',0), ('!/self.bin -c xmm.c -o /self.o',0)])
+    # Compile the same source with each compiler's own headers. Only a
+    # byte-buffer API crosses the ABI boundary.
+    source = (HERE/'ktcc-intrinsics.c').read_bytes()
+    inputs['intrin.c'] = source
+    inputs['ref.o'] = subprocess.check_output([
+        os.environ.get('CLANG','clang'), '-target','x86_64-unknown-linux-gnu', '-ffreestanding',
+        '-msse4.1','-O1','-fPIC','-DORACLE','-x','c','-c','-','-o','-'],input=source)
+    cases.extend([('-Werror -c intrin.c -o /intrin.o',0),
+                  ('intrin.o ref.o -o /intrin.bin',0), ('!/intrin.bin',42),
+                  ('!/self.bin -Werror -c intrin.c -o /intrin2.o',0)])
     if 'mesa.c' in inputs:
-        cases.extend([('-Werror mesa.c -o /mesa.bin',0), ('!/mesa.bin',42)])
+        cases.extend([('-Werror -I/ -c minmax.c -o /minmax.o',0),
+                      ('-Werror -I/ -c stream.c -o /stream.o',0),
+                      ('-Werror -I/ mesa.c minmax.o stream.o -o /mesa.bin',0), ('!/mesa.bin',42),
+                      ('!/self.bin -Werror -I/ -DPIPE_ARCH_SSSE3=1 mesa.c minmax.o stream.o -o /mesa2.bin',0),
+                      ('!/mesa2.bin',42)])
     if 'snow.c' in inputs:
         cases.extend([('-Werror snow.c scalar.o oracle.o -o /snow.bin',0), ('!/snow.bin',42)])
-    invalid = ['movntdq %xmm1,%xmm2','pshufd $256,%xmm3,%xmm0','pxor %mm1,%xmm3',
+    invalid = ['movntdqa %xmm0,%xmm1','pminud %eax,%xmm1','movntdq %xmm1,%xmm2','pshufd $256,%xmm3,%xmm0','pxor %mm1,%xmm3',
                'movdqa %eax,%xmm2','movaps %eax,%xmm1','prefetchnta %al',
                'movdqu %xmm16,(%rdi)','cpuid %eax','pause %eax','vzeroupper %eax',
                'movb %ah,%r8b','movb %spl,%bh','movb %ah,(%r12)','movq %r16,%r9',
@@ -348,15 +432,20 @@ def check(work, bin_dir, required):
         inputs[name] = ('void bad(void){'+src+'}').encode()
         cases.append((f'-c {name} -o /xmm.o',1))
     for name, data in inputs.items():
+        (work/name).parent.mkdir(exist_ok=True,parents=True)
         (work/name).write_bytes(data)
     extra = {'/'+name:work/name for name in inputs}
     files = suite['fixture_manifest'](suite['builder'], suite['ROOT']/'user/desktop-manifest.json')
     extra.update((p,f) for p,f in files.items() if p.startswith(sdk+'SOURCE')
                  or p in (sdk+'BOOT.TXT',sdk+'LIB/LIBTCC.A'))
-    results = suite['run_batch'](work, bin_dir, extra, [name for name,_ in cases], memory=256, cpu='qemu64,+popcnt,+ssse3')
+    results = suite['run_batch'](work, bin_dir, extra, [name for name,_ in cases], memory=256, cpu='qemu64,+popcnt,+ssse3,+sse4.1')
     for (cmd, status), (rc, log) in zip(cases, results, strict=True):
         assert rc == status and (rc != 1 or b'error:' in log), (cmd,rc,log[:500])
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    obj = disk.read('/intrin.o')
+    assert obj == disk.read('/intrin2.o')
+    assert bytes.fromhex('f3440f6f38') in obj and bytes.fromhex('f3440f7f38') in obj
+    print('PASS packed intrinsic output vs Clang across 128 inputs, inline 16-byte copies and self-host')
     assert disk.read('/xmm.o') == disk.read('/self.o')
     print('PASS XMM libtcc, self-hosted object equality and failed-output protection')
     data = disk.read('/matrix.o').split(bytes.fromhex('0f0b0f0b'))
@@ -368,7 +457,8 @@ def check(work, bin_dir, required):
     print('PASS KTCC and fasm2 agree on',len(att),'instructions,',len(got),'bytes, 16 GPRs and 16 XMM registers')
     print('PASS XMM ties, early clobbers, read/write, mixed GPR, 16-byte guards and',len(errors),'invalid constraints')
     if 'mesa.c' in inputs:
-        print('PASS Mesa 10.6.0 _mm_shuffle_epi8 original function, 4096 bytes across 256 masks')
+        print('PASS Mesa 10.6.0 u_sse.h both shuffle paths, 256 masks, multiply and transpose')
+        print('PASS 1024 llvmpipe edge masks, 364 unsigned extrema and 3584 streaming copies per build')
     print('PASS unaligned source, lane reversal, streaming store, guards and',len(invalid),'invalid instructions')
     if 'snow.c' in inputs:
         print('PASS FFmpeg 2.8 Snow SSE2 at 12 widths, exact Clang match and two original scalar rounding differences')

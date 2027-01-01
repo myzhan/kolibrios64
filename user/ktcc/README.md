@@ -654,8 +654,8 @@ prefix. SPL, BPL, SIL and DIL require one.
 Explicit inline clobbers of R12 through R15 preserve the caller's
 registers. General-purpose constraints still allocate from the original
 eight registers. The extended names are available directly in the template.
-The encoding test compares 462 instructions with fasm2, exercises
-clobbers and indexed loads above 4 GiB and checks 23 invalid forms.
+The encoding test compares 485 instructions with fasm2, exercises
+clobbers and indexed loads above 4 GiB and checks 25 invalid forms.
 
 The AT&T inline assembler accepts explicit `%xmm0` through `%xmm15`
 and their clobber names. Use `%%` for literal register names in
@@ -672,12 +672,26 @@ explicit clobbers, named and numeric matching constraints, early
 clobbers and read/write outputs. An `"xm"` input can use memory when no
 register is free. Scalar moves preserve the raw bits. A 16-byte operand
 uses unaligned MOVDQU, so a packed field needs no alignment padding.
-This supports Mesa's original `_mm_shuffle_epi8` body with a 16-byte
-structure as `__m128i`. It does not add GCC vector types, SIMD arithmetic
-on C structures or an external vector calling convention.
+KTCC defines `__SSE__` and `__SSE2__` for the x86-64 baseline.
+The installed `<xmmintrin.h>`, `<emmintrin.h>`, `<tmmintrin.h>` and
+`<smmintrin.h>` provide 114 operations for single and double precision,
+packed integers, shuffles, streaming transfers and fences. Use
+`__builtin_cpu_supports("ssse3")` or `__builtin_cpu_supports("sse4.1")`
+before calling the optional instructions. Use the unaligned load and
+store forms for buffers without 16-byte alignment.
+
+These headers use 16-byte aligned C records for `__m128`, `__m128i` and
+`__m128d`. Assignment of a 16-byte record aligned to at least 16 bytes
+uses one MOVDQU load and store, including for fields of packed records.
+Keep vector values inside KTCC code. Pass buffers by pointer across
+compiler boundaries. GCC vector arithmetic and the vector calling
+convention of GCC or Clang remain unsupported.
 
 `tests/stage2-desktop/check-ktcc-simd.py` compares the guest compiler's
-instruction bytes with fasm2. It also checks the original FFmpeg 2.8
+instruction bytes with fasm2 and all 114 operations with Clang's own
+headers. It compiles Mesa 10.6.0's original `sse_minmax.c`,
+`streaming-load-memcpy.c`, `u_sse.h` and llvmpipe triangle mask helpers
+with small platform headers. It also checks the original FFmpeg 2.8
 Snow SSE2 horizontal transform against the same function compiled
 independently with Clang. The scalar transform differs at two positions
 in the width-128 input, where the SIMD source uses different rounding

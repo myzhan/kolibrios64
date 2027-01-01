@@ -1216,6 +1216,8 @@ LIBTCCAPI TCCState *tcc_new(void)
     tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_2", "1");
     tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4", "1");
     tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_8", "1");
+    tcc_define_symbol(s, "__SSE__", "1");
+    tcc_define_symbol(s, "__SSE2__", "1");
 #elif defined(TCC_TARGET_ARM)
     tcc_define_symbol(s, "__ARM_ARCH_4__", NULL);
     tcc_define_symbol(s, "__arm_elf__", NULL);

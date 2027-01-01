@@ -630,6 +630,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 sym_push2(&define_stack, tok_alloc("x", 1)->tok | SYM_FIELD, 0, 0));''')
                 marker='    tcc_define_symbol(s, "__x86_64__", NULL);'
                 assert s.count(marker)==1
+                s=s.replace(marker,marker+'\n    tcc_define_symbol(s, "__SSE__", "1");'
+                                           '\n    tcc_define_symbol(s, "__SSE2__", "1");')
                 orders=('RELAXED', 'CONSUME', 'ACQUIRE', 'RELEASE', 'ACQ_REL', 'SEQ_CST')
                 s=s.replace(marker,marker+''.join(
                     f'\n    tcc_define_symbol(s, "__ATOMIC_{name}", "{i}");'
@@ -1425,6 +1427,26 @@ static void k64_atomic_assign(int op, int post);
         k64_atomic_assign('=', 0);
         return;
     }''')
+                s=insert_gen('            /* address of memcpy() */', before='''
+            /* One full-width load before the store preserves self-copy.
+               The SysV expression allocator uses XMM0..7. XMM15 is
+               scratch outside inline asm. A packed parent may still
+               place an aligned field at an unaligned address. */
+            if (size == 16 && align >= 16) {
+                vpushv(vtop - 1);
+                vtop->type.t = VT_PTR;
+                gaddrof();
+                gv(RC_RAX);
+                o(0x6f0f44f3);
+                g(0x38); /* movdqu xmm15,[rax] */
+                vpop();
+                gv(RC_RAX);
+                o(0x7f0f44f3);
+                g(0x38); /* movdqu [rax],xmm15 */
+                vpop();
+                return;
+            }
+''')
                 s=insert_gen('    vdup(); /* save lvalue */', before='''    if (vtop->type.t & VT_ATOMIC) {
         vpushi(1);
         k64_atomic_assign(c > TOK_MID ? '+' : '-', post);
@@ -2417,7 +2439,7 @@ include 'startup.inc'
         # separate Kolibri libc.obj sample tree. Resolve every public
         # tcclib.h function, even ones the five examples never call.
         sdk='/KOLIBRIOS/DEVELOP/TCC/'
-        for header in ('tcclib.h','dlfcn.h'):
+        for header in ('tcclib.h','dlfcn.h','xmmintrin.h','emmintrin.h','tmmintrin.h','smmintrin.h'):
             assert manifest[sdk+'INCLUDE/'+header.upper()]=='user/ktcc/include/'+header
         examples=sorted((src/'examples').glob('*.c'))
         assert len(examples)==5

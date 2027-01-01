@@ -2607,6 +2607,25 @@ ST_FUNC void vstore(void)
             vtop->type.t = VT_PTR;
             gaddrof();
 
+
+            /* One full-width load before the store preserves self-copy.
+               The SysV expression allocator uses XMM0..7. XMM15 is
+               scratch outside inline asm. A packed parent may still
+               place an aligned field at an unaligned address. */
+            if (size == 16 && align >= 16) {
+                vpushv(vtop - 1);
+                vtop->type.t = VT_PTR;
+                gaddrof();
+                gv(RC_RAX);
+                o(0x6f0f44f3);
+                g(0x38); /* movdqu xmm15,[rax] */
+                vpop();
+                gv(RC_RAX);
+                o(0x7f0f44f3);
+                g(0x38); /* movdqu [rax],xmm15 */
+                vpop();
+                return;
+            }
             /* address of memcpy() */
 #ifdef TCC_ARM_EABI
             if(!(align & 7))

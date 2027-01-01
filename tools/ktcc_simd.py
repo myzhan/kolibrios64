@@ -40,6 +40,7 @@ def instructions(s):
     for name, load, store in [('movups', 0x0f10, 0x0f11), ('movaps', 0x0f28, 0x0f29),
                               ('movhps', 0x0f16, 0x0f17), ('movlps', 0x0f12, 0x0f13),
                               ('movdqu', 0xf30f6f, 0xf30f7f), ('movdqa', 0x660f6f, 0x660f7f),
+                              ('movapd', 0x660f28, 0x660f29), ('movupd', 0x660f10, 0x660f11),
                               ('movss', 0xf30f10, 0xf30f11), ('movsd', 0xf20f10, 0xf20f11),
                               ('movq', 0xf30f7e, 0x660fd6)]:
         if name in ('movups', 'movaps', 'movhps'):
@@ -52,6 +53,11 @@ def instructions(s):
     # the r/m field for both directions, including XMM -> GPR.
     add('movq', 0x660f6e, 'OPT_EA | OPT_REG64', xmm)
     add('movq', 0x660f7e, xmm, 'OPT_EA | OPT_REG64')
+    add('movntdqa', 0x660f382a, mem, xmm)
+    add('cvtss2si', 0xf30f2d, rm, 'OPT_REG32')
+    add('cvttss2si', 0xf30f2c, rm, 'OPT_REG32')
+    for i, op in enumerate(('pminsb','pminsd','pminuw','pminud','pmaxsb','pmaxsd','pmaxuw','pmaxud')):
+        add(op, 0x660f3838 + i, rm, xmm)
     add('movntdq', 0x660fe7, xmm, mem)
     add('movntps', 0x0f2b, xmm, mem)
     add('pmovmskb', 0x660fd7, xmm, 'OPT_REG32')
