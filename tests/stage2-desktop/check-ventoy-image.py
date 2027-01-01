@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the packaged UEFI disk against the inputs used by the desktop build."""
 import argparse
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -9,20 +10,163 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 Fat32 = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+inventory = runpy.run_path(str(ROOT / 'tools/compare-program-paths.py'))
+BIOS = inventory['BIOS']
+BOOT_SECTOR = '/SYS/HD_LOAD/USB_BOOT/BOOT_F32.BIN'
+PASCAL_STUBS = {'/KOLIBRIOS/DEVELOP/FP/BIN/START64.BIN': 160,
+                '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/UNITS/STARTUP.BIN': 2048}
+BLOCK_GEOMETRY = '/KOLIBRIOS/3D/BLOCKS/BLOCK.BIN'
+SDK = '/KOLIBRIOS/DEVELOP/TCC/'
 
 
-def check_links(desktop, manifest, importing_apps):
+def disk_files(desktop):
+    """Walk actual directory entries, including files added by directory imports."""
+    pending = [('', '')]
+    visited = {desktop.root_cluster}
+    while pending:
+        parent, short_parent = pending.pop()
+        names = set()
+        for entry in desktop.readdir(parent or '/'):
+            # Both the long and 8.3 spelling must resolve unambiguously.
+            spellings = {entry.name.upper(), entry.alias.upper()}
+            if names & spellings:
+                raise ValueError(f'ambiguous FAT name in {parent}/: {spellings}')
+            names.update(spellings)
+            path, short = parent+'/'+entry.name.upper(), short_parent+'/'+entry.alias.upper()
+            if entry.is_dir:
+                if entry.cluster in visited:
+                    raise ValueError(f'duplicate directory cluster at {path}')
+                visited.add(entry.cluster)
+                pending.append((path, short))
+            else:
+                yield path, short, entry
+
+
+def file_kind(data):
+    for magic in (b'K64APP01', b'K64LIB01', b'K64LIB02', b'K64LIB03', b'MENUET01', b'MENUET00', b'KPCK'):
+        if data.startswith(magic):
+            return magic.decode()
+    if data.startswith(b'\x7fELF'):
+        return {b'\x01': 'ELF32', b'\x02': 'ELF64'}.get(data[4:5], 'ELF')
+    if data.startswith((b'MZ', b'PE\0\0')):
+        at = struct.unpack_from('<I', data, 60)[0] if data.startswith(b'MZ') and len(data) >= 64 else 0
+        if data[at:at+4] == b'PE\0\0':
+            return {b'\x0b\x01': 'PE32', b'\x0b\x02': 'PE32+'}.get(data[at+24:at+26], 'PE')
+        return 'MZ'
+    if data.startswith(b'!<arch>\n'):
+        return 'ar'
+    return None
+
+
+def check_object(data, path):
+    # KTCC ships link inputs, never executable ELF images.
+    if (len(data) < 64 or data[:7] != b'\x7fELF\x02\x01\x01'
+            or struct.unpack_from('<HHI', data, 16) != (1, 62, 1)):
+        raise ValueError(f'{path}: expected x86-64 ELF relocatable, found {file_kind(data)}')
+
+
+def check_formats(desktop, manifest):
+    """Audit bytes on disk independently of the host build and source suffixes."""
+    with (ROOT/'docs/PROGRAM-PATHS.csv').open(encoding='utf8', newline='') as stream:
+        fixed = {row['install_path'].upper() for row in csv.DictReader(stream)}
+    files = {k.upper(): v for k, v in manifest.items()}
+    if missing := fixed - files.keys():
+        raise ValueError(f'original paths missing from manifest: {sorted(missing)}')
+    apps = {p for p, v in files.items() if (v.startswith('build/user-') and v.endswith('.bin'))
+            or p.endswith('.KEX') or (p.startswith('/PROGRAMS/') and p.endswith('.BIN'))}
+    apps.update(fixed - BIOS.keys())
+    drivers = {p for p, v in files.items() if v.startswith('build/drivers/') or p.endswith(('.SYS', '.DLL'))}
+    libraries = {p for p in files if p.endswith('.K64')}
+    required = apps | drivers | libraries | BIOS.keys() | PASCAL_STUBS.keys() | {BOOT_SECTOR}
+    required.update(p for p in files if p.startswith(SDK) and p.endswith(('.O', '.A')))
+    inspect = runpy.run_path(str(Path(__file__).with_name('check-ar.py')))['inspect']
+    unpack = runpy.run_path(str(ROOT/'tools/gen-ktcc-defs.py'))['unpack_kpck']
+    seen, imports, digests, by_source = set(), set(), {}, {}
+    aliases = objects = archives = members = resources = 0
+    for path, short, entry in disk_files(desktop):
+        seen.add(path)
+        data = desktop.read(path)
+        kind = file_kind(data)
+        if path in apps or path in drivers or path in PASCAL_STUBS:
+            if kind != 'K64APP01' or not inventory['check_header'](data):
+                raise ValueError(f'{path}: invalid x86-64 K64APP01 header or entry, found {kind or data[:8]!r}')
+            if not entry.attr & 1:
+                raise ValueError(f'{path}: writable native program')
+            if path in PASCAL_STUBS:
+                if len(data) != PASCAL_STUBS[path] or data[24:36] != bytes(12):
+                    raise ValueError(f'{path}: invalid compiler startup template')
+                continue
+            if short != path:
+                other = desktop.resolve(short)
+                if (other.cluster, other.size, other.attr) != (entry.cluster, entry.size, entry.attr):
+                    raise ValueError(f'{path}: inconsistent 8.3 alias {short}')
+                aliases += 1
+            digests[path] = hashlib.sha256(data).digest()
+            first = by_source.setdefault(files[path], path)
+            if digests[first] != digests[path]:
+                raise ValueError(f'{path}: installed alias differs from {first}')
+            if data[16] & 2:
+                imports.add(path)
+            continue
+
+        # Inspect packed resources as well, so a packed foreign binary
+        # cannot be overlooked just because its filename looks like data.
+        if kind == 'KPCK':
+            data = unpack(data)
+            kind = file_kind(data)
+        if path in libraries:
+            if kind not in ('K64LIB02', 'K64LIB03'):
+                raise ValueError(f'{path}: expected native library, found {kind}')
+        elif path in BIOS:
+            if (kind or b'kernel.mnt\0kolibri.img\0' not in data
+                    or b'\xea\x00\x00\x00\x10' not in data):
+                raise ValueError(f'{path}: invalid BIOS loader')
+        elif path == BOOT_SECTOR:
+            if kind or len(data) != 512 or data[-2:] != b'\x55\xaa':
+                raise ValueError(f'{path}: invalid FAT32 boot sector')
+        elif path.startswith(SDK) and path.endswith('.O'):
+            check_object(data, path)
+            objects += 1
+        elif path.startswith(SDK) and path.endswith('.A'):
+            if kind != 'ar':
+                raise ValueError(f'{path}: expected SDK archive, found {kind}')
+            entries, _ = inspect(data)
+            if not entries:
+                raise ValueError(f'{path}: empty SDK archive')
+            for name, obj in entries:
+                check_object(obj, f'{path}({name})')
+            archives += 1
+            members += len(entries)
+        elif kind or (path.endswith(('.EXE', '.KEX', '.SYS', '.DLL', '.BIN')) and path != BLOCK_GEOMETRY):
+            raise ValueError(f'{path}: unclassified program or library, found {kind or data[:8]!r}')
+        else:
+            resources += 1
+    if missing := required - seen:
+        raise ValueError(f'missing installed paths: {sorted(missing)}')
+    check_links(desktop, libraries, imports)
+    distinct_apps = len({digests[p] for p in apps})
+    app_aliases = len(apps) - len({files[p] for p in apps})
+    print(f'PASS {len(seen)} FAT files, {len(fixed - BIOS.keys())} original application paths, '
+          f'{len(BIOS)} BIOS loaders and 1 boot sector')
+    print(f'PASS x86-64 K64APP01 applications: {len(apps)} paths including {app_aliases} aliases, '
+          f'{distinct_apps} distinct binaries by SHA-256')
+    print(f'PASS x86-64 K64APP01 driver services: {len(drivers)} paths, '
+          f'{len({digests[p] for p in drivers})} distinct binaries')
+    print(f'PASS {len(digests)} native paths, {len(set(digests.values()))} distinct binaries, '
+          f'{aliases} additional FAT short spellings verified without double counting')
+    print(f'PASS {len(PASCAL_STUBS)} Pascal startup templates, {objects} SDK objects, '
+          f'{archives} archives with {members} x86-64 ELF relocatables, {resources} other data files')
+
+
+def check_links(desktop, library_paths, importing_apps):
     """Check the packaged library exports against static app and library imports."""
     exports = {}
     requests = []
     ordinal = 1 << 31
-    for path, source in manifest.items():
+    for path in sorted(library_paths | importing_apps):
         lib = path.endswith('.K64')
-        if not lib and path not in importing_apps:
-            continue
         data = desktop.read(path)
         if lib:
-            assert data == (ROOT / source).read_bytes(), path
             assert desktop.resolve(path).attr & 1, path
             assert len(data) <= 8 << 20, path
             if data.startswith(b'KPCK'):
@@ -37,7 +181,7 @@ def check_links(desktop, manifest, importing_apps):
         elif data[16] & 2:
             deps, imports, end = struct.unpack_from('<3I', data, 24)
             assert end <= min(4096, struct.unpack_from('<I', data, 12)[0]), path
-            start, count, relocs = 40, 0, 0
+            start, count, relocs = struct.unpack_from('<I', data, 8)[0], 0, 0
         else:
             continue
         dep_table = start + 8*count + 4*relocs
@@ -79,9 +223,11 @@ def check_links(desktop, manifest, importing_apps):
     print(f'PASS {len(exports)} native library paths, {len(requests)} static imports across installed paths')
 
 
-def check_programs(desktop):
+def check_programs(desktop, formats_only=False):
     manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
-    importing_apps = set()
+    check_formats(desktop, manifest)
+    if formats_only:
+        return
     installed = {}
     total = 0
     for path, source in manifest.items():
@@ -103,26 +249,8 @@ def check_programs(desktop):
         total += 1
         if not (source.startswith('build/user-') and source.endswith('.bin')):
             continue
-        entry = desktop.resolve(path)
-        assert not entry.is_dir and entry.attr & 1, path
-        # Mirror the native image checks in kernel/app/app.inc.
-        assert len(data) >= 24 and data[:8] == b'K64APP01', path
-        size, start, flags = struct.unpack_from('<IIQ', data, 8)
-        assert not flags & ~11 and size == (40 if flags & 10 else 24), path
-        if size == 40:
-            stack = struct.unpack_from('<I', data, 36)[0]
-            if flags & 8:
-                assert 4096 <= stack <= 128 << 20 and stack % 4096 == 0, path
-            else:
-                assert not stack, path
-            if not flags & 2:
-                assert data[24:36] == bytes(12), path
-        assert size <= start < len(data), path
-        if flags & 2:
-            importing_apps.add(path)
         installed[path.upper()] = source
     print(f'PASS {total} manifest files including expanded directories')
-    check_links(desktop, manifest, importing_apps)
     for path in ('/SYS/CPU', '/SYS/DEVELOP/MENU', '/SYS/MEDIA/PIANO',
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
@@ -231,7 +359,6 @@ def check_programs(desktop):
         assert installed[classic] != installed[f'/PROGRAMS/{command}.BIN'], classic
     catalog = runpy.run_path(str(ROOT/'user/kpm/generate.py'))['catalog']
     assert desktop.read('/KOLIBRIOS/KPM/PACKAGES.XML') == catalog(manifest)
-    print(f'PASS {len(installed)} native paths, {len(set(installed.values()))} program payloads')
 
 
 def check_disk(args):
@@ -262,10 +389,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
     parser.add_argument('--ramdisk', type=Path, help='use development files instead of a packaged disk')
+    parser.add_argument('--formats-only', action='store_true',
+                        help='inspect deployed formats and aliases without comparing host program files')
     args = parser.parse_args()
     ramdisk = args.ramdisk.read_bytes() if args.ramdisk else check_disk(args)
     desktop = Fat32(ramdisk, long_names=True)
-    check_programs(desktop)
+    check_programs(desktop, args.formats_only)
+    if args.formats_only:
+        return
     for directory, pattern, target in [
         ('meforth', '*.f', '/SYS/'),
         ('kol_f_edit', '*.ced', '/KOLIBRIOS/DEVELOP/KOL_F_EDIT/'),
