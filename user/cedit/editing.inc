@@ -392,6 +392,7 @@ paste_selection:
         mov     r10d, DOC_CAP
         call    clipboard_convert
         jc      .invalid
+if defined TEXTEDIT
         ; Clipboard text may come from a CRLF application. Normalize before insertion.
         lea     rsi, [clipboard]
         mov     rdi, rsi
@@ -430,6 +431,17 @@ paste_selection:
         lea     rsi, [clipboard]
         test    eax, eax
         jz      insert_text
+else
+        mov     ecx,eax
+        lea     rdx,[clipboard]
+        mov     esi,6
+        call    codec_action
+        test    rax,rax
+        js      .invalid
+        mov     ecx,eax
+        lea     rsi,[clipboard]
+        jmp     insert_text
+end if
 .invalid:
         lea     rax, [invalid_clipboard]
         mov     [status], rax

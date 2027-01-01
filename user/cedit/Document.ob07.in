@@ -14,12 +14,17 @@ IMPORT SYSTEM;
 CONST
     Buffer=0; History=8; Undo=16; Redo=20; Saved=24; Size=28;
     Caret=32; Anchor=36; Mark=48; Dirty=53; Utf8=55;
-    Top=40; Left=44; View=64;
+    Top=40; Left=44; Eol=54; Output=56; View=64;
+    (* Encodings.constants *)
     Count=8; Row=12; Column=16; Goal=20;
     Header=40; Footer=4; NoMapping=-2;
     Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer;
+    RawCapacity=2*Capacity+3; ReverseSize=2600H;
 
 TYPE
+    CP = ARRAY 256 OF INTEGER;
+    tInput = RECORD buffer, pos, cnt: INTEGER END;
+    tOutput = RECORD buffer, pos, error: INTEGER; eol: ARRAY 3 OF WCHAR END;
     tString = ARRAY 128 OF WCHAR;
     tList = RECORD data, cnt: INTEGER END;
     tBuffer = RECORD dataPtr, length, map: INTEGER END;
@@ -109,8 +114,42 @@ BEGIN
     SYSTEM.PUT8(tab+Dirty,1)
 END Apply;
 
+PROCEDURE Reserve(tab, first, removed, n, total: INTEGER): INTEGER;
+VAR log, saved, used, evicted, p: INTEGER;
+BEGIN
+    SYSTEM.GET(tab+History,log);
+    saved := Get(tab+Saved);
+    used := Get(tab+Undo);
+    IF saved > used THEN saved := -1 END;
+    evicted := 0;
+    WHILE used-evicted+total > LogCapacity DO
+        INC(evicted,Get(log+evicted))
+    END;
+    DEC(used,evicted);
+    IF evicted > 0 THEN
+        Transfer(log+evicted,log,used);
+        saved := MAX(-1,saved-evicted)
+    END;
+    p := log+used;
+    SYSTEM.PUT32(p,total);
+    SYSTEM.PUT32(p+4,first);
+    SYSTEM.PUT32(p+8,removed);
+    SYSTEM.PUT32(p+12,n);
+    SYSTEM.PUT32(p+16,Get(tab+Caret));
+    SYSTEM.PUT32(p+20,Get(tab+Anchor));
+    SYSTEM.PUT32(p+24,first+n);
+    SYSTEM.PUT32(p+28,first+n);
+    SYSTEM.PUT32(p+32,Get(tab+Mark));
+    SYSTEM.PUT32(p+36,NoMapping);
+    SYSTEM.PUT32(p+total-Footer,total);
+    SYSTEM.PUT32(tab+Undo,used+total);
+    SYSTEM.PUT32(tab+Redo,used+total);
+    SYSTEM.PUT32(tab+Saved,saved);
+    RETURN p
+END Reserve;
+
 PROCEDURE Replace(tab, first, last, data, n: INTEGER): INTEGER;
-VAR length, log, doc, saved, used, removed, total, evicted, p, status: INTEGER;
+VAR length, doc, removed, p, status: INTEGER;
 BEGIN
     length := Get(tab+Size);
     removed := last-first;
@@ -120,37 +159,9 @@ BEGIN
         status := -1
     ELSIF (n > 0) OR (removed > 0) THEN
         SYSTEM.GET(tab+Buffer,doc);
-        SYSTEM.GET(tab+History,log);
-        saved := Get(tab+Saved);
-        used := Get(tab+Undo);
-        IF saved > used THEN saved := -1 END;
-        total := Header+removed+n+Footer;
-        evicted := 0;
-        WHILE used-evicted+total > LogCapacity DO
-            INC(evicted,Get(log+evicted))
-        END;
-        DEC(used,evicted);
-        IF evicted > 0 THEN
-            Transfer(log+evicted,log,used);
-            saved := MAX(-1,saved-evicted)
-        END;
-        p := log+used;
-        SYSTEM.PUT32(p,total);
-        SYSTEM.PUT32(p+4,first);
-        SYSTEM.PUT32(p+8,removed);
-        SYSTEM.PUT32(p+12,n);
-        SYSTEM.PUT32(p+16,Get(tab+Caret));
-        SYSTEM.PUT32(p+20,Get(tab+Anchor));
-        SYSTEM.PUT32(p+24,first+n);
-        SYSTEM.PUT32(p+28,first+n);
-        SYSTEM.PUT32(p+32,Get(tab+Mark));
-        SYSTEM.PUT32(p+36,NoMapping);
+        p := Reserve(tab,first,removed,n,Header+removed+n+Footer);
         Transfer(doc+first,p+Header,removed);
         Transfer(data,p+Header+removed,n);
-        SYSTEM.PUT32(p+total-Footer,total);
-        SYSTEM.PUT32(tab+Undo,used+total);
-        SYSTEM.PUT32(tab+Redo,used+total);
-        SYSTEM.PUT32(tab+Saved,saved);
         Apply(tab,first,last,data,n);
         status := 1
     END
@@ -170,11 +181,13 @@ BEGIN
         before := Get(p+8); after := Get(p+12);
         bookmark := Get(tab+Mark);
         IF redo THEN
-            Apply(tab,first,first+before,p+Header+before,after);
+            IF first < 0 THEN SYSTEM.PUT8(tab-first,after)
+            ELSE Apply(tab,first,first+before,p+Header+before,after) END;
             INC(used,Get(p));
             pair := p+24; old := Get(p+32); new := Get(p+36)
         ELSE
-            Apply(tab,first,first+after,p+Header,before);
+            IF first < 0 THEN SYSTEM.PUT8(tab-first,before)
+            ELSE Apply(tab,first,first+after,p+Header,before) END;
             pair := p+16; old := Get(p+36); new := Get(p+32)
         END;
         IF (old = bookmark) & (new # NoMapping) THEN SYSTEM.PUT32(tab+Mark,new) END;
@@ -468,6 +481,8 @@ BEGIN
 END EditDocument;
 
 (* Navigation.ob07.in *)
+
+(* Codec.ob07.in *)
 
 PROCEDURE [systemv] EndDocument* (): INTEGER;
     RETURN 0

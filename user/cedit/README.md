@@ -35,8 +35,16 @@ Enter changes the selected match or the next occurrence. Ctrl+Enter
 replaces all non-overlapping matches as one undoable edit. Replacement
 text that cannot be encoded in a CP866 tab is rejected before editing.
 
-The original `programs/develop/cedit/SRC` modules `Text.ob07`,
-`Lines.ob07`, `Search.ob07` and `Utils.ob07` are preserved in `upstream/`.
+The encoding menu changes the next save to CP866, UTF-8 or UTF-8
+with a BOM. It also selects LF, CRLF or CR. These changes use the
+same undo and redo history as text edits. The output format appears
+in the status bar when there is no pending message. Changing the
+save encoding preserves the in-memory byte representation and all
+offsets. Reopen a converted file to edit it in its new encoding.
+
+The original `programs/develop/cedit/SRC` modules `Text.ob07`, `Lines.ob07`,
+`Search.ob07`, `Utils.ob07`, `RW.ob07` and `Encodings.ob07` are preserved
+in `upstream/`.
 The generator uses the original classification
 and case procedures and adapts `leadingSpaces` and `getWordPos` to UTF-8
 and CP866 byte offsets. `Document.ob07.in` supplies the K64 implementation
@@ -47,6 +55,20 @@ pairs and CP866. Only the requested first-character bucket is built.
 The position map preserves exact byte spans for grouped replacement
 and bookmark mapping. The search workspace grows on demand with the
 active document and requires at most 10 bytes per input byte plus 8.
+
+`Codec.ob07.in` uses the original CP866 table initialization, buffered
+byte and scalar readers, encoding and line-ending detection, UTF-8
+writer and newline routine. K64 also accepts four-byte UTF-8, rejects
+overlong sequences and surrogate code points in that encoding, and
+treats non-UTF-8 files as CP866. Plain ASCII defaults to UTF-8 and
+explicit CP866 clipboard data bypasses detection. Windows-1251 file
+detection and saving are not supported. Only an initial UTF-8 BOM is
+removed. Embedded NUL bytes fail before the tab is changed. All line
+breaks are normalized to LF and written using the first detected style
+or LF when there was none. The normalized limit is 320 KiB. A transient
+buffer can hold the full CRLF expansion plus the BOM and a small reverse
+map. Encoding failures, including a character unavailable in CP866,
+are reported before opening the output transaction.
 
 `Vector.ob07.in` adapts the original Lines vector accessors to packed
 32-bit offsets on a 64-bit heap. One 1,310,724-byte array serves the
@@ -61,7 +83,8 @@ binary search and counts the cells preceding it on that line.
 `goto`, `mouse`, `searchScroll`, viewport adjustment from `SetPos` and
 the page, Home and End branches of `key`. The UI passes the visible grid
 and mouse coordinates to `NavigateDocument`. The assembly layer manages
-files, tabs, bookmark toggles, search dialogs, rendering, key bindings,
+path handling and file system calls, tabs, bookmark toggles, search dialogs,
+rendering, key bindings,
 clipboard access and application launch. It steps through visible glyphs
 for painting. The separate T_EDIT target retains its assembly editor,
 sparse line index and original navigation.
@@ -75,9 +98,9 @@ python3 -B user/cedit/generate.py --bin-dir build/fasm2 --verify --image build/u
 
 Run the first command with a built kernel and OB07 compiler. It runs only
 the compiler in a private guest. Use `--verify` to compare assembled bytes
-and all four function offsets without ndisasm. Use `--check` to regenerate and
+and all five function offsets without ndisasm. Use `--check` to regenerate and
 compare the assembly text with ndisasm. Both checks leave the include intact. The optional `--source ../kolibrios`
-compares all four imported modules byte-for-byte. To use a host compiler,
+compares all six imported modules byte-for-byte. To use a host compiler,
 pass `--compiler /path/to/compiler` and optionally `--runner /path/to/runner`.
 The compiler needs its Linux target library directory. Use
 `generate-blocks.py --compiler /path/to/compiler --check` to check the
@@ -89,5 +112,5 @@ boundaries. The extractor takes the code from `SelectSpan` up to
 branches, nonlocal memory references and relocations. It uses ndisasm
 (tested with 3.02) to generate `document-core.inc` and requires fasm2
 to reproduce every byte. After assembling CEdit, `--image` verifies
-the core and all four calls from the desktop. The ordinary application build
+the core and all five calls from the desktop. The ordinary application build
 uses the checked-in includes without a guest or disassembler.

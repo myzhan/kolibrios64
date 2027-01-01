@@ -28,6 +28,10 @@ new_tab:
         mov     [rbp+t_history], r8
         mov     byte [rbp+t_used], 1
         mov     byte [rbp+t_utf8], 1
+if ~ defined TEXTEDIT
+        mov     byte [rbp+t_output],2 ; UTF8
+        mov     byte [rbp+t_eol],1    ; EOL_LF
+end if
         mov     dword [rbp+t_bookmark], -1
         inc     dword [tab_count]
 activate_tab:
@@ -40,14 +44,23 @@ activate_tab:
 
 ; Load before allocating/replacing a tab so a failed read preserves the session.
 load_document:
+if ~ defined TEXTEDIT
+        call    codec_space
+        js      .io
+end if
         lea     rdi, [name_path]
         mov     rsi, [scratch]
+if defined TEXTEDIT
         mov     edx, DOC_CAP
+else
+        mov     edx,CODEC_RAW
+end if
         call    load_bounded
         test    rax, rax
         js      .io
         xor     r9d, r9d
 .from_buffer:
+if defined TEXTEDIT
         mov     r15d, r9d
         mov     r14d, eax
         mov     rdi, [scratch]
@@ -57,6 +70,18 @@ load_document:
         jz      .text
         repne scasb
         je      .binary
+else
+        mov     ecx,eax
+        mov     r8d,r9d
+        mov     rdx,[scratch]
+        xor     esi,esi
+        call    codec_action
+        cmp     rax,-2
+        je      .binary
+        test    rax,rax
+        js      .io
+        mov     r14,rax
+end if
 .text:
         mov     rbp, [active]
         cmp     dword [rbp+t_len], 0
@@ -76,6 +101,7 @@ load_document:
         mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         call    detect_language
+if defined TEXTEDIT
         mov     rsi, [scratch]
         mov     ecx, r14d
         call    utf8_validate
@@ -132,6 +158,12 @@ load_document:
         js      .ready
         mov     [rbp+t_eol], cl
 .ready:
+else
+        mov     esi,1
+        mov     rdx,[scratch]
+        mov     rcx,r14
+        call    codec_action
+end if
         jmp     activate_tab
 .io:
         lea     rax, [load_error]
@@ -145,6 +177,17 @@ load_document:
 
 ; Convert internal LF to the selected on-disk EOL in bounded batches.
 save_document:
+if ~ defined TEXTEDIT
+        call    codec_space
+        js      .error
+        mov     esi,2
+        mov     rdx,[scratch]
+        call    codec_action
+        test    rax,rax
+        js      .encoding_error
+        mov     r12,[scratch]
+        lea     r13,[r12+rax]
+end if
         lea     rsi, [name_path]
         mov     edi, 6
         xor     edx, edx
@@ -152,6 +195,7 @@ save_document:
         syscall
         test    rax, rax
         jnz     .error
+if defined TEXTEDIT
         mov     r12, [rbp+t_buf]
         mov     r13d, [rbp+t_len]
         add     r13, r12
@@ -190,6 +234,17 @@ save_document:
         mov     rdx, rdi
         sub     rdx, rsi
         jz      .commit
+else
+.chunk:
+        mov     rsi,r12
+        mov     rdx,r13
+        sub     rdx,r12
+        jz      .commit
+        mov     eax,4096
+        cmp     rdx,rax
+        cmova   rdx,rax
+        add     r12,rdx
+end if
         mov     edi, 7
         mov     eax, 11
         syscall
@@ -223,13 +278,25 @@ end if
 if defined TEXTEDIT
         call    detect_language
 .saved:
-end if
         mov     byte [rbp+t_dirty], 0
         mov     eax, [rbp+t_undo]
         mov     [rbp+t_saved], eax
+else
+        mov     esi,3
+        call    codec_action
+end if
         lea     rax, [saved_text]
         mov     [status], rax
         ret
+if ~ defined TEXTEDIT
+.encoding_error:
+        cmp     rax,-1
+        lea     rax,[codec_error]
+        lea     rdx,[codec_size_error]
+        cmove   rax,rdx
+        mov     [status],rax
+        ret
+end if
 .abort:
         mov     edi, 9
         mov     eax, 11

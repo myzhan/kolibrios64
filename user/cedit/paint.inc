@@ -266,6 +266,26 @@ end if
         lea     rdi, [status_number]
         call    format_decimal
         canvas_text 175,CLIENT_H-20,0,status_number
+if ~ defined TEXTEDIT
+        cmp     qword [status],0
+        jne     .message
+        lea     rcx,[encoding_names]
+        movzx   eax,byte [rbp+t_output]
+        mov     rcx,[rcx+rax*8]
+        mov     edi,462
+        mov     esi,CLIENT_H-20
+        xor     edx,edx
+        call    draw_text
+        lea     rcx,[eol_names]
+        movzx   eax,byte [rbp+t_eol]
+        mov     rcx,[rcx+rax*8]
+        mov     edi,555
+        mov     esi,CLIENT_H-20
+        xor     edx,edx
+        call    draw_text
+        jmp     .popup
+.message:
+end if
         mov     rcx, [status]
         test    rcx, rcx
         jz      .popup
@@ -557,6 +577,19 @@ menu_encoding db 'encoding',0
 item_encoding_0 db 'Line endings: LF',0
 item_encoding_1 db 'Line endings: CRLF',0
 item_encoding_2 db 'Line endings: CR',0
+if ~ defined TEXTEDIT
+item_encoding_3 db 'Save: UTF-8 BOM',0
+item_encoding_4 db 'Save: UTF-8',0
+item_encoding_5 db 'Save: CP866',0
+encoding_utf8 db 'UTF-8',0
+encoding_bom db 'UTF-8 BOM',0
+encoding_oem db 'CP866',0
+encoding_names dq encoding_oem,empty,encoding_utf8,encoding_bom
+eol_crlf db 'CRLF',0
+eol_lf db 'LF',0
+eol_cr db 'CR',0
+eol_names dq eol_crlf,eol_lf,eol_cr
+end if
 menu_view db 'view',0
 item_view_0 db 'Line numbers',0
 menu_language db 'language',0
@@ -586,7 +619,11 @@ menus:
         dq actions_edit
         dd 84, 6
         dq actions_search
+if defined TEXTEDIT
         dd 141, 3
+else
+        dd 141, 6
+end if
         dq actions_encoding
         dd 214, 1
         dq actions_view
@@ -627,6 +664,11 @@ actions_encoding:
         dq item_encoding_0, set_lf
         dq item_encoding_1, set_crlf
         dq item_encoding_2, set_cr
+if ~ defined TEXTEDIT
+        dq item_encoding_3, set_utf8bom
+        dq item_encoding_4, set_utf8
+        dq item_encoding_5, set_cp866
+end if
 actions_view:
         dq item_view_0, toggle_numbers
 actions_language:

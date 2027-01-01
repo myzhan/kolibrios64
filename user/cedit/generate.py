@@ -16,8 +16,64 @@ SDK='/KOLIBRIOS/DEVELOP/OBERON07/'
 leaf=runpy.run_path(str(HERE/'generate-blocks.py'))
 
 
+def prepare_codec(proc):
+    """Bind the original buffered RW procedures to caller-owned K64 spans."""
+    source=(HERE/'upstream/Encodings.ob07').read_text()
+    constants=source[source.index('CP866*'):source.index('TYPE')].replace('* =',' =')
+    constants+='\n    BOM = 0FEFFX;'
+    # Adapt the original pointer-based file record to a stack-local cursor.
+    def rw(name):
+        code=proc('RW',name).replace(name+'* (',name+' (',1).replace('E.','')
+        for arg in ('text: tInput','file: tInput','file: tOutput'):
+            code=code.replace('('+arg, '(VAR '+arg)
+        return code
+    # Keep the original scalar reader, extended to four-byte UTF-8 with
+    # explicit short-form, surrogate, and out-of-range rejection.
+    read=rw('getCharUTF8').replace('code, n: INTEGER;', 'code, n, width: INTEGER;')
+    start=read.index('    ELSE\n',read.index('n := 2'))
+    end=read.index('    WHILE n > 0 DO',start)
+    read=read[:start]+'''    ELSIF (0F0H <= b) & (b <= 0F4H) THEN
+        DEC(b,0F0H);
+        n := 3
+    ELSE n := -1 END;
+    width := n;
+    code := b;
+'''+read[end:]
+    read=read.replace('IF n = -1 THEN','''IF (n = -1) OR ((width = 1) & (code < 80H)) OR
+       ((width = 2) & (code < 800H)) OR ((width = 3) & (code < 10000H)) OR
+       ((code >= 0D800H) & (code <= 0DFFFH)) OR (code > 10FFFFH) THEN''')
+    # ASCII is UTF-8 on K64 and the compatibility fallback is CP866.
+    # Do not guess Windows-1251. Explicit OEM clipboard data bypasses
+    # this detector. LF/CR bytes cannot appear within a UTF-8 scalar.
+    detect=rw('detectEncoding')
+    detect=detect.replace('    b: BYTE;\n    cp866, cp1251: INTEGER;\n','')
+    detect=detect.replace('res := CP866','res := UTF8',1)
+    start=detect.index('            text.cnt := cnt;',detect.index('res := UTF8BOM'))
+    end=detect.index('        text.cnt := cnt;\n        text.pos := pos\n',start)
+    detect=detect[:start]+'''            res := CP866
+        END;
+'''+detect[end:]
+    eol=rw('detectEOL').replace('text.getChar(text)','getByte(text)')
+    eol=eol.replace('IF res = -1 THEN\n\t\tres := EOL_CRLF','IF res = -1 THEN\n\t\tres := EOL_LF')
+    oem=rw('getCharCP866').replace('tInput)', 'tInput; VAR cp866: CP)')
+    write=rw('putCharUTF8').replace('    ELSE\n', '''    ELSIF (10000H <= code) & (code <= 10FFFFH) THEN
+        putByte(file, code DIV 40000H + 0F0H);
+        putByte(file, (code DIV 4096) MOD 64 + 080H);
+        putByte(file, (code DIV 64) MOD 64 + 080H);
+        putByte(file, code MOD 64 + 080H)
+    ELSE
+''').replace('putByte(file, UNDEF)','file.error := -3')
+    newline=rw('newLine').replace('file.putChar(file,', 'putByte(file,')
+    codec=(HERE/'Codec.ob07.in').read_text()
+    cp='\n\n'.join(proc('Encodings',name) for name in ('InitCP','Init8','InitCP866'))
+    codec=codec.replace('(* Encodings.InitCP866 *)',cp)
+    codec=codec.replace('(* RW.input *)','\n\n'.join((rw('getByte'),rw('peakByte'),read,oem,detect,eol)))
+    codec=codec.replace('(* RW.output *)',write+'\n\n'+newline)
+    return constants, codec
+
+
 def prepare(path,reference):
-    for source in ('Utils.ob07','Text.ob07','Search.ob07','Lines.ob07'):
+    for source in ('Utils.ob07','Text.ob07','Search.ob07','Lines.ob07','RW.ob07','Encodings.ob07'):
         local=HERE/'upstream'/source
         if reference and local.read_bytes()!=(reference/'programs/develop/cedit/SRC'/source).read_bytes():
             raise ValueError(f'Source differs from KolibriOS: {source}')
@@ -120,6 +176,8 @@ END key;'''
     text=(HERE/'Document.ob07.in').read_text().replace('(* Text.leadingSpaces *)',spaces)
     text=text.replace('(* Search.ob07.in *)',search)
     text=text.replace('(* Vector.ob07.in *)',vector).replace('(* Navigation.ob07.in *)',navigation)
+    constants,codec=prepare_codec(proc)
+    text=text.replace('(* Encodings.constants *)',constants).replace('(* Codec.ob07.in *)',codec)
     path.write_text(text.replace('(* Utils.ob07 *)',utils).replace('(* Text.getWordPos *)',word))
 
 
@@ -152,7 +210,7 @@ def generate(work,args):
     else:
         data=guest(work,source,args.bin_dir)
     exports={b'EditDocument':'cedit_document', b'SearchDocument':'cedit_search',
-             b'NavigateDocument':'cedit_navigate'}
+             b'NavigateDocument':'cedit_navigate',b'CodecDocument':'cedit_codec'}
     entries=dict.fromkeys(exports)
     code=leaf['extract'](data,b'SelectSpan',b'EndDocument',entries)
     # CI can verify a checked-in include by assembling it directly. The

@@ -1,0 +1,174 @@
+(* CEdit text import and export, derived from RW.ob07 and Encodings.ob07.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   K64 tabs keep their original byte encoding for editing. A separate
+   output encoding lets changing the document format preserve all text
+   positions and undo records. The platform owns the temporary buffer. *)
+
+(* Encodings.InitCP866 *)
+(* RW.input *)
+
+(* Normalize in place. A CRLF pair occupies one internal byte. Never
+   strip a BOM at a nonzero position or reinterpret an OEM clipboard. *)
+PROCEDURE Normalize(buffer, start, size: INTEGER): INTEGER;
+VAR n, c: INTEGER;
+BEGIN
+    n := 0;
+    WHILE (start < size) & (n >= 0) DO
+        c := Byte(buffer+start);
+        INC(start);
+        IF c = 0 THEN n := -2
+        ELSIF n = Capacity THEN n := -1
+        ELSE
+            IF c = ORD(CR) THEN
+                IF (start < size) & (Byte(buffer+start) = ORD(LF)) THEN INC(start) END;
+                c := ORD(LF)
+            END;
+            SYSTEM.PUT8(buffer+n,c);
+            INC(n)
+        END
+    END
+    RETURN n
+END Normalize;
+
+(* Prepare the entire input before allocating a tab. The returned
+   descriptor packs size, output encoding and EOL in that order. *)
+PROCEDURE Decode(buffer, size, hint: INTEGER): INTEGER;
+VAR file: tInput; enc, eol, start, n: INTEGER;
+BEGIN
+    n := -1;
+    IF (size >= 0) & (size <= RawCapacity) THEN
+        file.buffer := buffer; file.pos := 0; file.cnt := size;
+        IF hint = 1 THEN enc := CP866 ELSE enc := detectEncoding(file) END;
+        IF (hint = 2) & (enc = CP866) THEN n := -3
+        ELSE
+            eol := detectEOL(file);
+            IF enc = UTF8BOM THEN start := 3 ELSE start := 0 END;
+            n := Normalize(buffer,start,size);
+            IF n >= 0 THEN n := n+LSL(enc,32)+LSL(eol,40) END
+        END
+    END
+    RETURN n
+END Decode;
+
+PROCEDURE Install(tab, buffer, descriptor: INTEGER);
+VAR doc, n, enc: INTEGER;
+BEGIN
+    n := descriptor MOD 100000000H;
+    enc := ASR(descriptor,32) MOD 256;
+    SYSTEM.GET(tab+Buffer,doc);
+    Transfer(buffer,doc,n);
+    SYSTEM.PUT32(tab+Size,n);
+    SYSTEM.PUT8(tab+Utf8,ORD(enc # CP866));
+    SYSTEM.PUT8(tab+Output,enc);
+    SYSTEM.PUT8(tab+Eol,ASR(descriptor,40));
+    SYSTEM.PUT32(tab+Undo,0); SYSTEM.PUT32(tab+Redo,0);
+    SYSTEM.PUT32(tab+Saved,0); SYSTEM.PUT8(tab+Dirty,0);
+    SYSTEM.PUT32(tab+Caret,0); SYSTEM.PUT32(tab+Anchor,0);
+    SYSTEM.PUT32(tab+Left,0); SYSTEM.PUT32(tab+Top,0);
+    SYSTEM.PUT32(tab+Mark,-1)
+END Install;
+
+PROCEDURE putByte(VAR file: tOutput; b: BYTE);
+BEGIN
+    IF file.pos < RawCapacity THEN
+        SYSTEM.PUT8(file.buffer+file.pos,b);
+        INC(file.pos)
+    ELSE file.error := -1 END
+END putByte;
+
+(* RW.output *)
+
+(* The OEM lookup is built only for a conversion. Check the forward
+   mapping on every reverse lookup, including unused scratch slots. *)
+PROCEDURE Encode(tab, buffer: INTEGER): INTEGER;
+VAR src: tInput; dst: tOutput; cp: CP;
+    i, enc, eol, code, b, extra, result: INTEGER; utf: BOOLEAN;
+BEGIN
+    SYSTEM.GET(tab+Buffer,src.buffer);
+    src.pos := 0; src.cnt := Get(tab+Size);
+    utf := Byte(tab+Utf8) # 0;
+    enc := Byte(tab+Output); eol := Byte(tab+Eol);
+    dst.buffer := buffer; dst.pos := 0; dst.error := 0;
+    dst.eol[0] := LF; dst.eol[1] := 0X; dst.eol[2] := 0X;
+    IF eol # EOL_LF THEN dst.eol[0] := CR END;
+    IF eol = EOL_CRLF THEN dst.eol[1] := LF END;
+    IF utf = (enc = CP866) THEN
+        InitCP866(cp);
+        IF utf THEN
+            FOR i := 128 TO 255 DO
+                SYSTEM.PUT8(buffer+RawCapacity+cp[i],i)
+            END
+        END
+    END;
+    extra := 0;
+    IF enc = UTF8BOM THEN
+        putCharUTF8(dst,ORD(BOM)); extra := 3
+    END;
+    WHILE (src.cnt > 0) & (dst.error = 0) DO
+        IF utf THEN code := getCharUTF8(src)
+        ELSIF enc = CP866 THEN code := getByte(src)
+        ELSE code := getCharCP866(src,cp) END;
+        IF code <= 0 THEN dst.error := -3
+        ELSIF code = ORD(LF) THEN
+            newLine(dst);
+            IF eol = EOL_CRLF THEN INC(extra) END
+        ELSIF enc # CP866 THEN putCharUTF8(dst,code)
+        ELSIF ~utf OR (code < 128) THEN putByte(dst,code)
+        ELSIF code < ReverseSize THEN
+            b := Byte(buffer+RawCapacity+code);
+            IF cp[b] = code THEN putByte(dst,b) ELSE dst.error := -3 END
+        ELSE dst.error := -3 END
+    END;
+    result := dst.error;
+    IF result = 0 THEN
+        IF dst.pos-extra > Capacity THEN result := -1 ELSE result := dst.pos END
+    END
+    RETURN result
+END Encode;
+
+(* As for Text.setEnc and setEol, a format change is an edit. Use
+   negative change-log offsets to distinguish format from byte ranges. *)
+PROCEDURE ChangeFormat(tab, field, value: INTEGER);
+VAR old, p: INTEGER;
+BEGIN
+    old := Byte(tab+field);
+    IF old # value THEN
+        p := Reserve(tab,-field,old,value,Header+Footer);
+        SYSTEM.PUT32(p+24,Get(tab+Caret));
+        SYSTEM.PUT32(p+28,Get(tab+Anchor));
+        SYSTEM.PUT8(tab+field,value);
+        SYSTEM.PUT8(tab+Dirty,1)
+    END
+END ChangeFormat;
+
+PROCEDURE PasteBytes(tab, buffer, size: INTEGER): INTEGER;
+VAR file: tInput; n: INTEGER;
+BEGIN
+    n := -1;
+    IF (size >= 0) & (size <= Capacity) THEN
+        IF (size > 0) & (Byte(buffer+size-1) = 0) THEN DEC(size) END;
+        file.buffer := buffer; file.pos := 0; file.cnt := size;
+        IF (Byte(tab+Utf8) # 0) & (detectEncoding(file) = CP866) THEN n := -3
+        ELSE n := Normalize(buffer,0,size) END
+    END
+    RETURN n
+END PasteBytes;
+
+PROCEDURE [systemv] CodecDocument* (tab, cmd, buffer, arg, hint: INTEGER): INTEGER;
+VAR result: INTEGER;
+BEGIN
+    result := 0;
+    IF cmd = 0 THEN result := Decode(buffer,arg,hint)
+    ELSIF cmd = 1 THEN Install(tab,buffer,arg)
+    ELSIF cmd = 2 THEN result := Encode(tab,buffer)
+    ELSIF cmd = 3 THEN
+        SYSTEM.PUT8(tab+Dirty,0);
+        SYSTEM.PUT32(tab+Saved,Get(tab+Undo))
+    ELSIF cmd = 4 THEN ChangeFormat(tab,Eol,arg)
+    ELSIF cmd = 5 THEN ChangeFormat(tab,Output,arg)
+    ELSIF cmd = 6 THEN result := PasteBytes(tab,buffer,arg)
+    END
+    RETURN result
+END CodecDocument;

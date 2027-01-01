@@ -431,6 +431,7 @@ toggle_numbers:
 toggle_indent:
         xor     byte [autoindent], 1
         ret
+if defined TEXTEDIT
 set_lf:
         xor     eax, eax
         jmp     set_eol
@@ -447,6 +448,7 @@ set_eol:
 .out:
         ret
 
+end if
 program_prompt:
         mov     eax, 10
         lea     rsi, [program_path]

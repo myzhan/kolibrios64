@@ -62,9 +62,13 @@ t_left rd 1
 t_bookmark rd 1
 t_used db ?
 t_dirty db ?
-t_eol db ?                       ; 0 LF, 1 CRLF, 2 CR
-t_utf8 db ?
+t_eol db ?                       ; CEdit: 0 CRLF, 1 LF, 2 CR. T_EDIT: 0 LF, 1 CRLF, 2 CR.
+t_utf8 db ?                      ; in-memory encoding
+if defined TEXTEDIT
 t_bom db ?
+else
+t_output db ?                    ; Encodings.ob07 output codec
+end if
 t_lang db ?
 if ~ defined TEXTEDIT
 align 8
@@ -127,7 +131,9 @@ dialog_arg rb 32
 dialog_reader rq 1
 dialog_path rb PROCESS_PIPE_BYTES
 name_path rb PROCESS_PATH_BYTES
+if defined TEXTEDIT
 save_bytes rb 4096
+end if
 if ~ defined TEXTEDIT
 align 8
 block_cursor    rq 1
@@ -220,6 +226,7 @@ end if
         mov     r10d, DOC_CAP
         call    clipboard_convert
         jc      .unavailable
+if defined TEXTEDIT
         push    rax
         mov     ecx, eax
         mov     rsi, [scratch]
@@ -227,6 +234,9 @@ end if
         test    eax, eax
         pop     rax
         jnz     .unavailable
+else
+        mov     r9d,2                 ; known UTF-8 clipboard text
+end if
 .oem:
         call    load_document.from_buffer
         cmp     qword [status], 0

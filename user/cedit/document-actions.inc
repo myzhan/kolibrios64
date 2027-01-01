@@ -392,3 +392,51 @@ navigate_document:
         mov     r9d,(VISIBLE_ROWS shl 16) or VISIBLE_COLS
         document_call cedit_navigate
         ret
+
+; File descriptors and the transactional path remain in the platform.
+; CodecDocument stages all content before the first write. Search and
+; file conversion can reuse the same scratch allocation between events.
+assert t_eol = 54 & t_output = 56
+assert CLIP_CP866 = 1
+CODEC_RAW = 2*DOC_CAP+3
+CODEC_REVERSE = 2600h
+codec_space:
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     esi,STORE_BYTES-DOC_CAP+CODEC_RAW+CODEC_REVERSE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        ret
+codec_action:
+        mov     rdi,rbp
+        document_call cedit_codec
+        ret
+
+; Numbers are the original Encodings.ob07 enumeration values.
+set_lf:
+        mov     ecx,1
+        jmp     choose_eol
+set_crlf:
+        xor     ecx,ecx
+        jmp     choose_eol
+set_cr:
+        mov     ecx,2
+choose_eol:
+        mov     esi,4
+        jmp     choose_format
+set_utf8bom:
+        mov     ecx,3
+        jmp     choose_encoding
+set_utf8:
+        mov     ecx,2
+        jmp     choose_encoding
+set_cp866:
+        xor     ecx,ecx
+choose_encoding:
+        mov     esi,5
+choose_format:
+        mov     qword [status],0
+        jmp     codec_action
+
+codec_error db 'Cannot encode all characters. File unchanged.',0
+codec_size_error db 'Encoded text exceeds 320 KiB. File unchanged.',0

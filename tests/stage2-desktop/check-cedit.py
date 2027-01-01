@@ -14,6 +14,8 @@ KEYS = {'-':'minus','/':'slash','.':'dot',' ':'spc','!':'shift-1'}
 
 LONG_DOC = 'longdocumentname' + 'я' * 120 + '.txt'
 BOM_SOURCE = b'\xef\xbb\xbf'+'First line\r\nПример\r\n'.encode()
+# After the edit, CR and LF at the second line break straddle 4 KiB.
+LONG_SOURCE = b'\xef\xbb\xbfFirst line\r\n' + b'x'*4079 + '\r\U0001f642\n中文'.encode()
 
 
 def prepare(disk):
@@ -24,7 +26,9 @@ def prepare(disk):
         doc.write_bytes(BOM_SOURCE)
         oem=Path(tmp)/'oem.txt'
         oem.write_bytes('Текст\r\n'.encode('cp866'))
-        image,_=builder['build_image'](manifest={**manifest,'/BOM.TXT':str(doc),'/OEM.TXT':str(oem),'/'+LONG_DOC:str(doc)},
+        long_source=Path(tmp)/'long.txt'
+        long_source.write_bytes(LONG_SOURCE)
+        image,_=builder['build_image'](manifest={**manifest,'/BOM.TXT':str(doc),'/OEM.TXT':str(oem),'/'+LONG_DOC:str(long_source)},
                                        writable_paths=('/SETTINGS/SYSTEM.INI','/BOM.TXT','/OEM.TXT','/'+LONG_DOC))
         disk.write_bytes(image)
 
@@ -49,6 +53,15 @@ def check(art,disk):
         d.wait(value,lambda f:text(f,159,88+545-51,value))
     def tab(name,idx=0):
         d.wait('tab '+name,lambda f:text(f,158+idx*152,150,name,'000000','ffffff'))
+    def choose_format(row, label, codec, eol):
+        d.click(304,98)
+        d.wait(label,lambda f:text(f,296,113+20*row,label))
+        d.click(317,120+20*row)
+        d.wait(codec+' '+eol,lambda f:text(f,612,648,codec) and text(f,705,648,eol))
+    def save_exact(path, expected):
+        d.key('ctrl-s')
+        d.wait('Saved '+path,lambda f:text(f,374,648,'Saved'))
+        assert Fat32(disk.read_bytes(),long_names=True).read(path)==expected
     d.click(990,95)
     d.click(990,95)
     width=412
@@ -179,6 +192,11 @@ def check(art,disk):
     typed('!')
     d.key('ctrl-s')
     assert Fat32(disk.read_bytes()).read('/BOM.TXT')==BOM_SOURCE.replace(b'line',b'line!')
+    choose_format(5,'Save: CP866','CP866','CRLF')
+    save_exact('/BOM.TXT','First line!\r\nПример\r\n'.encode('cp866'))
+    d.key('ctrl-z')
+    d.wait('undo codec',lambda f:text(f,612,648,'UTF-8 BOM'))
+    save_exact('/BOM.TXT',BOM_SOURCE.replace(b'line',b'line!'))
     # Use different processes so only the system clipboard carries the codec.
     d.key('ctrl-a')
     d.key('ctrl-c')
@@ -192,6 +210,13 @@ def check(art,disk):
     d.key('ctrl-s')
     oem='First line!\r\nПример\r\n'
     assert Fat32(disk.read_bytes()).read('/OEM.TXT')==oem.encode('cp866')
+    choose_format(3,'Save: UTF-8 BOM','UTF-8 BOM','CRLF')
+    choose_format(2,'Line endings: CR','UTF-8 BOM','CR')
+    save_exact('/OEM.TXT',oem.replace('\r\n','\r').encode('utf-8-sig'))
+    d.key('ctrl-z')
+    d.key('ctrl-z')
+    d.wait('undo EOL and codec',lambda f:text(f,612,648,'CP866') and text(f,705,648,'CRLF'))
+    save_exact('/OEM.TXT',oem.encode('cp866'))
     d.key('ctrl-a')
     d.key('ctrl-c')
     d.key('ctrl-n')
@@ -217,8 +242,14 @@ def check(art,disk):
     d.key('ctrl-home')
     d.key('end')
     typed('!')
+    expected=(b'\xef\xbb\xbfFirst line!\r\n'+b'x'*4079+'\r\n\U0001f642\r\n中文'.encode())
+    assert expected[4095:4097]==b'\r\n'
+    save_exact('/'+LONG_DOC,expected)
+    choose_format(5,'Save: CP866','CP866','CRLF')
     d.key('ctrl-s')
-    assert Fat32(disk.read_bytes(),long_names=True).read('/'+LONG_DOC)==BOM_SOURCE.replace(b'line',b'line!')
+    d.wait('unrepresentable text',lambda f:text(f,374,648,'Cannot encode all characters.'))
+    assert Fat32(disk.read_bytes(),long_names=True).read('/'+LONG_DOC)==expected
+    print('PASS: CEdit codec selection, EOL history, non-BMP, 4 KiB split and failed conversion')
     print('PASS: CP866 and UTF-8 clipboard transfers between native editors')
     print('PASS: DocPack menu and full stock syscall manual, source toolbar and glyphs, navigation, search and replace, multiple tabs, clipboard, undo/redo and exact FAT32 edits')
 
